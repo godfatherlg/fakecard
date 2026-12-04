@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.58';
+export const WHATS_NEW_VERSION = '1.0.59';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Recordings belong to the answer side: the question side has no player or Record button, and the recording command is gone.',
-        zh: '录音只属于答案面：作答面不再显示播放条和录音按钮，录音命令也已移除。',
+        en: 'Q&A, cloze and mind-map questions now have a copy button; image cards do not. Copy the prompt only, or switch to question + reference answer in Grading template.',
+        zh: '问答、挖空和导图卡的问题面新增复制按钮，图片卡没有；可在「批改模板」里切换为「仅题目」或「题目 + 参考答案」。',
     },
     {
-        en: 'Recording and playback pause the answer clock; stopping or pausing resumes it at once.',
-        zh: '录音和播放都会暂停答案计时；停止录音或暂停/播完录音后立即恢复。',
+        en: 'A mind map copies its indented outline text, never a picture. The full mode adds the answer, card type, deck and an answer slot.',
+        zh: '导图卡复制带层级的文本大纲，不是图片；完整模式会附带答案、卡片类型、牌组和作答占位。',
     },
     {
-        en: 'Playback now shrinks the answer budget: a new setting starts at 30% and every second played removes another second. The yellow/red warning and Again/Hard slow points use the reduced budget; recording does not shrink it.',
-        zh: '播放会缩短答案预算：新设置默认 30%，之后每播放 1 秒再扣 1 秒。黄/红提示和 Again/Hard 的慢速分都按缩短后的预算计算；录音不缩预算。',
+        en: 'The grading skill template is now a skill spec: your AI platform generates a runnable skill, with a 2-minute target, a 3-minute cap and a one-pass OCR fallback.',
+        zh: '批改 skill 模板改为生成规格：AI 平台据此生成可运行的 skill，并内置 2 分钟目标、3 分钟硬上限和一次性 OCR 降级策略。',
     },
 ];
 

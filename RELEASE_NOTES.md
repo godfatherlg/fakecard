@@ -1,35 +1,43 @@
-# 1.0.58
+# 1.0.59
 
 ## 中文
 
-这一版把录音限制在答案面，并让播放录音真正参与答案预算的判断。
+这一版把复习题接入外部批改流程，并把原来的批改 skill 整理成可复制的生成规格。
 
-- **作答面不再有音频**：复习问题面不显示播放条和录音按钮，录音命令也从命令面板移除；录音和播放只在答案面出现。
-- **录音、播放都会暂停答案计时**：停止录音，或暂停/播完录音后，答案时钟立即恢复；音频本身不会把计时撑大。
-- **播放会缩短答案预算**：设置新增「播放录音时预算收缩」，默认 30%。开始播放先缩 30%，之后每播放 1 秒再扣 1 秒；黄/红提示和 Again/Hard 的慢速分都使用缩短后的预算，最低保留原预算的 20%。
-- **录音不缩预算**：录音是讲解，不当作辅助难度；单纯录音只暂停计时。
-- **慢速分仍只在 Again/Hard 时累计**，Good/Easy 清零；FSRS 评分不变。
+- **作答面复制**：问答、挖空和导图卡的问题面新增「复制题目 / 复制导图」按钮；图片卡不显示复制按钮。
+- **复制选项**：设置 → fakecard → 批改模板 → 复制题目按钮的内容，可选择「仅题目」或「题目 + 参考答案」。
+  - 「仅题目」是默认值，只复制卡面题目，适合能按题目在 fakecard 卡库查找答案的本地 AI。
+  - 「题目 + 参考答案」会带上答案、卡片类型、牌组和作答占位，适合不能读取本地卡库的外部 AI 平台；注意答案会进入剪贴板。
+  - 导图卡复制的是带层级的文本大纲，不是图片。
+- **批改 skill 模板**：设置中可复制一份脱敏的简答批改 skill 规格。把它交给 AI 平台后，平台会先生成一个完整可运行的 skill，而不是直接批改一次。
+  - 保留证据链、简写豁免、语义到位闸、语义/术语双轨评分、错误分类、记法、对照图和自检规则。
+  - 内置性能预算：目标 2 分钟，硬上限 3 分钟。
+  - OCR 只跑一次；只核对影响判分的疑字，最多 2 次小范围裁切；超过约 60 秒或图片不可读时，保留已识别文字和「待确认」，继续评分。
+  - 个人路径、账号、API Key 和本地脚本名已移除，OCR / 语音模型由使用者自己配置。
 
 **请测试**
 
-1. 在问题面确认没有播放条和录音按钮；翻到答案面后播放条和录音按钮应正常出现。
-2. 录一段音：录音期间答案时钟应停住；停止后时钟恢复，预算不缩短。
-3. 播放一段录音：时钟停住，预算先缩 30%，再按实际播放秒数继续缩短；暂停播放后时钟恢复，黄/红提示和慢速分按缩短后的预算计算。
-4. 在设置 → fakecard → 录音中调整「播放录音时预算收缩」，确认默认是 30%。
+1. 在问答、挖空、导图卡的问题面确认有复制按钮；图片卡确认没有。
+2. 在设置里切换「仅题目 / 题目 + 参考答案」，分别复制一次，确认内容差异；导图卡应复制文本大纲。
+3. 复制批改 skill 模板，粘贴到 AI 平台，确认它会先生成一个包含评分规则、2 分钟目标和 OCR 降级策略的完整 skill。
 
 ## English
 
-This release keeps recordings on the answer side and makes playback count towards the answer budget.
+This release connects review questions to an external grading workflow and turns the old grading skill into a copyable skill-generation spec.
 
-- **No audio on the question side**: review questions show neither the player strip nor the Record button, and the recording command is gone from the command palette. Audio appears only after the answer is revealed.
-- **Recording and playback pause the answer clock**: stopping a recording, or pausing/finishing a clip, resumes it at once; audio itself never inflates the timer.
-- **Playback shrinks the answer budget**: a new setting, Playback budget shrink, defaults to 30%. Starting a clip shrinks the budget by 30% immediately, then every second played removes another second. The yellow/red warning and the slow points added on Again/Hard both use the shrunken budget, with a floor of 20% of the original.
-- **Recording never shrinks the budget**: recording is an explanation, not an aid to difficulty; it only pauses the clock.
-- **Slow points still accrue only on Again/Hard**, and Good/Easy clears them; the FSRS rating itself is unchanged.
+- **Copy from the question side**: Q&A, cloze and mind-map cards now have a Copy question / Copy mind map button; image cards do not.
+- **Copy options**: Settings -> fakecard -> Grading template -> Question copy content offers Question only or Question + reference answer.
+  - Question only is the default and matches a local AI that can look the card up by its prompt.
+  - Question + reference answer includes the answer, card type, deck and an answer slot for AI platforms that cannot read the local card library. The answer goes on the clipboard.
+  - A mind map copies its indented outline text, never a picture.
+- **Grading skill template**: Settings also copies a sanitized short-answer grading skill spec. The AI platform first generates a complete runnable skill instead of grading one answer.
+  - It keeps the evidence chain, shorthand exemption, semantic gate, dual semantic/terminology scoring, error categories, mnemonics, comparison diagram and self-check.
+  - It includes a performance budget: a 2-minute target and a 3-minute hard cap.
+  - OCR runs once; only score-affecting uncertain characters are checked, with at most two small crops; after about 60 seconds or an unreadable image, keep recognized text and pending items and continue grading.
+  - Personal paths, accounts, API keys and local script names are removed; users configure their own OCR / voice models.
 
 **Please test**
 
-1. Confirm the question side has no player or Record button; both should appear once the answer is revealed.
-2. Record a clip: the answer clock should stop while recording; stopping should resume it without shrinking the budget.
-3. Play a clip: the clock should stop, the budget should shrink by 30% and then by the actual playback seconds; pausing should resume the clock, and the yellow/red warning and slow points should use the shrunken budget.
-4. Change Playback budget shrink under Settings -> fakecard -> Audio recordings; the default should be 30%.
+1. Check the copy button on Q&A, cloze and mind-map question sides; confirm image cards do not show it.
+2. Switch Question copy content between the two modes and copy once each; the mind map should copy outline text.
+3. Copy the grading skill template into your AI platform and confirm it generates a complete skill with the scoring rules, 2-minute target and OCR fallback.
