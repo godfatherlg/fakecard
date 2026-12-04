@@ -740,9 +740,31 @@
 .fakecard-review-footer {
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 8px;
   padding: 10px 0 2px;
   border-top: 1px solid var(--background-modifier-border);
+}
+
+button.fakecard-review-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+button.fakecard-review-copy:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
 }
 
 /* app.css styles `button:not(.clickable-icon)` with the same specificity as a

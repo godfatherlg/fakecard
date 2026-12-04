@@ -21,6 +21,8 @@ import { ReviewDonePage } from './reviewDone';
 import { openCardEditor } from './reviewEdit';
 import { HoverPreview } from './reviewHover';
 import { renderRatingNudge } from './reviewNudge';
+import { copyText } from './clipboard';
+import { cardForClipboard, isCopyableCard } from './gradingCopy';
 import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
 import { jumpToCardSource } from './sourceJump';
@@ -388,9 +390,23 @@ export class ReviewView extends ItemView {
             this.cardRenderer.render(frontEl, card, false);
 
             // Outside the scrolling body, in the slot the rating row will
-            // occupy: the button keeps its place when the card flips instead
-            // of travelling up and down the pane with the question.
+            // occupy: the buttons keep their place when the card flips instead
+            // of travelling up and down the pane with the question. Copying is
+            // limited to text cards: the grading workflow has no rule for
+            // image or mind-map cards.
             const footer = container.createDiv({ cls: 'fakecard-review-footer' });
+            if (isCopyableCard(card)) {
+                const isMap = card.type === 'map';
+                const copy = footer.createEl('button', { cls: 'fakecard-review-copy' });
+                setIcon(copy, 'copy');
+                copy.createSpan({ text: tt(isMap ? 'Copy mind map' : 'Copy question') });
+                setTooltip(copy, tt(isMap
+                    ? 'Copy the mind-map outline so you can paste it into an AI tool.'
+                    : 'Copy the question so you can paste it into a grading tool.'));
+                copy.addEventListener('click', () => {
+                    void this.copyQuestion(card);
+                });
+            }
             const button = footer.createEl('button', { cls: 'fakecard-review-show' });
             button.createSpan({ text: tt('Show answer') });
             button.createSpan({ cls: 'fakecard-rate-key', text: tt('Space') });
@@ -694,6 +710,20 @@ export class ReviewView extends ItemView {
             void this.rate(rating);
             return;
         }
+    }
+
+    private async copyQuestion(card: CardRecord): Promise<void> {
+        const text = cardForClipboard(card, this.plugin.settings.copyMode).trim();
+        if (!text) {
+            new Notice(tt('This card has no text content to copy.'));
+            return;
+        }
+        const copied = await copyText(text);
+        new Notice(copied
+            ? tt(card.type === 'map'
+                ? 'Mind map copied to the clipboard.'
+                : 'Question copied to the clipboard.')
+            : tt('Could not access the clipboard.'));
     }
 
     private reveal(): void {

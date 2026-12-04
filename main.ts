@@ -498,6 +498,9 @@ export default class FakeCardPlugin extends Plugin {
         if (!Array.isArray(this.settings.examPlans)) this.settings.examPlans = [];
         // A data file edited by hand may carry anything; only two layouts exist.
         if (this.settings.reviewLayout !== 'wide') this.settings.reviewLayout = 'center';
+        // Copying the answer is opt-in; old data and bad values fall back to
+        // the question-only mode that the local grading skill expects.
+        if (this.settings.copyMode !== 'full') this.settings.copyMode = 'question';
         // Keep the playback-assist discount in the range the settings UI offers;
         // old data has no value at all and must start at the default.
         const assistPenalty = Number(this.settings.audioAssistPenalty);

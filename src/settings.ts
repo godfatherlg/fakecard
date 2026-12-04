@@ -1,7 +1,10 @@
 import { App, Notice, PluginSettingTab, Setting, TFile, TFolder, normalizePath } from 'obsidian';
 import type { SettingDefinitionGroup, SettingDefinitionItem } from 'obsidian';
 import type FakeCardPlugin from '../main';
+import { copyText } from './clipboard';
 import { ConfirmDialog } from './confirm';
+import type { CopyMode } from './gradingCopy';
+import { GRADING_TEMPLATE } from './gradingTemplate';
 
 import {
     DEFAULT_ANSWER_SECONDS,
@@ -136,6 +139,8 @@ export interface FakeCardSettings {
     ratingKeyEasy: string;
 
     // --- Optional features -------------------------------------------------
+    /** What the question-side copy button carries: prompt only or prompt + answer. */
+    copyMode: CopyMode;
     /** Attach recordings to cards; review shows a player strip. */
     audioEnabled: boolean;
     /**
@@ -230,6 +235,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     ratingKeyGood: 'Space',
     ratingKeyEasy: '3',
 
+    copyMode: 'question',
     audioEnabled: false,
     audioAssistPenalty: 30,
     learningStepsEnabled: false,
@@ -302,6 +308,7 @@ export class FakeCardSettingTab extends PluginSettingTab {
             this.aheadGroup(),
             this.reviewGroup(),
             this.audioGroup(),
+            this.gradingGroup(),
             this.stepsGroup(),
             this.nudgeGroup(),
             this.recoveryGroup(),
@@ -683,6 +690,43 @@ export class FakeCardSettingTab extends PluginSettingTab {
                         min: 0,
                         max: 80,
                         step: 5,
+                    },
+                },
+            ],
+        };
+    }
+
+    // --------------------------------------------------------- Grading template
+
+    private gradingGroup(): SettingDefinitionGroup {
+        return {
+            type: 'group',
+            heading: t('grading.heading'),
+            items: [
+                {
+                    name: t('grading.copyMode.name'),
+                    desc: t('grading.copyMode.desc'),
+                    control: {
+                        type: 'dropdown',
+                        key: 'copyMode',
+                        options: {
+                            question: t('grading.copyMode.question'),
+                            full: t('grading.copyMode.full'),
+                        },
+                        defaultValue: 'question',
+                    },
+                },
+                {
+                    name: t('grading.copy.name'),
+                    desc: t('grading.copy.desc'),
+                    render: (setting) => {
+                        setting.addButton((button) => button
+                            .setButtonText(t('grading.copy.button'))
+                            .onClick(async () => {
+                                new Notice(await copyText(GRADING_TEMPLATE)
+                                    ? t('grading.copy.done')
+                                    : t('grading.copy.failed'));
+                            }));
                     },
                 },
             ],
