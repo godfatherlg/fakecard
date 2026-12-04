@@ -19,7 +19,7 @@ Features:
 - Exam plans: several countdowns at once, each with ticked decks and a share, plus a live "cards per day" estimate before you build
 - Statistics: today, rating distribution, true retention, maturity, heatmap, due forecast, hard cards
 - Anki import (`.apkg`): basic, cloze and image-occlusion notes plus their media
-- Optional audio recordings: several clips per card, time-stamped files, renaming changes only the label, players on the review card (off by default)
+- Optional audio recordings: several clips per card, time-stamped files, renaming changes only the label, players on the review answer side (off by default)
 - Optional learning steps: Anki-style minute-level steps for new cards and lapses, while FSRS still picks the graduating interval (off by default)
 - Read-only towards your notes: any card can jump back to the exact spot it came from
 
@@ -65,7 +65,7 @@ Data and privacy: cards are stored in `fakecard/cards/`, review logs in `fakecar
 
 Both are off by default; turn them on in **Settings -> fakecard**.
 
-- **Audio recordings**: open an existing card's edit panel and press Record. Every clip is saved with a time-stamped file name under `fakecard/media/`; its label starts as that time and can be renamed without touching the file. A card keeps as many clips as you record. Review shows a player strip above the card and never plays by itself; after the answer is revealed, a compact Record button sits at the right of the timing hint row.
+- **Audio recordings**: open an existing card's edit panel and press Record. Every clip is saved with a time-stamped file name under `fakecard/media/`; its label starts as that time and can be renamed without touching the file. A card keeps as many clips as you record. In review, players and the compact Record button appear on the answer side only; the question side stays audio-free. Recording pauses the answer clock; playback also pauses it and shrinks the answer budget according to Settings -> Playback budget shrink (default 30%: 30% off immediately, then one second per second played; floor 20%). Recording never shrinks the budget.
 - **Learning steps**: set step lists such as `1m 10m` for new cards and `10m` after a lapse. Again sends a card back to the first step, Good moves it one step on, Hard repeats the current step, Easy graduates immediately; after the last step FSRS picks the interval. Turning this off restores FSRS's own short-term schedule, and cards that already carry a learning step from this feature are left to FSRS as well.
 
 The rest of this document is in Chinese.
@@ -83,7 +83,7 @@ The rest of this document is in Chinese.
 - **考试计划**：可建多个倒计时，勾选牌组 + 比例，生成前先看到每天多少张
 - **统计**：今日、评分分布、真实保持率、成熟度、热力图、到期预测、难卡
 - **Anki 导入**（`.apkg`）：Basic / Cloze / 图片蒙板 + 媒体文件
-- **可选录音**：一张卡可挂多段录音，文件按时间戳命名，改名只改显示名，复习卡片上方显示播放条（默认关闭）
+- **可选录音**：一张卡可挂多段录音，文件按时间戳命名，改名只改显示名，复习答案面显示播放条和录音按钮（默认关闭）
 - **可选学习步骤**：新卡与遗忘后的卡按 Anki 式分钟级步骤走，最后一步之后的间隔仍由 FSRS 决定（默认关闭）
 - **读而不写**：卡片可跳回原笔记位置（按内容实时定位），阅读模式显示来源徽标
 
@@ -91,7 +91,7 @@ The rest of this document is in Chinese.
 
 两项都默认关闭，在「设置 → fakecard」里开启。
 
-- **录音**：打开已有卡片的编辑面板，点「录音」。每段录音按时间戳命名保存在 `fakecard/media/`；默认显示名也是这个时间，可以改名，但不会改文件名。一张卡可以保留多段录音。复习时卡片上方会显示播放条，不会自动播放；翻到答案后，提示行右侧也有一个紧凑的「录音」按钮，或使用命令 **Record the answer (start/stop)** 开始/停止。
+- **录音**：打开已有卡片的编辑面板，点「录音」。每段录音按时间戳命名保存在 `fakecard/media/`；默认显示名也是这个时间，可以改名，但不会改文件名。一张卡可以保留多段录音。复习时只在答案面显示播放条和紧凑的「录音」按钮，作答面不显示音频。录音会暂停答案计时；播放除暂停计时外，还会按设置里的「播放录音时预算收缩」缩短答案预算（默认 30%：先缩 30%，之后每播放 1 秒再扣 1 秒，最低保留原预算的 20%）。录音不缩预算。
 - **学习步骤**：为新卡设置如 `1m 10m`、为遗忘后的卡设置 `10m` 的步骤表。Again 回到第一步，Good 前进一步，Hard 重复当前步，Easy 直接毕业；最后一步之后的间隔由 FSRS 决定。关闭后恢复 FSRS 自带的短期调度；已经带有本功能学习步骤的卡也交回 FSRS。
 
 ## 安装
@@ -264,7 +264,6 @@ obsidian://fakecard?data=<URL 编码的 JSON>
 | New cloze card from selection | 用选中内容新建填空卡 |
 | New card (manual) | 手动面板 |
 | Start reviewing | 复习 |
-| Record the answer (start/stop) | 复习答案面录音开关 |
 | Edit this card | 编辑当前复习卡 |
 | Browse and edit cards | 浏览/筛选/编辑 |
 | Open statistics | 统计 |

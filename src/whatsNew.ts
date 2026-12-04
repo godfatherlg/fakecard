@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.57';
+export const WHATS_NEW_VERSION = '1.0.58';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The answer-side Record button now stays in the fixed row between the card and the rating buttons: at the right end of the timing hint row, or right-aligned on its own row when no hint is showing. A long scrolling answer can no longer hide it.',
-        zh: '答案面的「录音」按钮现在固定在卡片与评分按钮之间：有时机提示时在提示行右端，没有提示时单独靠右显示。答案再长、卡片内部滚动时也不会被顶出视野。',
+        en: 'Recordings belong to the answer side: the question side has no player or Record button, and the recording command is gone.',
+        zh: '录音只属于答案面：作答面不再显示播放条和录音按钮，录音命令也已移除。',
+    },
+    {
+        en: 'Recording and playback pause the answer clock; stopping or pausing resumes it at once.',
+        zh: '录音和播放都会暂停答案计时；停止录音或暂停/播完录音后立即恢复。',
+    },
+    {
+        en: 'Playback now shrinks the answer budget: a new setting starts at 30% and every second played removes another second. The yellow/red warning and Again/Hard slow points use the reduced budget; recording does not shrink it.',
+        zh: '播放会缩短答案预算：新设置默认 30%，之后每播放 1 秒再扣 1 秒。黄/红提示和 Again/Hard 的慢速分都按缩短后的预算计算；录音不缩预算。',
     },
 ];
 
