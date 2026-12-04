@@ -21,6 +21,33 @@ export function recallBudget(card: CardRecord, settings: FakeCardSettings): Answ
     });
 }
 
+/** Playback can never shrink the answer budget below this fraction. */
+export const MIN_ASSISTED_BUDGET_RATIO = 0.2;
+
+/**
+ * The answer budget left after playback was used.
+ *
+ * Starting a clip applies the percentage discount once; every second played
+ * then removes one more second from the budget. The floor keeps the result
+ * usable when a long clip was played.
+ */
+export function assistedBudgetSeconds(
+    baseSeconds: number,
+    penaltyPercent: number,
+    playbackSeconds: number,
+): number {
+    const base = Number(baseSeconds);
+    if (!Number.isFinite(base) || base <= 0) return 0;
+    const percent = Number(penaltyPercent);
+    const safePercent = Number.isFinite(percent) ? Math.min(80, Math.max(0, percent)) : 30;
+    const played = Number(playbackSeconds);
+    const safePlayed = Number.isFinite(played) ? Math.max(0, played) : 0;
+    return Math.max(
+        base * MIN_ASSISTED_BUDGET_RATIO,
+        base * (1 - safePercent / 100) - safePlayed,
+    );
+}
+
 /** Size of one step of overtime, in multiples of the budget. */
 export function slowStep(settings: FakeCardSettings): number {
     const value = Number(settings.answerTimeSlowStep);

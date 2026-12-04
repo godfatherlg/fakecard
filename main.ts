@@ -244,13 +244,6 @@ export default class FakeCardPlugin extends Plugin {
             },
         });
         this.addCommand({
-            id: 'review-record-toggle',
-            name: tt('Record the answer (start/stop)'),
-            callback: () => {
-                this.requireReviewView()?.toggleAnswerRecording();
-            },
-        });
-        this.addCommand({
             id: 'browse-cards',
             name: tt('Browse and edit cards'),
             callback: () => {
@@ -505,6 +498,12 @@ export default class FakeCardPlugin extends Plugin {
         if (!Array.isArray(this.settings.examPlans)) this.settings.examPlans = [];
         // A data file edited by hand may carry anything; only two layouts exist.
         if (this.settings.reviewLayout !== 'wide') this.settings.reviewLayout = 'center';
+        // Keep the playback-assist discount in the range the settings UI offers;
+        // old data has no value at all and must start at the default.
+        const assistPenalty = Number(this.settings.audioAssistPenalty);
+        this.settings.audioAssistPenalty = Number.isFinite(assistPenalty)
+            ? Math.min(80, Math.max(0, assistPenalty))
+            : DEFAULT_SETTINGS.audioAssistPenalty;
         // The old single exam date becomes the first plan, so an update does
         // not lose the countdown the user already had.
         if (this.settings.examPlans.length === 0) {

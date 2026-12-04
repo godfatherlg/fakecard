@@ -4,6 +4,7 @@ import {
     renderAudioRecorderButton,
     renderAudioStrip,
     type AudioRecorderHandle,
+    type AudioStripHandle,
 } from './audio';
 import { applyLearningStep, parseSteps } from './learningSteps';
 import type { Card as FsrsCard, Grade } from 'ts-fsrs';
@@ -72,6 +73,8 @@ export class ReviewView extends ItemView {
     private undoStack = new UndoStack();
     /** Recording started from the answer side, not from the edit panel. */
     private audioRecorder: AudioRecorderHandle | null = null;
+    /** Players on the answer side; they report actual listening time. */
+    private audioStrip: AudioStripHandle | null = null;
 
     constructor(leaf: WorkspaceLeaf, private plugin: FakeCardPlugin) {
         super(leaf);
@@ -190,8 +193,11 @@ export class ReviewView extends ItemView {
 
     private render(): void {
         const container = this.contentEl;
-        // The old answer is about to be replaced; release a microphone that
-        // belonged to it instead of leaving it open behind the next card.
+        // The old answer is about to be replaced; settle audio and release a
+        // microphone that belonged to it instead of leaving either running
+        // behind the next card.
+        this.audioStrip?.dispose();
+        this.audioStrip = null;
         this.audioRecorder?.dispose();
         this.audioRecorder = null;
         // A card that is not revealed yet has no memory clock: the number
@@ -356,10 +362,16 @@ export class ReviewView extends ItemView {
             setTooltip(badge, tt('Ordered for coming back after a break: cards you still remember first, the weak ones mixed in a few at a time.'));
         }
 
-        // Recordings sit above the card: available before the answer is
-        // revealed (a listening prompt) and after it (your own answer). They
-        // never play by themselves.
-        renderAudioStrip(this.plugin, container, card);
+        // Recordings are explanations, so they belong to the answer side only:
+        // the question side stays free of audio and of the hint it would give.
+        // They never play by themselves.
+        if (this.revealed) {
+            this.audioStrip = renderAudioStrip(this.plugin, container, card, {
+                onPlaybackChange: (playing, elapsedMs) => {
+                    this.onAudioPlaybackChange(playing, elapsedMs);
+                },
+            });
+        }
 
         // The card itself: centred while it is short, scrolling normally once
         // a long answer does not fit.
@@ -409,6 +421,8 @@ export class ReviewView extends ItemView {
             this.audioRecorder = renderAudioRecorderButton(this.plugin, recordHost, card, {
                 compact: true,
                 onChange: () => this.refreshCurrentCard(),
+                onStart: () => this.clocks.beginRecording(),
+                onStop: () => this.clocks.endRecording(),
             });
         }
 
@@ -474,35 +488,13 @@ export class ReviewView extends ItemView {
         void openCardEditor(this.app, this.plugin, card, () => this.refreshCurrentCard());
     }
 
-    /**
-     * Command: start or stop the answer-side recording. Starting from the
-     * question side reveals the answer first, because the button lives there.
-     */
-    toggleAnswerRecording(): void {
-        const card = this.cards[this.index];
-        if (!card) {
-            new Notice(tt('No card on screen.'));
-            return;
+    /** Pauses the answer clock while clips play and charges the listened time. */
+    private onAudioPlaybackChange(playing: boolean, elapsedMs: number): void {
+        if (playing) {
+            this.clocks.beginPlayback();
+        } else {
+            this.clocks.endPlayback(elapsedMs / 1000);
         }
-        // A running take can always be stopped, even if the feature was
-        // switched off in settings while it was recording.
-        if (this.audioRecorder?.isRecording()) {
-            this.audioRecorder.toggle();
-            return;
-        }
-        if (!this.plugin.settings.audioEnabled) {
-            new Notice(tt('Enable audio recordings in settings first.'));
-            return;
-        }
-        if (!this.revealed) this.reveal();
-        // The setting can be enabled while an already-revealed answer is on
-        // screen; repaint once so the shared button handle exists.
-        if (!this.audioRecorder) this.render();
-        if (!this.audioRecorder) {
-            new Notice(tt('Answer recording is not available.'));
-            return;
-        }
-        this.audioRecorder.toggle();
     }
 
     /** True (and warns) when a rating would pull the card out from under a
@@ -516,6 +508,12 @@ export class ReviewView extends ItemView {
     private async rate(rating: Rating, mixed = false): Promise<void> {
         const card = this.cards[this.index];
         if (!card || this.blockWhileRecording()) return;
+        // A rating ends the card: stop a clip that is still playing and let its
+        // final listening time reach the answer budget before scoring.
+        if (this.audioStrip?.isPlaying()) {
+            this.audioStrip.dispose();
+            this.audioStrip = null;
+        }
 
         // Snapshot before anything mutates, so Ctrl+Z can put it back.
         const entry: UndoEntry = {
@@ -778,6 +776,8 @@ export class ReviewView extends ItemView {
     }
 
     async onClose(): Promise<void> {
+        this.audioStrip?.dispose();
+        this.audioStrip = null;
         this.audioRecorder?.dispose();
         this.audioRecorder = null;
         this.clocks.clearHint();

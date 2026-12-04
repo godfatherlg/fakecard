@@ -3,7 +3,7 @@ import { setIcon, setTooltip } from 'obsidian';
 import type { AnswerTimeBreakdown } from './answerTime';
 import type { CardRecord } from './card';
 import { tt, ttf } from './i18n';
-import { formatClock, pointsForRatio, recallBudget, slowStep } from './reviewClock';
+import { assistedBudgetSeconds, formatClock, pointsForRatio, recallBudget, slowStep } from './reviewClock';
 import type FakeCardPlugin from '../main';
 
 /** The answer side's measurement: what the clock saw and what it ran against. */
@@ -48,6 +48,19 @@ export class ReviewClocks {
      */
     private clockHidden = false;
     private hintTimer: number | null = null;
+    /** The normal answer budget, before any playback assistance. */
+    private answerBase: AnswerTimeBreakdown | null = null;
+    /** Playback has happened, so the one-off discount applies. */
+    private assistUsed = false;
+    /** Actual seconds spent listening to clips on the answer side. */
+    private assistSeconds = 0;
+    /** Which audio actions currently hold the clock paused. */
+    private readonly pauses = new Set<'recording' | 'playback'>();
+    private paused = false;
+    private pauseStartedAt = 0;
+    private pausedTotalMs = 0;
+    /** The visible clock's tick, so pause/resume can repaint immediately. */
+    private activeTick: (() => void) | null = null;
 
     constructor(
         private plugin: FakeCardPlugin,
@@ -64,6 +77,10 @@ export class ReviewClocks {
         if (!revealed) {
             this.measurement = null;
             this.startedAt = 0;
+            this.answerBase = null;
+            this.assistUsed = false;
+            this.assistSeconds = 0;
+            this.resetPause();
         }
     }
 
@@ -73,6 +90,78 @@ export class ReviewClocks {
         this.questionStartedAt = 0;
         this.measurement = null;
         this.startedAt = 0;
+        this.answerBase = null;
+        this.assistUsed = false;
+        this.assistSeconds = 0;
+        this.resetPause();
+    }
+
+    /** Recording is authoring, not an aid: pause but never shrink the budget. */
+    beginRecording(): void {
+        this.pauseFor('recording');
+    }
+
+    endRecording(): void {
+        this.resumeFrom('recording');
+    }
+
+    /** Playback is an aid: pause the clock and shrink the answer budget. */
+    beginPlayback(): void {
+        if (!this.measurement) return;
+        this.assistUsed = true;
+        this.pauseFor('playback');
+        this.activeTick?.();
+    }
+
+    endPlayback(totalSeconds: number): void {
+        const seconds = Number(totalSeconds);
+        if (this.measurement && Number.isFinite(seconds)) {
+            this.assistSeconds = Math.max(0, seconds);
+        }
+        this.resumeFrom('playback');
+    }
+
+    private pauseFor(reason: 'recording' | 'playback'): void {
+        if (!this.measurement || this.pauses.has(reason)) return;
+        this.pauses.add(reason);
+        if (this.pauses.size === 1) {
+            this.paused = true;
+            this.pauseStartedAt = Date.now();
+        }
+        this.activeTick?.();
+    }
+
+    private resumeFrom(reason: 'recording' | 'playback'): void {
+        if (!this.pauses.delete(reason)) return;
+        if (this.pauses.size === 0 && this.paused) {
+            this.pausedTotalMs += Date.now() - this.pauseStartedAt;
+            this.paused = false;
+            this.pauseStartedAt = 0;
+        }
+        this.activeTick?.();
+    }
+
+    private resetPause(): void {
+        this.pauses.clear();
+        this.paused = false;
+        this.pauseStartedAt = 0;
+        this.pausedTotalMs = 0;
+    }
+
+    /** Milliseconds on the clock, excluding every stretch held by audio. */
+    private elapsedMs(startAt: number): number {
+        const now = this.paused ? this.pauseStartedAt : Date.now();
+        return Math.max(0, now - startAt - this.pausedTotalMs);
+    }
+
+    /** The budget the answer side is judged against after playback. */
+    private effectiveAnswerBudget(): number {
+        if (!this.answerBase) return 0;
+        return assistedBudgetSeconds(
+            this.answerBase.seconds,
+            this.assistUsed ? this.plugin.settings.audioAssistPenalty : 0,
+            this.assistSeconds,
+        );
     }
 
     /** Seconds the answer took; only meaningful once `freezeAnswered` ran. */
@@ -90,7 +179,7 @@ export class ReviewClocks {
      */
     freezeAnswered(): void {
         this.answeredSeconds = this.questionStartedAt > 0
-            ? Math.max(0, Math.round((Date.now() - this.questionStartedAt) / 1000))
+            ? Math.max(0, Math.round(this.elapsedMs(this.questionStartedAt) / 1000))
             : 0;
     }
 
@@ -100,8 +189,12 @@ export class ReviewClocks {
      * different thing and is never scored.
      */
     startOnReveal(card: CardRecord): void {
+        this.answerBase = this.recallBudget(card);
+        this.assistUsed = false;
+        this.assistSeconds = 0;
+        this.resetPause();
         if (this.plugin.settings.answerTimeHint && !this.clockHidden) {
-            this.measurement = { seconds: 0, ratio: 0, breakdown: this.recallBudget(card) };
+            this.measurement = { seconds: 0, ratio: 0, breakdown: this.answerBase };
             this.startedAt = Date.now();
         } else {
             this.measurement = null;
@@ -117,13 +210,16 @@ export class ReviewClocks {
     /** Hard points the answer-side overtime has earned; 0 when not measured. */
     score(): number {
         if (this.clockHidden || !this.measurement) return 0;
-        return pointsForRatio(this.measurement.ratio, this.plugin.settings);
+        const budget = this.effectiveAnswerBudget();
+        const ratio = budget > 0 ? this.measurement.seconds / budget : 0;
+        return pointsForRatio(ratio, this.plugin.settings);
     }
 
     /** Stop the hint's clock; called on every render and when the view closes. */
     clearHint(): void {
         if (this.hintTimer !== null) window.clearInterval(this.hintTimer);
         this.hintTimer = null;
+        this.activeTick = null;
     }
 
     /** Draw whichever pill the current side of the card needs. */
@@ -192,8 +288,13 @@ export class ReviewClocks {
             this.clockHidden = false;
             if (this.host.isRevealed()) {
                 // Measuring starts again from now: the hidden stretch is not
-                // part of the memory and must not be scored.
-                this.measurement = { seconds: 0, ratio: 0, breakdown: this.recallBudget(card) };
+                // part of the memory and must not be scored. This is a fresh
+                // measurement, so any playback from the hidden stretch is gone.
+                this.answerBase = this.recallBudget(card);
+                this.assistUsed = false;
+                this.assistSeconds = 0;
+                this.resetPause();
+                this.measurement = { seconds: 0, ratio: 0, breakdown: this.answerBase };
                 this.startedAt = Date.now();
             } else {
                 // Same on the question side: the time with the clock off is not
@@ -220,16 +321,17 @@ export class ReviewClocks {
         stopWhenRevealed: boolean,
         /**
          * Budget the pill counts against. The question side counts against one
-         * pass (the answering time, a hint); the answer side and the score use
-         * the whole memory budget.
+         * pass (the answering time, a hint); the answer side reads the budget
+         * after any playback assistance, so it can shrink while listening.
          */
-        displayBudget = breakdown.seconds,
+        budgetForDisplay: () => number = () => breakdown.seconds,
         /** Called after every tick with the ratio the pill is showing. */
         onTick?: (ratio: number) => void,
     ): () => void {
         if (this.hintTimer !== null) window.clearInterval(this.hintTimer);
         let startedAt = startAt;
         let frozen = false;
+        let lastBudget = Math.max(1, budgetForDisplay());
         if (stopWhenRevealed) this.questionStartedAt = startedAt;
         const stopAt = Math.max(1.5, 1 + slowStep(this.plugin.settings));
 
@@ -238,13 +340,19 @@ export class ReviewClocks {
             if (!chip.isConnected) return;
             if (stopWhenRevealed && this.host.isRevealed()) return;
 
-            const seconds = Math.floor((Date.now() - startedAt) / 1000);
+            const seconds = Math.floor(this.elapsedMs(startedAt) / 1000);
+            const displayBudget = Math.max(1, budgetForDisplay());
+            if (displayBudget !== lastBudget) {
+                // Playback changed the cap: the old "frozen" display has news.
+                lastBudget = displayBudget;
+                frozen = false;
+            }
             const shownRatio = displayBudget > 0 ? seconds / displayBudget : 0;
             // The real time is kept even after the display freezes: the rating
             // scores what happened, not the number the pill stopped showing.
             this.measurement = {
                 seconds,
-                ratio: breakdown.seconds > 0 ? seconds / breakdown.seconds : 0,
+                ratio: shownRatio,
                 breakdown,
             };
             // Past the first slow step the number is no longer news - it stops
@@ -263,11 +371,14 @@ export class ReviewClocks {
             onTick?.(shownRatio);
         };
 
+        this.activeTick = tick;
         this.hintTimer = window.setInterval(tick, 500);
         tick();
         return () => {
             startedAt = Date.now();
             if (stopWhenRevealed) this.questionStartedAt = startedAt;
+            this.pausedTotalMs = 0;
+            if (this.paused) this.pauseStartedAt = Date.now();
             frozen = false;
             tick();
         };
@@ -294,7 +405,7 @@ export class ReviewClocks {
             this.host.cardShownAt() || Date.now(),
             'Answering',
             true,
-            breakdown.onePass,
+            () => breakdown.onePass,
         );
         reset.addEventListener('click', (event) => {
             event.stopPropagation();
@@ -317,9 +428,10 @@ export class ReviewClocks {
     private renderMemorize(host: HTMLElement, card: CardRecord): void {
         const recall = this.measurement;
         if (!recall || !this.plugin.settings.answerTimeHint) return;
+        const base = this.answerBase ?? recall.breakdown;
         const { chip, timeEl, reset, hide } = this.createPill(host);
         chip.addClass('is-live');
-        setTooltip(chip, this.budgetTooltip(recall.breakdown));
+        setTooltip(chip, this.budgetTooltip(base));
 
         const badge = chip.createSpan({ cls: 'fakecard-recall-badge' });
         badge.hide();
@@ -327,11 +439,11 @@ export class ReviewClocks {
         const restart = this.runClock(
             chip,
             timeEl,
-            recall.breakdown,
+            base,
             this.startedAt || Date.now(),
             'Recalling',
             false,
-            recall.breakdown.seconds,
+            () => this.effectiveAnswerBudget(),
             (ratio) => {
                 const points = pointsForRatio(ratio, this.plugin.settings);
                 if (points > 0) {

@@ -138,6 +138,11 @@ export interface FakeCardSettings {
     // --- Optional features -------------------------------------------------
     /** Attach recordings to cards; review shows a player strip. */
     audioEnabled: boolean;
+    /**
+     * Percentage of the answer budget removed as soon as a review answer
+     * starts playing a recording. Each second played also removes a second.
+     */
+    audioAssistPenalty: number;
     /** Anki-style learning steps instead of FSRS's built-in short-term ones. */
     learningStepsEnabled: boolean;
     /** Step list for new cards, e.g. "1m 10m". */
@@ -226,6 +231,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     ratingKeyEasy: '3',
 
     audioEnabled: false,
+    audioAssistPenalty: 30,
     learningStepsEnabled: false,
     learningSteps: '1m 10m',
     relearningSteps: '10m',
@@ -667,6 +673,17 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('audio.enabled.name'),
                     desc: t('audio.enabled.desc'),
                     control: { type: 'toggle', key: 'audioEnabled' },
+                },
+                {
+                    name: t('audio.assistPenalty.name'),
+                    desc: t('audio.assistPenalty.desc'),
+                    control: {
+                        type: 'number',
+                        key: 'audioAssistPenalty',
+                        min: 0,
+                        max: 80,
+                        step: 5,
+                    },
                 },
             ],
         };

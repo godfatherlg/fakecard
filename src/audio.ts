@@ -154,24 +154,64 @@ export async function deleteRecording(plugin: FakeCardPlugin, clip: AudioClip): 
     }
 }
 
+export interface AudioStripHandle {
+    /** Stop any clip and report the completed playback time. */
+    dispose(): void;
+    isPlaying(): boolean;
+}
+
+export interface AudioStripOptions {
+    /**
+     * Fired once when the first clip starts and once when every clip has
+     * stopped. The second argument is the total time played so far.
+     */
+    onPlaybackChange?: (playing: boolean, elapsedMs: number) => void;
+}
+
 /**
- * Players for the review card: one strip above the card, so the recording is
- * available before the answer is revealed (a listening prompt) and after it
- * (a recording of your own answer). Nothing plays by itself.
+ * Players for the review answer. The question side stays audio-free: a
+ * recording is an explanation, so playing it before answering would be a hint
+ * that the answering clock could not separate from unaided recall.
+ *
+ * While clips play, the caller pauses its clock; this handle reports the
+ * actual listening time so the answer budget can be shortened accordingly.
  */
 export function renderAudioStrip(
     plugin: FakeCardPlugin,
     container: HTMLElement,
     card: CardRecord,
-): void {
+    options: AudioStripOptions = {},
+): AudioStripHandle | null {
     const clips = card.audio ?? [];
-    if (!plugin.settings.audioEnabled || clips.length === 0) return;
+    if (!plugin.settings.audioEnabled || clips.length === 0) return null;
 
     const strip = container.createDiv({ cls: 'fakecard-audio-strip' });
     strip.createSpan({
         cls: 'fakecard-audio-strip-label',
         text: `${tt('Recordings')} · ${clips.length}`,
     });
+
+    const playing = new Set<HTMLAudioElement>();
+    let playedMs = 0;
+    let playingSince = 0;
+    let disposed = false;
+
+    const report = (active: boolean): void => {
+        options.onPlaybackChange?.(active, playedMs);
+    };
+
+    const sync = (): void => {
+        if (disposed) return;
+        const active = playing.size > 0;
+        if (active && playingSince === 0) {
+            playingSince = Date.now();
+            report(true);
+        } else if (!active && playingSince > 0) {
+            playedMs += Date.now() - playingSince;
+            playingSince = 0;
+            report(false);
+        }
+    };
 
     for (const clip of clips) {
         const row = strip.createDiv({ cls: 'fakecard-audio-strip-row' });
@@ -182,10 +222,35 @@ export function renderAudioStrip(
             audio.controls = true;
             audio.preload = 'none';
             audio.src = plugin.app.vault.getResourcePath(file);
+            audio.addEventListener('play', () => {
+                playing.add(audio);
+                sync();
+            });
+            const stopped = (): void => {
+                playing.delete(audio);
+                sync();
+            };
+            audio.addEventListener('pause', stopped);
+            audio.addEventListener('ended', stopped);
         } else {
             row.createSpan({ cls: 'fakecard-audio-missing', text: tt('File is missing') });
         }
     }
+
+    return {
+        dispose: () => {
+            if (disposed) return;
+            disposed = true;
+            for (const audio of playing) audio.pause();
+            playing.clear();
+            if (playingSince > 0) {
+                playedMs += Date.now() - playingSince;
+                playingSince = 0;
+                report(false);
+            }
+        },
+        isPlaying: () => playing.size > 0,
+    };
 }
 
 export interface AudioRecorderHandle {
@@ -201,6 +266,10 @@ export interface AudioRecorderOptions {
     compact?: boolean;
     /** Called after a clip was saved, e.g. to redraw the panel or review card. */
     onChange?: () => void;
+    /** The microphone is now recording: pause the review clock. */
+    onStart?: () => void;
+    /** Recording stopped, saved or not: resume the review clock. */
+    onStop?: () => void;
 }
 
 /**
@@ -228,6 +297,7 @@ export function renderAudioRecorderButton(
     const recordLabel = record.createSpan({ text: tt('Record') });
     let recorder: ClipRecorder | null = null;
     let starting = false;
+    let started = false;
     let disposed = false;
 
     const reset = (): void => {
@@ -243,7 +313,9 @@ export function renderAudioRecorderButton(
             if (recorder) {
                 const active = recorder;
                 recorder = null;
+                started = false;
                 const blob = await active.stop();
+                options.onStop?.();
                 reset();
                 if (!blob) {
                     new Notice(tt('The recording is empty.'));
@@ -268,6 +340,8 @@ export function renderAudioRecorderButton(
                     return;
                 }
                 recorder = next;
+                started = true;
+                options.onStart?.();
                 record.addClass('is-recording');
                 setIcon(recordIcon, 'square');
                 recordLabel.setText(tt('Stop recording'));
@@ -283,6 +357,10 @@ export function renderAudioRecorderButton(
             disposed = true;
             recorder?.cancel();
             recorder = null;
+            if (started) {
+                started = false;
+                options.onStop?.();
+            }
         },
         isRecording: () => recorder !== null || starting,
         toggle: () => record.click(),
