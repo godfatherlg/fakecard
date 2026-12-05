@@ -3,6 +3,7 @@ import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import type { CardRecord } from './card';
 import type FakeCardPlugin from '../main';
 import { HistoryStack } from './history';
+import { bindInternalLinks } from './internalLinks';
 import { addFillScreenButton } from './panelFill';
 import { createStages, type StageSwitch } from './panelStages';
 import { tt } from './i18n';
@@ -130,11 +131,21 @@ export class QaPanelModal extends Modal {
         this.tagsEl.value = (this.card?.tags ?? []).join(', ');
 
         this.history = new HistoryStack({ front: this.initialFront, back: this.initialBack });
+        const snapshot = (): { front: string; back: string } => ({
+            front: this.frontEl.value,
+            back: this.backEl.value,
+        });
+        const flushHistory = (): void => {
+            if (this.historyTimer === null) return;
+            window.clearTimeout(this.historyTimer);
+            this.historyTimer = null;
+            this.history.push(snapshot());
+        };
         const onInput = (): void => {
             if (this.historyTimer !== null) window.clearTimeout(this.historyTimer);
             this.historyTimer = window.setTimeout(() => {
                 this.historyTimer = null;
-                this.history.push({ front: this.frontEl.value, back: this.backEl.value });
+                this.history.push(snapshot());
             }, 300);
         };
         this.frontEl.addEventListener('input', onInput);
@@ -149,6 +160,11 @@ export class QaPanelModal extends Modal {
         this.contentEl.addEventListener('keydown', (event: KeyboardEvent) => {
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
             event.preventDefault();
+            event.stopPropagation();
+            // The debounce has not turned the latest keystrokes into a
+            // snapshot yet. Flush them first, or the first Ctrl+Z has nothing
+            // to undo and the native textarea undo has already been blocked.
+            flushHistory();
             const next = event.shiftKey ? this.history.redo() : this.history.undo();
             if (next === null) return;
             this.frontEl.value = next.front;
@@ -237,6 +253,8 @@ export class QaPanelModal extends Modal {
         this.backOut.empty();
         await MarkdownRenderer.render(this.app, front, this.frontOut, this.sourcePath, this.mdComponent);
         await MarkdownRenderer.render(this.app, back, this.backOut, this.sourcePath, this.mdComponent);
+        bindInternalLinks(this.app, this.frontOut, this.sourcePath);
+        bindInternalLinks(this.app, this.backOut, this.sourcePath);
     }
 
     onClose(): void {

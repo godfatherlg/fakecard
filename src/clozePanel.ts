@@ -89,6 +89,12 @@ export class ClozePanelModal extends Modal {
         // selection (handled by the mouseup path above) and is left alone.
         previewStage.addEventListener('click', this.onHoleClick);
         this.history = new HistoryStack(this.text);
+        const flushHistory = (): void => {
+            if (this.historyTimer === null) return;
+            window.clearTimeout(this.historyTimer);
+            this.historyTimer = null;
+            this.history.push(this.text);
+        };
         this.textarea.addEventListener('input', () => {
             this.text = this.textarea.value;
             this.preview.queue(this.text);
@@ -105,6 +111,10 @@ export class ClozePanelModal extends Modal {
         this.contentEl.addEventListener('keydown', (event: KeyboardEvent) => {
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
             event.preventDefault();
+            event.stopPropagation();
+            // Flush any typing still inside the debounce window before undoing,
+            // otherwise the first Ctrl+Z has no snapshot to return to.
+            flushHistory();
             const next = event.shiftKey ? this.history.redo() : this.history.undo();
             if (next === null) return;
             this.text = next;

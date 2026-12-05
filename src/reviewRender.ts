@@ -3,6 +3,7 @@ import { App, Component, MarkdownRenderer } from 'obsidian';
 import type { CardRecord } from './card';
 import { clozeGroups, renderClozeHtml } from './cloze';
 import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
+import { bindInternalLinks } from './internalLinks';
 import { renderMindmap } from './mapView';
 import { findQuestionNode, outlineGroups, parseOutline } from './outline';
 import type FakeCardPlugin from '../main';
@@ -43,6 +44,7 @@ export class ReviewCardRenderer {
             card.source.path,
             this.component,
         ).then(() => {
+            bindInternalLinks(this.app, el, card.source.path);
             // A cloze or Q&A card can carry pictures too; they zoom the same
             // way an occlusion picture does.
             attachImageZoom(el, el.closest<HTMLElement>('.fakecard-review-body') ?? el);
