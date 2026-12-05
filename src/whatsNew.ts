@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.59';
+export const WHATS_NEW_VERSION = '1.0.60';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Q&A, cloze and mind-map questions now have a copy button; image cards do not. Copy the prompt only, or switch to question + reference answer in Grading template.',
-        zh: '问答、挖空和导图卡的问题面新增复制按钮，图片卡没有；可在「批改模板」里切换为「仅题目」或「题目 + 参考答案」。',
+        en: 'Ordinary internal links in the review pane now open: notes, heading links and image/video file links. A click opens a new tab; Ctrl/Cmd-click opens a split.',
+        zh: '复习页的普通内部链接现在可以打开：笔记、标题和图片/视频文件链接；普通点击新标签页，Ctrl/Cmd + 点击分屏。',
     },
     {
-        en: 'A mind map copies its indented outline text, never a picture. The full mode adds the answer, card type, deck and an answer slot.',
-        zh: '导图卡复制带层级的文本大纲，不是图片；完整模式会附带答案、卡片类型、牌组和作答占位。',
-    },
-    {
-        en: 'The grading skill template is now a skill spec: your AI platform generates a runnable skill, with a 2-minute target, a 3-minute cap and a one-pass OCR fallback.',
-        zh: '批改 skill 模板改为生成规格：AI 平台据此生成可运行的 skill，并内置 2 分钟目标、3 分钟硬上限和一次性 OCR 降级策略。',
+        en: 'Ctrl+Z in the Q&A and cloze editors now works on the first press, and no longer bubbles up to the review rating undo shortcut.',
+        zh: '问答和挖空编辑面板的 Ctrl+Z 现在第一次就能撤销，也不会再冒泡到复习页的撤销评分快捷键。',
     },
 ];
 

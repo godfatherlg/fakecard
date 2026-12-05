@@ -1,43 +1,29 @@
-# 1.0.59
+# 1.0.60
 
 ## 中文
 
-这一版把复习题接入外部批改流程，并把原来的批改 skill 整理成可复制的生成规格。
+这一版修复复习页的普通内部链接和编辑面板的撤销。
 
-- **作答面复制**：问答、挖空和导图卡的问题面新增「复制题目 / 复制导图」按钮；图片卡不显示复制按钮。
-- **复制选项**：设置 → fakecard → 批改模板 → 复制题目按钮的内容，可选择「仅题目」或「题目 + 参考答案」。
-  - 「仅题目」是默认值，只复制卡面题目，适合能按题目在 fakecard 卡库查找答案的本地 AI。
-  - 「题目 + 参考答案」会带上答案、卡片类型、牌组和作答占位，适合不能读取本地卡库的外部 AI 平台；注意答案会进入剪贴板。
-  - 导图卡复制的是带层级的文本大纲，不是图片。
-- **批改 skill 模板**：设置中可复制一份脱敏的简答批改 skill 规格。把它交给 AI 平台后，平台会先生成一个完整可运行的 skill，而不是直接批改一次。
-  - 保留证据链、简写豁免、语义到位闸、语义/术语双轨评分、错误分类、记法、对照图和自检规则。
-  - 内置性能预算：目标 2 分钟，硬上限 3 分钟。
-  - OCR 只跑一次；只核对影响判分的疑字，最多 2 次小范围裁切；超过约 60 秒或图片不可读时，保留已识别文字和「待确认」，继续评分。
-  - 个人路径、账号、API Key 和本地脚本名已移除，OCR / 语音模型由使用者自己配置。
+- **复习页内部链接可点击**：笔记链接、标题链接以及图片 / 视频等文件链接现在都能从复习页打开；普通点击在新标签页打开，Ctrl/Cmd + 点击用分屏。`obsidian://` 等外部链接保持原样。
+- **编辑面板 Ctrl+Z 生效**：问答和挖空面板在输入后立即按 Ctrl+Z，会先把当前输入补进撤销历史，再回到上一状态；第一次撤销不再失效。撤销事件也不会继续冒泡到复习页的「撤销评分」快捷键。
+- **媒体链接说明**：视频链接现在能打开视频视图；`#t=...` 是否精确跳到对应秒数仍取决于 Obsidian 对普通媒体链接的支持，本次修复的是链接打不开的问题。
 
 **请测试**
 
-1. 在问答、挖空、导图卡的问题面确认有复制按钮；图片卡确认没有。
-2. 在设置里切换「仅题目 / 题目 + 参考答案」，分别复制一次，确认内容差异；导图卡应复制文本大纲。
-3. 复制批改 skill 模板，粘贴到 AI 平台，确认它会先生成一个包含评分规则、2 分钟目标和 OCR 降级策略的完整 skill。
+1. 在复习问题面点击 `[[笔记]]`、`[[笔记#标题]]` 和图片 / 视频文件链接，确认能打开；Ctrl/Cmd + 点击确认分屏。
+2. 打开问答或挖空编辑面板，输入文字后立刻按 Ctrl+Z，确认第一次就能撤销。
+3. 确认在编辑面板按 Ctrl+Z 不会触发复习页的撤销评分。
 
 ## English
 
-This release connects review questions to an external grading workflow and turns the old grading skill into a copyable skill-generation spec.
+This release fixes ordinary internal links in review and undo in the edit panels.
 
-- **Copy from the question side**: Q&A, cloze and mind-map cards now have a Copy question / Copy mind map button; image cards do not.
-- **Copy options**: Settings -> fakecard -> Grading template -> Question copy content offers Question only or Question + reference answer.
-  - Question only is the default and matches a local AI that can look the card up by its prompt.
-  - Question + reference answer includes the answer, card type, deck and an answer slot for AI platforms that cannot read the local card library. The answer goes on the clipboard.
-  - A mind map copies its indented outline text, never a picture.
-- **Grading skill template**: Settings also copies a sanitized short-answer grading skill spec. The AI platform first generates a complete runnable skill instead of grading one answer.
-  - It keeps the evidence chain, shorthand exemption, semantic gate, dual semantic/terminology scoring, error categories, mnemonics, comparison diagram and self-check.
-  - It includes a performance budget: a 2-minute target and a 3-minute hard cap.
-  - OCR runs once; only score-affecting uncertain characters are checked, with at most two small crops; after about 60 seconds or an unreadable image, keep recognized text and pending items and continue grading.
-  - Personal paths, accounts, API keys and local script names are removed; users configure their own OCR / voice models.
+- **Internal links work in review**: note links, heading links and image/video file links now open from the review pane. A normal click opens a new tab; Ctrl/Cmd-click opens a split. External `obsidian://` links are unchanged.
+- **Ctrl+Z works in the editors**: after typing in the Q&A or cloze panel, the first Ctrl+Z now flushes the pending edit into the history before undoing. Undo no longer bubbles up to the review rating undo shortcut.
+- **Media links**: video links now open the video view. Whether `#t=...` seeks to an exact second still depends on Obsidian's handling of ordinary media links; this release fixes the link not opening.
 
 **Please test**
 
-1. Check the copy button on Q&A, cloze and mind-map question sides; confirm image cards do not show it.
-2. Switch Question copy content between the two modes and copy once each; the mind map should copy outline text.
-3. Copy the grading skill template into your AI platform and confirm it generates a complete skill with the scoring rules, 2-minute target and OCR fallback.
+1. From a review question, click a `[[note]]`, `[[note#heading]]` and an image/video file link; confirm they open. Try Ctrl/Cmd-click for a split.
+2. Open the Q&A or cloze editor, type, then press Ctrl+Z immediately; the first undo should work.
+3. Confirm Ctrl+Z in the editor does not also undo a review rating.
