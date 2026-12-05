@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { CardRecord } from '../src/card';
 import {
     cardForClipboard,
-    isCopyableCard,
     plainClozeText,
     questionForClipboard,
 } from '../src/gradingCopy';
@@ -55,37 +54,41 @@ describe('questionForClipboard', () => {
 describe('copy modes', () => {
     const qa = card({ front: '问题', back: '答案', deck: '中医' });
 
-    it('exposes copying for text cards and mind maps, but not image cards', () => {
-        expect(isCopyableCard(qa)).toBe(true);
-        expect(isCopyableCard(card({ type: 'cloze', clozeText: 'A{{c1::B}}' }))).toBe(true);
-        expect(isCopyableCard(card({ type: 'image', front: '看图' }))).toBe(false);
-        expect(isCopyableCard(card({ type: 'map', mapText: '根节点' }))).toBe(true);
+    it('copies the unique card id in simple mode for every card type', () => {
+        const cards = [
+            qa,
+            card({ id: 'c_cloze', type: 'cloze', clozeText: 'A{{c1::B}}' }),
+            card({ id: 'c_image', type: 'image', front: '看图' }),
+            card({ id: 'c_map', type: 'map', mapText: '根节点' }),
+        ];
+        for (const entry of cards) {
+            expect(cardForClipboard(entry, 'id')).toBe(entry.id);
+        }
     });
 
-    it('question mode stays a bare prompt', () => {
-        expect(cardForClipboard(qa, 'question')).toBe('问题');
-    });
-
-    it('full mode adds the reference answer and a slot for the answer', () => {
+    it('full mode adds the id, reference answer and a slot for the answer', () => {
         const text = cardForClipboard(qa, 'full');
+        expect(text).toContain(qa.id);
         expect(text).toContain('问题');
         expect(text).toContain('答案');
         expect(text).toContain('中医');
         expect(text.length).toBeGreaterThan('问题'.length);
     });
 
-    it('full mode refuses image cards', () => {
+    it('full mode leaves image text to the bitmap copier', () => {
         expect(cardForClipboard(card({ type: 'image', front: '看图' }), 'full')).toBe('');
     });
 
-    it('copies a mind-map outline in both modes', () => {
+    it('copies a mind-map id and outline in full mode', () => {
         const map = card({
+            id: 'c_map',
             type: 'map',
             deck: '生理',
             mapText: '根节点\n  分支{{c1::答案}}',
         });
-        expect(cardForClipboard(map, 'question')).toBe('根节点\n  分支{{c1::答案}}');
+        expect(cardForClipboard(map, 'id')).toBe('c_map');
         const full = cardForClipboard(map, 'full');
+        expect(full).toContain('c_map');
         expect(full).toContain('根节点');
         expect(full).toContain('分支答案');
         expect(full).toContain('生理');

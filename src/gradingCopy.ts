@@ -3,19 +3,11 @@ import { tt } from './i18n';
 
 const CLOZE_TOKEN = /\{\{c\d+::([\s\S]*?)(?:::[^}]*?)?\}\}/g;
 
-export type CopyMode = 'question' | 'full';
+export type CopyMode = 'id' | 'full';
 
-/** Turn Anki cloze markup into the plain text the question matcher expects. */
+/** Turn Anki cloze markup into plain text. */
 export function plainClozeText(text: string): string {
     return text.replace(CLOZE_TOKEN, '$1');
-}
-
-/**
- * Text hand-off is available for Q&A, cloze and mind maps. An image card is a
- * picture, not a prompt we can flatten into text, so it stays excluded.
- */
-export function isCopyableCard(card: CardRecord): boolean {
-    return card.type === 'qa' || card.type === 'cloze' || card.type === 'map';
 }
 
 /** The mind-map outline, preserving its indentation and hole markers. */
@@ -24,12 +16,10 @@ export function mapForClipboard(card: CardRecord): string {
 }
 
 /**
- * The prompt sent to a grading tool.
+ * The prompt sent to a grading tool in full mode.
  *
- * Question-only mode intentionally leaves the answer out: the WorkBuddy
- * grading skill looks the answer up from the card library by matching this
- * text. Extra headings or a reference answer would break that exact/substring
- * match.
+ * The ID is not included here: the caller labels it separately so a copied
+ * prompt can still be matched exactly by a local grading skill.
  */
 export function questionForClipboard(card: CardRecord): string {
     if (card.type === 'cloze' && card.clozeText) {
@@ -41,19 +31,30 @@ export function questionForClipboard(card: CardRecord): string {
     return card.front;
 }
 
+function fullHeader(card: CardRecord): string[] {
+    return [
+        `【${tt('Card ID')}】`,
+        card.id,
+        '',
+    ];
+}
+
 /**
- * What the question-side copy button puts on the clipboard.
+ * Text the copy button puts on the clipboard.
  *
- * Full mode is for AI platforms that cannot read the local fakecard library:
- * it carries the reference answer and a slot for the user's answer. Question
- * mode keeps the self-contained prompt that the local grading skill matches.
+ * Every card has a simple mode: the raw card id, which AI platforms that can
+ * read the fakecard library use to look up the card. Full mode carries the
+ * question and reference answer for text/map cards; an image card is handled
+ * as a bitmap by `imageCardClipboardBlob` instead.
  */
 export function cardForClipboard(card: CardRecord, mode: CopyMode): string {
-    if (!isCopyableCard(card)) return '';
+    if (mode === 'id') return card.id;
+    if (card.type === 'image') return '';
+
     if (card.type === 'map') {
         const outline = mapForClipboard(card);
-        if (mode !== 'full') return outline;
         return [
+            ...fullHeader(card),
             `【${tt('Map outline')}】`,
             outline,
             '',
@@ -72,10 +73,9 @@ export function cardForClipboard(card: CardRecord, mode: CopyMode): string {
     }
 
     const question = questionForClipboard(card).trim();
-    if (mode !== 'full') return question;
-
     const answer = card.back.trim() || '—';
     return [
+        ...fullHeader(card),
         `【${tt('Question prompt')}】`,
         question,
         '',

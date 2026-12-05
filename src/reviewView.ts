@@ -21,8 +21,9 @@ import { ReviewDonePage } from './reviewDone';
 import { openCardEditor } from './reviewEdit';
 import { HoverPreview } from './reviewHover';
 import { renderRatingNudge } from './reviewNudge';
-import { copyText } from './clipboard';
-import { cardForClipboard, isCopyableCard } from './gradingCopy';
+import { copyImage, copyText } from './clipboard';
+import { cardForClipboard } from './gradingCopy';
+import { imageCardClipboardBlob } from './imageClipboard';
 import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
 import { jumpToCardSource } from './sourceJump';
@@ -327,6 +328,15 @@ export class ReviewView extends ItemView {
             return button;
         };
 
+        // One copy control for every card and both sides, so it never competes
+        // with the primary Show answer / rating buttons at the bottom.
+        iconButton(
+            'copy',
+            this.plugin.settings.copyMode === 'full'
+                ? tt('Copy the full card for an AI platform.')
+                : tt('Copy the unique card ID so an AI can look up the card.'),
+            () => { void this.copyCard(card); },
+        );
         iconButton('arrow-up-right', tt('Open the note this card came from'), () => {
             void jumpToCardSource(this.app, card);
         });
@@ -390,23 +400,9 @@ export class ReviewView extends ItemView {
             this.cardRenderer.render(frontEl, card, false);
 
             // Outside the scrolling body, in the slot the rating row will
-            // occupy: the buttons keep their place when the card flips instead
-            // of travelling up and down the pane with the question. Copying is
-            // limited to text cards: the grading workflow has no rule for
-            // image or mind-map cards.
+            // occupy: the button keeps its place when the card flips instead
+            // of travelling up and down the pane with the question.
             const footer = container.createDiv({ cls: 'fakecard-review-footer' });
-            if (isCopyableCard(card)) {
-                const isMap = card.type === 'map';
-                const copy = footer.createEl('button', { cls: 'fakecard-review-copy' });
-                setIcon(copy, 'copy');
-                copy.createSpan({ text: tt(isMap ? 'Copy mind map' : 'Copy question') });
-                setTooltip(copy, tt(isMap
-                    ? 'Copy the mind-map outline so you can paste it into an AI tool.'
-                    : 'Copy the question so you can paste it into a grading tool.'));
-                copy.addEventListener('click', () => {
-                    void this.copyQuestion(card);
-                });
-            }
             const button = footer.createEl('button', { cls: 'fakecard-review-show' });
             button.createSpan({ text: tt('Show answer') });
             button.createSpan({ cls: 'fakecard-rate-key', text: tt('Space') });
@@ -712,17 +708,47 @@ export class ReviewView extends ItemView {
         }
     }
 
-    private async copyQuestion(card: CardRecord): Promise<void> {
-        const text = cardForClipboard(card, this.plugin.settings.copyMode).trim();
+    private async copyCard(card: CardRecord): Promise<void> {
+        const mode = this.plugin.settings.copyMode;
+
+        // Full image mode is a bitmap, not the text representation. On the
+        // question side the image is rendered with its masks; on the answer
+        // side it is rendered revealed.
+        if (mode === 'full' && card.type === 'image') {
+            let blob: Blob | null = null;
+            try {
+                blob = await imageCardClipboardBlob(
+                    this.app,
+                    card,
+                    this.revealed,
+                    this.plugin.settings.maskAllGroups,
+                );
+            } catch {
+                blob = null;
+            }
+            if (blob && await copyImage(blob)) {
+                new Notice(tt('Image copied to the clipboard.'));
+                return;
+            }
+            // Keep the click useful if the OS/Electron image clipboard is
+            // unavailable: the unique ID still lets a local AI find the card.
+            const fallback = await copyText(card.id);
+            new Notice(fallback
+                ? tt('The image could not be copied; the card ID was copied instead.')
+                : tt('Could not access the clipboard.'));
+            return;
+        }
+
+        const text = cardForClipboard(card, mode).trim();
         if (!text) {
-            new Notice(tt('This card has no text content to copy.'));
+            new Notice(tt('Could not copy this card.'));
             return;
         }
         const copied = await copyText(text);
         new Notice(copied
-            ? tt(card.type === 'map'
-                ? 'Mind map copied to the clipboard.'
-                : 'Question copied to the clipboard.')
+            ? (mode === 'id'
+                ? tt('Card ID copied to the clipboard.')
+                : tt('Card copied to the clipboard.'))
             : tt('Could not access the clipboard.'));
     }
 

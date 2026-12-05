@@ -10,3 +10,16 @@ export async function copyText(text: string): Promise<boolean> {
         return false;
     }
 }
+
+/** Copy a PNG image. Used by the full mode of an image card. */
+export async function copyImage(blob: Blob): Promise<boolean> {
+    try {
+        if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return false;
+        await navigator.clipboard.write([
+            new ClipboardItem({ 'image/png': blob }),
+        ]);
+        return true;
+    } catch {
+        return false;
+    }
+}

@@ -235,7 +235,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     ratingKeyGood: 'Space',
     ratingKeyEasy: '3',
 
-    copyMode: 'question',
+    copyMode: 'id',
     audioEnabled: false,
     audioAssistPenalty: 30,
     learningStepsEnabled: false,
@@ -710,10 +710,10 @@ export class FakeCardSettingTab extends PluginSettingTab {
                         type: 'dropdown',
                         key: 'copyMode',
                         options: {
-                            question: t('grading.copyMode.question'),
+                            id: t('grading.copyMode.id'),
                             full: t('grading.copyMode.full'),
                         },
-                        defaultValue: 'question',
+                        defaultValue: 'id',
                     },
                 },
                 {
