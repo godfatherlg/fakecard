@@ -21,7 +21,7 @@ Features:
 - Anki import (`.apkg`): basic, cloze and image-occlusion notes plus their media
 - Optional audio recordings: several clips per card, time-stamped files, renaming changes only the label, players on the review answer side (off by default)
 - Optional learning steps: Anki-style minute-level steps for new cards and lapses, while FSRS still picks the graduating interval (off by default)
-- Grading hand-off: Q&A and cloze cards copy the prompt or the full card material from the review question side; a mind-map card copies its indented outline text (never a picture). Image cards have no copy button. Choose the mode under Settings -> fakecard -> Grading template -> Question copy content. The same section copies a sanitized short-answer grading skill spec for your AI platform to turn into a runnable skill, with a 2-minute target, a 3-minute cap and OCR fallback rules; personal paths and API keys are removed, so you configure your own OCR/voice model at the top
+- Grading hand-off: every card has a copy button in the review toolbar, on both the question and answer sides. The simple mode copies the unique card ID; full mode copies the whole card: Q&A/cloze text with the reference answer, a mind-map outline, or an image card's picture (masked on the question side, revealed on the answer side). Choose the mode under Settings -> fakecard -> Grading template -> Copy button content. The same section copies a sanitized short-answer grading skill spec for your AI platform to turn into a runnable skill, with a 2-minute target, a 3-minute cap and OCR fallback rules; personal paths and API keys are removed, so you configure your own OCR/voice model at the top
 - Read-only towards your notes: any card can jump back to the exact spot it came from
 
 Install:
@@ -86,7 +86,7 @@ The rest of this document is in Chinese.
 - **Anki 导入**（`.apkg`）：Basic / Cloze / 图片蒙板 + 媒体文件
 - **可选录音**：一张卡可挂多段录音，文件按时间戳命名，改名只改显示名，复习答案面显示播放条和录音按钮（默认关闭）
 - **可选学习步骤**：新卡与遗忘后的卡按 Anki 式分钟级步骤走，最后一步之后的间隔仍由 FSRS 决定（默认关闭）
-- **批改交接**：问答卡和挖空卡的作答面可复制题目，或在设置里切换为「题目 + 参考答案」；导图卡复制带层级的文本大纲（不是图片），图片卡没有复制按钮。设置 → fakecard → 批改模板 还可复制一份脱敏的简答批改 skill 规格（不含个人路径和 API Key），让 AI 平台据此生成可运行的 skill；内置 2 分钟目标、3 分钟硬上限和 OCR 降级规则
+- **批改交接**：每张卡在作答面和答案面都有复制按钮，统一在复习页顶部工具栏。简单模式复制唯一卡片 ID；完整模式复制整张卡：问答/挖空带参考答案，导图复制大纲，图片卡复制图片（作答面带蒙板，答案面为展开图）。设置 → fakecard → 批改模板 还可复制一份脱敏的简答批改 skill 规格（不含个人路径和 API Key），让 AI 平台据此生成可运行的 skill；内置 2 分钟目标、3 分钟硬上限和 OCR 降级规则
 - **读而不写**：卡片可跳回原笔记位置（按内容实时定位），阅读模式显示来源徽标
 
 ### 录音与学习步骤（可选）

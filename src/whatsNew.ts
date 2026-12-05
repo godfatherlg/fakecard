@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.60';
+export const WHATS_NEW_VERSION = '1.0.61';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Ordinary internal links in the review pane now open: notes, heading links and image/video file links. A click opens a new tab; Ctrl/Cmd-click opens a split.',
-        zh: '复习页的普通内部链接现在可以打开：笔记、标题和图片/视频文件链接；普通点击新标签页，Ctrl/Cmd + 点击分屏。',
+        en: 'Every card now has a copy button on both sides, in the review toolbar. Simple mode copies the unique card ID; the old Question-only setting migrates to it.',
+        zh: '所有卡片在作答面和答案面都有复制按钮，统一在复习页顶部工具栏。简单模式复制唯一卡片 ID，旧的「仅题目」设置会自动迁移。',
     },
     {
-        en: 'Ctrl+Z in the Q&A and cloze editors now works on the first press, and no longer bubbles up to the review rating undo shortcut.',
-        zh: '问答和挖空编辑面板的 Ctrl+Z 现在第一次就能撤销，也不会再冒泡到复习页的撤销评分快捷键。',
+        en: 'Full mode copies text cards with their answer, mind maps as outlines, and image cards as PNGs. An image question side keeps its masks; the answer side is revealed.',
+        zh: '完整模式会复制文本卡的题目和答案、导图的大纲，以及图片卡的 PNG；图片作答面保留蒙板，答案面为展开图。',
     },
 ];
 
