@@ -90,6 +90,16 @@ async function maximizeWindow() {
     }
 }
 
+async function isMaximized() {
+    const page = await getPage();
+    const { ws, evaluate } = await connect(page);
+    try {
+        return await evaluate(`require('electron').remote.getCurrentWindow().isMaximized()`);
+    } finally {
+        ws.close();
+    }
+}
+
 async function clickTrust() {
     const page = await getPage();
     const { ws, evaluate } = await connect(page);
@@ -178,6 +188,28 @@ for (let attempt = 0; attempt < 35; attempt++) {
 
 if (!finalState) {
     throw new Error('fakecard did not load in the test vault');
+}
+
+// Obsidian restores its saved window bounds shortly after the workspace is
+// ready, which can undo a maximize requested too early. Wait for that restore,
+// then maximize and verify once more.
+await sleep(1200);
+maximized = false;
+for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+        await maximizeWindow();
+    } catch {
+        // The window may still be settling; retry.
+    }
+    await sleep(600);
+    try {
+        if (await isMaximized()) {
+            maximized = true;
+            break;
+        }
+    } catch {
+        // Retry.
+    }
 }
 
 console.log(JSON.stringify({
