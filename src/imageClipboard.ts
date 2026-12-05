@@ -123,7 +123,7 @@ export async function imageCardClipboardBlob(
         const width = Math.max(1, Math.round(decoded.width * scale));
         const height = Math.max(1, Math.round(decoded.height * scale));
 
-        const canvas = activeDocument.createElement('canvas');
+        const canvas = createEl('canvas');
         canvas.width = width;
         canvas.height = height;
         const context = canvas.getContext('2d');
