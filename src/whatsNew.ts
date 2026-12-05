@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.61';
+export const WHATS_NEW_VERSION = '1.0.62';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Every card now has a copy button on both sides, in the review toolbar. Simple mode copies the unique card ID; the old Question-only setting migrates to it.',
-        zh: '所有卡片在作答面和答案面都有复制按钮，统一在复习页顶部工具栏。简单模式复制唯一卡片 ID，旧的「仅题目」设置会自动迁移。',
-    },
-    {
-        en: 'Full mode copies text cards with their answer, mind maps as outlines, and image cards as PNGs. An image question side keeps its masks; the answer side is revealed.',
-        zh: '完整模式会复制文本卡的题目和答案、导图的大纲，以及图片卡的 PNG；图片作答面保留蒙板，答案面为展开图。',
+        en: 'The image-card clipboard canvas now uses Obsidian\'s createEl helper, clearing the prefer-create-el plugin review warning. Image copying behavior is unchanged.',
+        zh: '图片卡复制使用的画布改用 Obsidian 的 createEl，消除了 prefer-create-el 插件审查警告；图片复制行为不变。',
     },
 ];
 
