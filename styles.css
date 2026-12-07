@@ -213,6 +213,19 @@
   justify-content: center;
 }
 
+/* Wide mode lets the card use the pane, but the toolbar stays on the same
+   centred 760px axis as normal mode. Deck/progress stay left of that column
+   and the icon actions stay right of it, instead of flying to opposite edges
+   of a 1900px screen. */
+.fakecard-review.is-wide .fakecard-review-bar {
+  width: 100%;
+  /* The centred layout's 760px column leaves 12px of padding on each side
+     before the toolbar starts; match that content width exactly. */
+  max-width: 736px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 /* Toolbar: quiet metadata on the left, icon actions on the right. In a narrow
    pane the groups wrap onto their own lines: squeezed onto one row they would
    paint over each other, and a control under another element cannot be
