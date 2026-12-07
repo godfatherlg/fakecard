@@ -1,31 +1,33 @@
-# 1.0.64
+# 1.0.65
 
 ## 中文
 
-这一版修复切回复习页后空格偶尔不能揭示答案的问题。
+这一版修复复习页“卡片还在、鼠标能翻面，但空格和 Enter 没反应”的问题。
 
-- 从笔记编辑器、搜索框或其他标签切回复习页时，键盘焦点会重新交回复习视图；
-- 空格和 Enter 继续用于揭示答案，评分快捷键也恢复正常；
-- 鼠标点击「显示答案」一直可用，不受影响；
-- 切到其他视图时不会反过来抢走那里的键盘焦点。
+- **队列 loading 不再锁住键盘**：只要屏幕上有卡片，空格和 Enter 就能揭示答案，不再被后台队列刷新挡住；
+- **队列失败会复位**：复习队列构建失败或卡住时，`loading` 一定会结束，并显示「无法加载复习队列」，不会让页面永久卡在不可用状态；
+- **保留输入法/窗口兜底**：切回 Obsidian、语音输入组合结束、以及 keydown 被输入法吞掉时，仍会恢复焦点或用 keyup 兜底；
+- 鼠标「显示答案」和评分按钮逻辑不变。
 
 **请测试**
 
-1. 打开复习页，再切到一条笔记并在编辑器里点一下；
-2. 切回复习页后直接按空格，确认答案能揭示；
-3. 再切到搜索框或其他标签，切回来测试 Enter 和评分快捷键。
+1. 在复习页按空格和 Enter，确认能揭示答案；
+2. 切到 WorkBuddy/其他窗口再切回来，立即按空格；
+3. 用 Chatterfly 语音输入后切回，立即按空格；
+4. 如果仍然无响应，请把当时是否鼠标可点、焦点在哪告诉我。
 
 ## English
 
-This release fixes Space occasionally not revealing the answer after returning to the review view.
+This release fixes the review view where the card is visible and the mouse works, but Space and Enter do nothing.
 
-- Returning to the review view from a note editor, search field or another tab now restores keyboard focus to the review view;
-- Space and Enter still reveal the answer, and the rating shortcuts work again;
-- Clicking Show answer with the mouse remains unaffected;
-- Switching to another view does not steal its keyboard focus.
+- **A loading queue no longer locks the keyboard**: while a card is on screen, Space and Enter reveal it even if a queue refresh is in flight;
+- **Queue failures reset cleanly**: if building the review queue fails or hangs, loading is always cleared and a “Could not load the review queue” notice appears, instead of leaving the view permanently unusable;
+- **IME/window fallbacks stay**: returning to Obsidian, finishing a voice-input composition, and a missing keydown still recover focus or use the keyup fallback;
+- The mouse Show answer and rating behavior are unchanged.
 
 **Please test**
 
-1. Open the review view, switch to a note and click inside its editor;
-2. Switch back to review and press Space; the answer should reveal;
-3. Repeat with the search field or another tab, then test Enter and the rating shortcuts.
+1. Press Space and Enter in review and confirm the answer reveals;
+2. Switch to WorkBuddy or another window, come back and press Space immediately;
+3. Use Chatterfly voice input, return and press Space immediately;
+4. If it still does nothing, tell me whether the mouse works and where focus is.

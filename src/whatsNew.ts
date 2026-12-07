@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.64';
+export const WHATS_NEW_VERSION = '1.0.65';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Returning to the review view from a note editor, search field or another tab now restores keyboard focus, so Space and Enter reveal the answer reliably again.',
-        zh: '从笔记编辑器、搜索框或其他标签切回复习页时会恢复键盘焦点，空格和 Enter 又能稳定揭示答案。',
+        en: 'A queue refresh no longer disables the review keyboard: Space and Enter work while a card is visible, and a failed queue build resets loading instead of leaving the view stuck.',
+        zh: '队列刷新不再禁用复习键盘：卡片可见时空格和 Enter 仍可使用；队列构建失败也会复位 loading，不会让页面卡住。',
     },
 ];
 
