@@ -1,33 +1,29 @@
-# 1.0.65
+# 1.0.66
 
 ## 中文
 
-这一版修复复习页“卡片还在、鼠标能翻面，但空格和 Enter 没反应”的问题。
+这一版调整复习页铺满模式的工具栏布局。
 
-- **队列 loading 不再锁住键盘**：只要屏幕上有卡片，空格和 Enter 就能揭示答案，不再被后台队列刷新挡住；
-- **队列失败会复位**：复习队列构建失败或卡住时，`loading` 一定会结束，并显示「无法加载复习队列」，不会让页面永久卡在不可用状态；
-- **保留输入法/窗口兜底**：切回 Obsidian、语音输入组合结束、以及 keydown 被输入法吞掉时，仍会恢复焦点或用 keyup 兜底；
-- 鼠标「显示答案」和评分按钮逻辑不变。
+- 铺满模式下，卡片内容仍然使用整个窗格；
+- 顶部工具栏限制在居中模式同样的 736px 宽度内并居中，不再把复制、来源、子卡、编辑、全屏等按钮拉到屏幕两端；
+- 左侧牌组/进度/计时与右侧按钮组的相对位置和居中模式完全一致，切换模式后鼠标不需要重新找位置。
 
 **请测试**
 
-1. 在复习页按空格和 Enter，确认能揭示答案；
-2. 切到 WorkBuddy/其他窗口再切回来，立即按空格；
-3. 用 Chatterfly 语音输入后切回，立即按空格；
-4. 如果仍然无响应，请把当时是否鼠标可点、焦点在哪告诉我。
+1. 在设置里切换到「铺满窗格」；
+2. 确认卡片内容变宽，但顶部按钮仍集中在中间；
+3. 对比居中模式，复制、编辑、子卡等按钮的位置应基本不变。
 
 ## English
 
-This release fixes the review view where the card is visible and the mouse works, but Space and Enter do nothing.
+This release adjusts the review toolbar in full-width mode.
 
-- **A loading queue no longer locks the keyboard**: while a card is on screen, Space and Enter reveal it even if a queue refresh is in flight;
-- **Queue failures reset cleanly**: if building the review queue fails or hangs, loading is always cleared and a “Could not load the review queue” notice appears, instead of leaving the view permanently unusable;
-- **IME/window fallbacks stay**: returning to Obsidian, finishing a voice-input composition, and a missing keydown still recover focus or use the keyup fallback;
-- The mouse Show answer and rating behavior are unchanged.
+- The card body still uses the whole pane in full-width mode;
+- The top toolbar is capped to the same 736px column as centred mode and centred, so copy, source, child-card, edit and full-screen buttons no longer fly to opposite screen edges;
+- The deck/progress/clock group and the action group stay in the same relative positions as centred mode, so switching modes does not make you hunt for the mouse target again.
 
 **Please test**
 
-1. Press Space and Enter in review and confirm the answer reveals;
-2. Switch to WorkBuddy or another window, come back and press Space immediately;
-3. Use Chatterfly voice input, return and press Space immediately;
-4. If it still does nothing, tell me whether the mouse works and where focus is.
+1. Switch to Full width in Settings;
+2. Confirm the card body widens while the top buttons stay in the centre;
+3. Compare with centred mode: copy, edit and child-card buttons should stay in effectively the same place.

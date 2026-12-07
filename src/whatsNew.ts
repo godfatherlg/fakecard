@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.65';
+export const WHATS_NEW_VERSION = '1.0.66';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'A queue refresh no longer disables the review keyboard: Space and Enter work while a card is visible, and a failed queue build resets loading instead of leaving the view stuck.',
-        zh: '队列刷新不再禁用复习键盘：卡片可见时空格和 Enter 仍可使用；队列构建失败也会复位 loading，不会让页面卡住。',
+        en: 'In full-width review, the top toolbar now stays on the same centred 736px column as normal mode. The card still fills the pane, but the copy/edit/child-card buttons no longer spread to the screen edges.',
+        zh: '铺满复习模式下，顶部工具栏现在和居中模式一样限制在 736px 并居中。卡片仍铺满窗格，但复制/编辑/子卡等按钮不再被拉到屏幕两端。',
     },
 ];
 
