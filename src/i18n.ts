@@ -447,6 +447,7 @@ const UI_ZH: Record<string, string> = {
     'Could not copy this card.': '无法复制这张卡片。',
     'This card has no text content to copy.': '这张卡没有可复制的文本内容。',
     'Could not access the clipboard.': '无法访问剪贴板。',
+    'Could not load the review queue.': '无法加载复习队列。',
     'Card ID': '卡片 ID',
     'Question prompt': '题目',
     'Map outline': '导图大纲',

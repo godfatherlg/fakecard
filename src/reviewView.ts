@@ -120,19 +120,35 @@ export class ReviewView extends ItemView {
         this.contentEl.setAttribute('tabindex', '-1');
         const focusReview = (): void => {
             if (this.app.workspace.getActiveViewOfType(ReviewView) !== this) return;
+            // A modal owns the keyboard while it is open; do not pull focus out
+            // of its fields just because the window regained focus.
+            if (activeDocument.querySelector('.modal-container')) return;
             // Let Obsidian finish its own leaf/tab focus handling first.
             window.setTimeout(() => {
-                if (this.app.workspace.getActiveViewOfType(ReviewView) === this) {
+                if (this.app.workspace.getActiveViewOfType(ReviewView) === this
+                    && !activeDocument.querySelector('.modal-container')) {
                     this.contentEl.focus({ preventScroll: true });
                 }
             }, 0);
         };
         this.registerEvent(this.app.workspace.on('active-leaf-change', focusReview));
+        // Switching back from WorkBuddy / an IME does not necessarily change
+        // the active leaf; the window itself regains focus. Reclaim the review
+        // keys then too, or Space stays in the external input field.
+        this.registerDomEvent(window, 'focus', focusReview);
+        this.registerDomEvent(activeWindow, 'focus', focusReview);
+        // Voice input methods can finish in a composition inside another
+        // editor. Once that composition ends, put the review keys back on the
+        // card if review is still the active view.
+        this.registerDomEvent(activeDocument, 'compositionend', focusReview);
         focusReview();
 
         // One listener for the whole view: reveal, ratings and undo all depend
         // on the current state, so binding per render would go stale.
         this.registerDomEvent(activeDocument, 'keydown', (event: KeyboardEvent) => this.onKeyDown(event));
+        // Some IMEs swallow the keydown used to confirm composition. A keyup
+        // fallback still lets Space reveal when the keydown never reached us.
+        this.registerDomEvent(activeDocument, 'keyup', (event: KeyboardEvent) => this.onKeyUp(event));
         // Pressing or releasing Ctrl over a link that is already under the
         // pointer produces no mouse event, so the dwell has to watch keys too.
         this.registerDomEvent(activeDocument, 'keydown', (event: KeyboardEvent) => this.hover.handleKey(event));
@@ -177,34 +193,42 @@ export class ReviewView extends ItemView {
     async reload(): Promise<void> {
         this.loading = true;
 
-        // A restored view starts this while it waits for the layout, so the
-        // queue is already in memory by the time the card can be painted.
-        let queue = this.prefetched ? await this.prefetched.catch(() => null) : null;
-        this.prefetched = null;
-        if (!queue) queue = await buildReviewQueue(this.plugin, this.deckFilter);
+        try {
+            // A restored view starts this while it waits for the layout, so the
+            // queue is already in memory by the time the card can be painted.
+            let queue = this.prefetched ? await this.prefetched.catch(() => null) : null;
+            this.prefetched = null;
+            if (!queue) queue = await buildReviewQueue(this.plugin, this.deckFilter);
 
-        if (queue.expired > 0) {
-            new Notice(queue.expired === 1
-                ? tt('The exam day has passed - that plan was removed and its cards are back on the long-term schedule.')
-                : ttf('{count} exam plans have passed and were removed. Their cards are back on the long-term schedule.', { count: queue.expired }));
+            if (queue.expired > 0) {
+                new Notice(queue.expired === 1
+                    ? tt('The exam day has passed - that plan was removed and its cards are back on the long-term schedule.')
+                    : ttf('{count} exam plans have passed and were removed. Their cards are back on the long-term schedule.', { count: queue.expired }));
+            }
+
+            this.decks = queue.decks;
+            this.cards = queue.cards;
+            this.backlog = queue.backlog;
+            this.buried = queue.buried;
+            this.recovery = queue.recovery;
+            // A new session has a new list; an entry from the old one would point
+            // at a card that may no longer be in it.
+            this.undoStack.clear();
+            this.total = queue.total;
+            this.index = 0;
+            this.revealed = false;
+            this.ahead = false;
+            this.cardShownAt = Date.now();
+            this.clocks.resetSession();
+        } catch (error) {
+            console.error('fakecard: failed to build the review queue', error);
+            new Notice(tt('Could not load the review queue.'));
+        } finally {
+            // A rejected queue build must not leave the view permanently in
+            // loading: the old card is still on screen and its keys should work.
+            this.loading = false;
+            this.render();
         }
-
-        this.decks = queue.decks;
-        this.cards = queue.cards;
-        this.backlog = queue.backlog;
-        this.buried = queue.buried;
-        this.recovery = queue.recovery;
-        // A new session has a new list; an entry from the old one would point
-        // at a card that may no longer be in it.
-        this.undoStack.clear();
-        this.total = queue.total;
-        this.index = 0;
-        this.revealed = false;
-        this.ahead = false;
-        this.loading = false;
-        this.cardShownAt = Date.now();
-        this.clocks.resetSession();
-        this.render();
     }
 
     /** Deck the pane is filtered to; the status bar follows it. */
@@ -695,7 +719,8 @@ export class ReviewView extends ItemView {
     }
 
     private onKeyDown(event: KeyboardEvent): void {
-        if (this.loading || this.cards.length === 0) return;
+        // A visible card is still usable even if a queue refresh is in flight.
+        if (this.cards.length === 0) return;
 
         // Typing in the deck name field or an edit panel must not rate cards.
         const target = event.target as HTMLElement | null;
@@ -733,6 +758,17 @@ export class ReviewView extends ItemView {
             event.preventDefault();
             void this.rate(rating);
             return;
+        }
+    }
+
+    private onKeyUp(event: KeyboardEvent): void {
+        if (this.cards.length === 0 || this.revealed) return;
+        const target = event.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.code === 'Space' || event.key === 'Enter') {
+            event.preventDefault();
+            this.reveal();
         }
     }
 
