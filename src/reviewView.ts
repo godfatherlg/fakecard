@@ -24,6 +24,7 @@ import { renderRatingNudge } from './reviewNudge';
 import { copyImage, copyText } from './clipboard';
 import { cardForClipboard } from './gradingCopy';
 import { imageCardClipboardBlob } from './imageClipboard';
+import { ImageLightboxModal } from './imageLightbox';
 import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
 import { jumpToCardSource } from './sourceJump';
@@ -337,6 +338,16 @@ export class ReviewView extends ItemView {
                 : tt('Copy the unique card ID so an AI can look up the card.'),
             () => { void this.copyCard(card); },
         );
+        if (card.type === 'image') {
+            iconButton('maximize', tt('View the picture full screen'), () => {
+                new ImageLightboxModal(
+                    this.app,
+                    card,
+                    this.revealed,
+                    this.plugin.settings.maskAllGroups,
+                ).open();
+            });
+        }
         iconButton('arrow-up-right', tt('Open the note this card came from'), () => {
             void jumpToCardSource(this.app, card);
         });

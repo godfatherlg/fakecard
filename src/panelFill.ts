@@ -1,27 +1,36 @@
-import { type Modal, setTooltip } from 'obsidian';
+import { type Modal, setIcon, setTooltip } from 'obsidian';
 
 import { tt } from './i18n';
 
 /**
- * The "fill screen" toggle every new-card panel shares.
+ * Add a standard maximize/restore control to a modal's title bar.
  *
- * The panels put the input in the same box the rendered card will use, and a
- * map or a long answer needs more room than a default dialog gives. The class
- * goes on the modal itself, so the dialog and its body grow together.
+ * It sits next to Obsidian's own close button, not in the form toolbar: the
+ * size of the window is window chrome, the same way close is. The class goes
+ * on the modal itself, so the dialog and its body grow together.
  */
-export function addFillScreenButton(modal: Modal, toolbar: HTMLElement): void {
-    const button = toolbar.createEl('button', {
-        cls: 'fakecard-panel-fill',
-        text: tt('Fill screen'),
+export function addFillScreenButton(modal: Modal): void {
+    const button = modal.modalEl.createEl('button', {
+        cls: 'fakecard-modal-maximize clickable-icon',
         attr: { type: 'button' },
     });
-    setTooltip(button, tt('Make the panel as large as the window'));
 
     let filled = false;
+    const sync = (): void => {
+        button.toggleClass('is-filled', filled);
+        setIcon(button, filled ? 'minimize' : 'maximize');
+        const label = filled ? tt('Restore') : tt('Maximize');
+        setTooltip(button, label);
+        button.setAttribute('aria-label', label);
+    };
+
     button.addEventListener('click', (event) => {
         event.preventDefault();
+        event.stopPropagation();
         filled = !filled;
         modal.modalEl.toggleClass('fakecard-panel-full', filled);
-        button.setText(filled ? tt('Exit fill screen') : tt('Fill screen'));
+        sync();
     });
+
+    sync();
 }

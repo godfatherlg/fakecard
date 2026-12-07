@@ -70,7 +70,7 @@ export class QaPanelModal extends Modal {
         // afterwards. The box keeps its size, so "Done" cannot make it jump.
         const toolbar = contentEl.createDiv({ cls: 'fakecard-toolbar' });
         const modeButton = toolbar.createEl('button', { cls: 'mod-cta', text: tt('Done'), attr: { type: 'button' } });
-        addFillScreenButton(this, toolbar);
+        addFillScreenButton(this);
 
         const body = contentEl.createDiv({ cls: 'fakecard-panel-body' });
         const editStage = body.createDiv({ cls: 'fakecard-panel-stage' });

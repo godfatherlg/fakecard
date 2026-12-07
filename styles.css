@@ -931,6 +931,36 @@ button.fakecard-review-show:hover {
   max-height: 74vh;
 }
 
+/* The review image lightbox: the picture gets the window, not the space left
+   after the toolbar and rating buttons. */
+.modal.fakecard-image-lightbox {
+  width: min(96vw, 1800px);
+  max-width: none;
+  height: 92vh;
+}
+
+.fakecard-image-lightbox .fakecard-image-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(92vh - 96px);
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.fakecard-image-lightbox .fakecard-image-wrap,
+.fakecard-image-lightbox .fakecard-image {
+  max-width: 100%;
+  max-height: calc(92vh - 120px);
+}
+
+.fakecard-image-lightbox .fakecard-image-wrap.is-zoomed,
+.fakecard-image-lightbox .fakecard-image-wrap.is-zoomed .fakecard-image {
+  max-height: none;
+}
+
 .fakecard-card-view .fakecard-image-wrap,
 .fakecard-card-view .fakecard-image {
   max-height: 44vh;
@@ -2441,6 +2471,31 @@ body.theme-dark .fakecard-image-mask-label {
 
 
 /* New-card panel: fill the window when the map needs the room. */
+.modal .fakecard-modal-maximize {
+  position: absolute;
+  top: 6px;
+  right: 40px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.modal .fakecard-modal-maximize:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.modal .fakecard-modal-maximize.is-filled {
+  color: var(--interactive-accent);
+}
+
 .modal.fakecard-panel-full {
   width: min(96vw, 1600px);
   max-width: none;
@@ -2453,6 +2508,17 @@ body.theme-dark .fakecard-image-mask-label {
 
 .modal.fakecard-panel-full .fakecard-panel-body {
   height: calc(92vh - 210px);
+}
+
+.modal.fakecard-panel-full .fakecard-image-body {
+  display: flex;
+  flex-direction: column;
+  height: calc(92vh - 110px);
+}
+
+.modal.fakecard-panel-full .fakecard-image-scroll {
+  flex: 1 1 auto;
+  max-height: none;
 }
 
 /* Node states: clickable in the editor, selected after a press. */

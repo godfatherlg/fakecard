@@ -134,7 +134,7 @@ export class ClozePanelModal extends Modal {
 
         // The same box, two stages: editing, then the rendered card.
         const modeButton = toolbar.createEl('button', { cls: 'mod-cta', text: tt('Done'), attr: { type: 'button' } });
-        addFillScreenButton(this, toolbar);
+        addFillScreenButton(this);
         let wrapButton: HTMLButtonElement | null = null;
         let removeButton: HTMLButtonElement | null = null;
         let revealButton: HTMLButtonElement | null = null;

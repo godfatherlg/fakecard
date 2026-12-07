@@ -4,6 +4,7 @@ import { saveAllOrRollback } from './batchSave';
 import type { CardImage, CardRecord, ImageGroup, ImageMask } from './card';
 import { cloneValue, HistoryStack } from './history';
 import { tt, ttf } from './i18n';
+import { addFillScreenButton } from './panelFill';
 import type FakeCardPlugin from '../main';
 
 /** The eight grips of a selected box: corners first, then edges. */
@@ -160,6 +161,8 @@ export class ImagePanelModal extends Modal {
         zoomReset.addEventListener('click', () => this.setScale(1));
         const zoomIn = toolbar.createEl('button', { text: '+' });
         zoomIn.addEventListener('click', () => this.setScale(this.scale + 0.2));
+        // The picture editor was the one panel without the shared fill toggle.
+        addFillScreenButton(this);
 
         this.scrollEl = contentEl.createDiv({ cls: 'fakecard-image-scroll' });
         this.scrollEl.addEventListener('wheel', (event: WheelEvent) => {

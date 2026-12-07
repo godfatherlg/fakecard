@@ -14,7 +14,7 @@ Features:
 - Q&A, cloze (Anki `{{c1::...}}` syntax) and image-occlusion cards
 - FSRS scheduling (`ts-fsrs`) with four grades
 - Daily queue: due cards first, with separate caps for new cards and reviews
-- Multi-group cloze and image cards, every group scheduled on its own
+- Multi-group cloze and image cards, every group scheduled on its own; image cards have a full-screen review button, and every editor panel has a title-bar maximize icon next to Obsidian's close X
 - Child cards: a card you keep failing offers to build a simpler stand-in from its own text (Hard adds 1 point, Again adds the configured score); the parent is paused only once the child exists and comes back when every child graduates
 - Exam plans: several countdowns at once, each with ticked decks and a share, plus a live "cards per day" estimate before you build
 - Statistics: today, rating distribution, true retention, maturity, heatmap, due forecast, hard cards
@@ -231,7 +231,7 @@ obsidian://fakecard?data=<URL 编码的 JSON>
 - 命令 **Make occlusion card from the image at the cursor**（光标放在 `![[图片]]` 行）
 - 命令 **New image occlusion card (from clipboard)**（先复制截图）
 
-编辑面板：矩形/椭圆、多挖空组、缩放（`+`/`-`/Ctrl+滚轮）、平移、方向键微调、Ctrl+Z 撤销。保存时**每组一张卡**。
+编辑面板：矩形/椭圆、多挖空组、缩放（`+`/`-`/Ctrl+滚轮）、平移、方向键微调、Ctrl+Z 撤销；标题栏关闭 X 左侧的最大化图标可把面板放大到整个窗口。保存时**每组一张卡**。复习图片卡时，工具栏右侧的「全屏查看图片」按钮可把图片放到整个窗口查看。
 
 ## 考试计划
 

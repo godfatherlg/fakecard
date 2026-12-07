@@ -138,7 +138,7 @@ export class MapPanelModal extends Modal {
         const modeButton = toolbar.createEl('button', { cls: 'mod-cta', text: tt('Done'), attr: { type: 'button' } });
 
         // Room to work: a big map in the default dialog is a postage stamp.
-        addFillScreenButton(this, toolbar);
+        addFillScreenButton(this);
 
         const syncStageButtons = (view: boolean): void => {
             this.revealButton?.toggleClass('fakecard-stage-hidden', !view);
