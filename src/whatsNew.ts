@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.62';
+export const WHATS_NEW_VERSION = '1.0.63';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The image-card clipboard canvas now uses Obsidian\'s createEl helper, clearing the prefer-create-el plugin review warning. Image copying behavior is unchanged.',
-        zh: '图片卡复制使用的画布改用 Obsidian 的 createEl，消除了 prefer-create-el 插件审查警告；图片复制行为不变。',
+        en: 'Image cards now have a View picture full screen button. It keeps the current masks, supports Ctrl+wheel zoom, and closes with the native X or Esc.',
+        zh: '图片卡新增「全屏查看图片」：保留当前蒙板，支持 Ctrl+滚轮缩放，可用原生 X 或 Esc 关闭。',
+    },
+    {
+        en: 'All four editor panels now use a maximize/restore icon in the title bar, next to Obsidian\'s close X. The old Fill screen text button is gone.',
+        zh: '问答、挖空、导图、图片四个编辑面板改用标题栏的最大化/还原图标，紧挨关闭 X；原来的「铺满」文字按钮已移除。',
     },
 ];
 
