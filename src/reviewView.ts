@@ -47,6 +47,12 @@ export class ReviewView extends ItemView {
     private index = 0;
     private revealed = false;
     private loading = true;
+    /**
+     * The current Space/Enter keydown was already handled. Its keyup must not
+     * run the reveal fallback again: Space can be the Good rating key, and the
+     * keyup would otherwise reveal the next card immediately.
+     */
+    private revealKeyDownHandled = false;
     /** Deck selected in the toolbar; 'all' reviews every deck. */
     private deckFilter = 'all';
     private decks: string[] = ['default'];
@@ -736,6 +742,9 @@ export class ReviewView extends ItemView {
             return;
         }
 
+        const isRevealKey = event.code === 'Space' || event.key === 'Enter';
+        if (isRevealKey) this.revealKeyDownHandled = true;
+
         if (!this.revealed) {
             // Space reveals the answer first; the rating keys stay quiet until
             // the answer is on screen.
@@ -762,11 +771,20 @@ export class ReviewView extends ItemView {
     }
 
     private onKeyUp(event: KeyboardEvent): void {
+        const isRevealKey = event.code === 'Space' || event.key === 'Enter';
+        // Consume the paired keyup even if the keydown revealed the card, or if
+        // Space was the rating key that moved to the next card. Only an
+        // unpaired keyup is the IME fallback.
+        if (isRevealKey) {
+            const handled = this.revealKeyDownHandled;
+            this.revealKeyDownHandled = false;
+            if (handled) return;
+        }
         if (this.cards.length === 0 || this.revealed) return;
         const target = event.target as HTMLElement | null;
         if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        if (event.code === 'Space' || event.key === 'Enter') {
+        if (isRevealKey) {
             event.preventDefault();
             this.reveal();
         }
