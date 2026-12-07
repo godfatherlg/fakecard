@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.63';
+export const WHATS_NEW_VERSION = '1.0.64';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Image cards now have a View picture full screen button. It keeps the current masks, supports Ctrl+wheel zoom, and closes with the native X or Esc.',
-        zh: '图片卡新增「全屏查看图片」：保留当前蒙板，支持 Ctrl+滚轮缩放，可用原生 X 或 Esc 关闭。',
-    },
-    {
-        en: 'All four editor panels now use a maximize/restore icon in the title bar, next to Obsidian\'s close X. The old Fill screen text button is gone.',
-        zh: '问答、挖空、导图、图片四个编辑面板改用标题栏的最大化/还原图标，紧挨关闭 X；原来的「铺满」文字按钮已移除。',
+        en: 'Returning to the review view from a note editor, search field or another tab now restores keyboard focus, so Space and Enter reveal the answer reliably again.',
+        zh: '从笔记编辑器、搜索框或其他标签切回复习页时会恢复键盘焦点，空格和 Enter 又能稳定揭示答案。',
     },
 ];
 
