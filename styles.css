@@ -193,6 +193,10 @@
 /* Settings -> Card display -> Review layout -> "Full width": the card fills the
    pane instead of sitting in a centred column. The question stays centred
    horizontally; only the answer runs the full width. */
+.fakecard-review:focus {
+  outline: none;
+}
+
 .fakecard-review.is-wide {
   max-width: none;
   margin: 0;

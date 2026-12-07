@@ -113,6 +113,23 @@ export class ReviewView extends ItemView {
     }
 
     async onOpen(): Promise<void> {
+        // The view's own keyboard listener only sees Space when focus is not
+        // still inside the note editor from the tab we just left. Focusing the
+        // review pane whenever this leaf becomes active keeps Space on the
+        // card instead of turning it into a space in a hidden text field.
+        this.contentEl.setAttribute('tabindex', '-1');
+        const focusReview = (): void => {
+            if (this.app.workspace.getActiveViewOfType(ReviewView) !== this) return;
+            // Let Obsidian finish its own leaf/tab focus handling first.
+            window.setTimeout(() => {
+                if (this.app.workspace.getActiveViewOfType(ReviewView) === this) {
+                    this.contentEl.focus({ preventScroll: true });
+                }
+            }, 0);
+        };
+        this.registerEvent(this.app.workspace.on('active-leaf-change', focusReview));
+        focusReview();
+
         // One listener for the whole view: reveal, ratings and undo all depend
         // on the current state, so binding per render would go stale.
         this.registerDomEvent(activeDocument, 'keydown', (event: KeyboardEvent) => this.onKeyDown(event));
