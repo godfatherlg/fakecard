@@ -1,11 +1,11 @@
-import { App, Modal, Notice, Setting, setTooltip } from 'obsidian';
+import { App, Modal, Notice, Setting } from 'obsidian';
 
 import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import type { CardRecord } from './card';
 import { clozeGroups, holeAnswer, holeHint, parseCloze, unwrapSelection, withHoleHint, wrapSelection } from './cloze';
 import { closeHintEditor, openHintEditor } from './hintEditor';
 import { plainOf, wrapRangePlainText } from './inlineMd';
-import { parseTags } from './ui';
+import { parseTags, setFakecardTooltip } from './ui';
 import { tt, ttf } from './i18n';
 import { findQuestionNode, type OutlineNode, outlineGroups, parseOutline } from './outline';
 import { addFillScreenButton } from './panelFill';
@@ -94,7 +94,7 @@ export class MapPanelModal extends Modal {
             text: tt('Show answer'),
             attr: { type: 'button' },
         });
-        setTooltip(this.revealButton, tt('Show the masked text in the preview'));
+        setFakecardTooltip(this.revealButton, tt('Show the masked text in the preview'));
         this.revealButton.addEventListener('click', () => {
             this.showAnswers = !this.showAnswers;
             this.revealButton?.setText(this.showAnswers ? tt('Hide answer') : tt('Show answer'));
@@ -108,7 +108,7 @@ export class MapPanelModal extends Modal {
 
         const wrapButton = toolbar.createEl('button', { text: tt('Wrap selection'), attr: { type: 'button' } });
         wrapButton.addEventListener('click', () => this.wrapSelectionInHole());
-        setTooltip(wrapButton, tt('Wrap the selection in a mask for the chosen group'));
+        setFakecardTooltip(wrapButton, tt('Wrap the selection in a mask for the chosen group'));
 
         const maskWholeButton = toolbar.createEl('button', { text: tt('Mask whole node'), attr: { type: 'button' } });
         maskWholeButton.addEventListener('click', () => {

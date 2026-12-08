@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.68';
+export const WHATS_NEW_VERSION = '1.0.69';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Review timers now pause when focus leaves Obsidian and resume when you return. Links and tabs inside Obsidian keep counting; external browsers, AI apps and other programs pause both clocks. This is on by default under Review settings.',
-        zh: '焦点离开 Obsidian 时复习计时暂停，回来继续；在 Obsidian 内打开链接、切标签继续计时，切到外部浏览器、AI 平台或其他软件才暂停。设置 → 复习里默认开启。',
+        en: 'Opening a card editor or the child-card workflow now pauses both review clocks until it closes or is cancelled. Copy, full-screen images and links inside Obsidian keep counting.',
+        zh: '打开卡片编辑页或建子卡流程时，作答和记忆计时会暂停，关闭或取消后恢复；复制、图片全屏和 Obsidian 内链接继续计时。',
+    },
+    {
+        en: 'Fakecard tooltips now use a lighter theme-aware background, a 260px maximum width and a 500ms hover delay. Obsidian’s own tooltips are untouched.',
+        zh: 'fakecard 的 tooltip 改成跟随主题的浅色背景，最大宽度 260px，悬停 500ms 才出现；不会影响 Obsidian 其他原生提示。',
     },
 ];
 

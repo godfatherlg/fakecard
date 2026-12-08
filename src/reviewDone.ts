@@ -1,4 +1,4 @@
-import { setTooltip } from 'obsidian';
+import { setFakecardTooltip } from './ui';
 
 import { tt, ttf } from './i18n';
 import type FakeCardPlugin from '../main';
@@ -79,7 +79,7 @@ export class ReviewDonePage {
                 cls: 'mod-cta fakecard-review-done-primary',
                 text: ttf('Study more today ({count} left)', { count: state.backlog }),
             });
-            setTooltip(more, ttf(
+            setFakecardTooltip(more, ttf(
                 'Today still has {count} due card(s) the daily limit cut off. Each press allows {step} more; they are due today, so intervals are not scaled.',
                 { count: state.backlog, step: this.plugin.boostStepSize() },
             ));
@@ -100,7 +100,7 @@ export class ReviewDonePage {
                 cls: 'fakecard-review-done-primary',
                 text: ttf('Study {count} cards ahead', { count: batch }),
             });
-            setTooltip(ahead, tt('Today is clear. These cards are not due yet; because they are early, a rating shortens the new interval by the days you gained early.'));
+            setFakecardTooltip(ahead, tt('Today is clear. These cards are not due yet; because they are early, a rating shortens the new interval by the days you gained early.'));
             ahead.addEventListener('click', () => {
                 this.hooks.startAhead();
             });
@@ -110,7 +110,7 @@ export class ReviewDonePage {
             cls: 'fakecard-review-done-refresh',
             text: tt('Refresh'),
         });
-        setTooltip(refresh, tt('Recompute today\'s queue. Only needed after adding or editing cards during the session.'));
+        setFakecardTooltip(refresh, tt('Recompute today\'s queue. Only needed after adding or editing cards during the session.'));
         refresh.addEventListener('click', () => {
             // Same page, same buttons: without a trace of the click the button
             // looks broken. The line below says what the fresh queue holds and

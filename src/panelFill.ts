@@ -1,6 +1,7 @@
-import { type Modal, setIcon, setTooltip } from 'obsidian';
+import { type Modal, setIcon } from 'obsidian';
 
 import { tt } from './i18n';
+import { setFakecardTooltip } from './ui';
 
 /**
  * Add a standard maximize/restore control to a modal's title bar.
@@ -20,7 +21,7 @@ export function addFillScreenButton(modal: Modal): void {
         button.toggleClass('is-filled', filled);
         setIcon(button, filled ? 'minimize' : 'maximize');
         const label = filled ? tt('Restore') : tt('Maximize');
-        setTooltip(button, label);
+        setFakecardTooltip(button, label);
         button.setAttribute('aria-label', label);
     };
 

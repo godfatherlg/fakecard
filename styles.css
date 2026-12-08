@@ -2538,6 +2538,28 @@ body.theme-dark .fakecard-image-mask-label {
   max-height: none;
 }
 
+/* Plugin tooltips: compact and theme-aware instead of the native black slab.
+   The marker class is added by `setFakecardTooltip`; Obsidian's own tooltips
+   elsewhere are untouched. */
+.tooltip.fakecard-tooltip {
+  max-width: 260px;
+  white-space: normal;
+  background-color: var(--background-secondary-alt, var(--background-secondary));
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  box-shadow: var(--shadow-s);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.35;
+  opacity: 0.98;
+}
+
+.tooltip.fakecard-tooltip .tooltip-arrow {
+  background-color: var(--background-secondary-alt, var(--background-secondary));
+  border-color: var(--background-secondary-alt, var(--background-secondary));
+}
+
 /* Node states: clickable in the editor, selected after a press. */
 .fakecard-map-node.is-clickable {
   cursor: pointer;

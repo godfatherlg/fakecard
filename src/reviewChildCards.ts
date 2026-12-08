@@ -1,4 +1,4 @@
-import { App, Menu, Notice, setTooltip } from 'obsidian';
+import { App, Menu, Modal, Notice } from 'obsidian';
 
 import type { CardRecord } from './card';
 import { ChildCardPromptModal } from './childPrompt';
@@ -6,6 +6,7 @@ import { childScore, isGraduatable } from './childStreak';
 import { ClozePanelModal } from './clozePanel';
 import { ImagePanelModal } from './imagePanel';
 import { tt } from './i18n';
+import { setFakecardTooltip } from './ui';
 import { QaPanelModal } from './qaPanel';
 import type FakeCardPlugin from '../main';
 
@@ -19,11 +20,26 @@ import type FakeCardPlugin from '../main';
  * changes the queue the view is showing.
  */
 export class ReviewChildCards {
+    /** True from the child button until the prompt/menu/panel flow ends. */
+    private busy = false;
+
     constructor(
         private app: App,
         private plugin: FakeCardPlugin,
         private reload: () => void,
+        /** Lets the review view pause/resume its clocks around the whole flow. */
+        private onBusy?: (busy: boolean) => void,
     ) {}
+
+    private setBusy(busy: boolean): void {
+        if (this.busy === busy) return;
+        this.busy = busy;
+        this.onBusy?.(busy);
+    }
+
+    private finishBusy(): void {
+        this.setBusy(false);
+    }
 
     /**
      * How badly the card has been failing lately. Every Hard adds 1 and every
@@ -44,7 +60,7 @@ export class ReviewChildCards {
         if (score < target || !button.isConnected) return;
 
         button.addClass('is-armed');
-        setTooltip(button, tt('This card keeps failing - build a child card now'));
+        setFakecardTooltip(button, tt('This card keeps failing - build a child card now'));
     }
 
     /**
@@ -54,6 +70,7 @@ export class ReviewChildCards {
      */
     async request(parent: CardRecord, event: MouseEvent): Promise<void> {
         if (!this.plugin.settings.childCardsEnabled) return;
+        this.setBusy(true);
         const at = { x: event.clientX, y: event.clientY };
         const target = Math.max(1, this.plugin.settings.childHardStreak);
         const score = await this.failingScore(parent);
@@ -73,7 +90,7 @@ export class ReviewChildCards {
         };
         new ChildCardPromptModal(this.app, score, target, () => {
             this.chooseType(parent, at);
-        }, stats).open();
+        }, stats, () => this.finishBusy()).open();
     }
 
     /**
@@ -82,23 +99,57 @@ export class ReviewChildCards {
      * its picture to a new occlusion card.
      */
     private chooseType(parent: CardRecord, at: { x: number; y: number }): void {
-        if (!this.plugin.settings.childCardsEnabled) return;
+        if (!this.plugin.settings.childCardsEnabled) {
+            this.finishBusy();
+            return;
+        }
+        let panelOpened = false;
         const menu = new Menu();
+        menu.onHide(() => {
+            // Item click and menu hide can arrive in either order. Give the
+            // click one turn to open its panel before releasing the pause.
+            window.setTimeout(() => {
+                if (!panelOpened) this.finishBusy();
+            }, 50);
+        });
+        const choose = (type: 'qa' | 'cloze' | 'image') => (): void => {
+            panelOpened = true;
+            this.openPanel(parent, type);
+        };
         menu.addItem((item) => item
             .setTitle(tt('Q&A child card'))
             .setIcon('file-text')
-            .onClick(() => this.openPanel(parent, 'qa')));
+            .onClick(choose('qa')));
         menu.addItem((item) => item
             .setTitle(tt('Cloze child card'))
             .setIcon('text-cursor-input')
-            .onClick(() => this.openPanel(parent, 'cloze')));
+            .onClick(choose('cloze')));
         // Every card can get an image child: a text card just starts from an
         // empty panel and takes the picture from the clipboard or a file.
         menu.addItem((item) => item
             .setTitle(tt('Image occlusion child card'))
             .setIcon('image')
-            .onClick(() => this.openPanel(parent, 'image')));
+            .onClick(choose('image')));
         menu.showAtPosition(at);
+    }
+
+    /** A child panel owns the pause until it is saved, cancelled or closed. */
+    private openBusyModal(modal: Modal): void {
+        // Captured before replacing it; called with the modal as receiver below.
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- saved and invoked with the modal as receiver
+        const original = modal.onClose;
+        let closed = false;
+        modal.onClose = () => {
+            try {
+                original.call(modal);
+            } finally {
+                if (!closed) {
+                    closed = true;
+                    this.finishBusy();
+                }
+            }
+        };
+        modal.open();
     }
 
     /**
@@ -113,7 +164,7 @@ export class ReviewChildCards {
         if (type === 'image') {
             // An empty path opens the panel in "pick an image" mode: the
             // parent has no picture, so the user pastes or imports one.
-            new ImagePanelModal(
+            this.openBusyModal(new ImagePanelModal(
                 this.app,
                 this.plugin,
                 parent.image?.path ?? '',
@@ -121,7 +172,7 @@ export class ReviewChildCards {
                 undefined,
                 onSaved,
                 parent.id,
-            ).open();
+            ));
             return;
         }
 
@@ -129,7 +180,7 @@ export class ReviewChildCards {
             const seed = parent.type === 'cloze' && parent.clozeText
                 ? parent.clozeText
                 : parent.back;
-            new ClozePanelModal(
+            this.openBusyModal(new ClozePanelModal(
                 this.app,
                 this.plugin,
                 parent.source.path,
@@ -137,11 +188,11 @@ export class ReviewChildCards {
                 seed,
                 onSaved,
                 parent.id,
-            ).open();
+            ));
             return;
         }
 
-        new QaPanelModal(
+        this.openBusyModal(new QaPanelModal(
             this.app,
             this.plugin,
             parent.source.path,
@@ -150,7 +201,7 @@ export class ReviewChildCards {
             onSaved,
             parent.front,
             parent.id,
-        ).open();
+        ));
     }
 
     /**

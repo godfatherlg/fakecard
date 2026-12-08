@@ -1,9 +1,10 @@
-import { ItemView, WorkspaceLeaf, setTooltip } from 'obsidian';
+import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { State } from 'ts-fsrs';
 import { isBuried, type CardRecord } from './card';
 import { dayStreak, lastDays } from './reviews';
 import type { ReviewLog } from './reviews';
 import { tt, ttf } from './i18n';
+import { setFakecardTooltip } from './ui';
 import { renderViewNav } from './viewNav';
 import type FakeCardPlugin from '../main';
 
@@ -171,7 +172,7 @@ export class StatsView extends ItemView {
             const chip = hiddenRow.createDiv({ cls: 'fakecard-stat-chip' });
             chip.createSpan({ cls: 'fakecard-stat-chip-value', text: String(buried) });
             chip.createSpan({ cls: 'fakecard-stat-chip-label', text: tt('Buried') });
-            setTooltip(chip, tt('Hidden until tomorrow; the schedule is unchanged.'));
+            setFakecardTooltip(chip, tt('Hidden until tomorrow; the schedule is unchanged.'));
         }
 
         // --- Maturity (Anki style: < 21 days = young, >= 21 = mature) ---
@@ -260,7 +261,7 @@ export class StatsView extends ItemView {
                 const row = list.createDiv({ cls: 'fakecard-stats-hardest-row' });
                 row.setAttr('role', 'button');
                 row.setAttr('tabindex', '0');
-                setTooltip(row, tt('Study this card now'));
+                setFakecardTooltip(row, tt('Study this card now'));
                 row.createSpan({ cls: 'fakecard-stats-hardest-front', text: card.front.slice(0, 70) });
                 row.createSpan({ cls: 'fakecard-stats-hardest-count', text: ttf('{count} miss(es)', { count: misses }) });
                 const study = (): void => {

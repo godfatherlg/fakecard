@@ -1,4 +1,4 @@
-import { App, ItemView, MarkdownRenderer, Menu, Modal, Notice, WorkspaceLeaf, setTooltip } from 'obsidian';
+import { App, ItemView, MarkdownRenderer, Menu, Modal, Notice, WorkspaceLeaf } from 'obsidian';
 import { isBuried, type CardRecord } from './card';
 import { clozeGroups, renderClozeHtml } from './cloze';
 import { ConfirmDialog } from './confirm';
@@ -10,7 +10,7 @@ import { openCardEditor } from './reviewEdit';
 import { matchesQuery, SearchContext } from './search';
 import { suggestFor, type Suggestion } from './searchSuggest';
 import { jumpToCardSource } from './sourceJump';
-import { parseTags } from './ui';
+import { parseTags, setFakecardTooltip } from './ui';
 import { renderViewNav } from './viewNav';
 import type { SavedSearch } from './settings';
 import type FakeCardPlugin from '../main';
@@ -517,7 +517,7 @@ export class BrowseView extends ItemView {
 
         const searchWrap = bar.createDiv({ cls: 'fakecard-search-wrap' });
         const picker = searchWrap.createEl('button', { cls: 'fakecard-search-picker', text: '⌄' });
-        setTooltip(picker, tt('Insert a search filter'));
+        setFakecardTooltip(picker, tt('Insert a search filter'));
         picker.addEventListener('click', (event) => {
             event.preventDefault();
             this.openSearchMenu(picker);
@@ -557,7 +557,7 @@ export class BrowseView extends ItemView {
         const selection = bar.createDiv({ cls: 'fakecard-browse-selection' });
 
         const savedSelect = bar.createEl('select', { cls: 'dropdown fakecard-saved-select' });
-        setTooltip(savedSelect, tt('Saved filters'));
+        setFakecardTooltip(savedSelect, tt('Saved filters'));
         savedSelect.addEventListener('change', () => {
             const saved = this.savedFilters().find((entry) => entry.id === savedSelect.value);
             if (!saved) return;
@@ -574,7 +574,7 @@ export class BrowseView extends ItemView {
             cls: 'fakecard-saved-delete',
             text: '×',
         });
-        setTooltip(savedDelete, tt('Delete saved filter'));
+        setFakecardTooltip(savedDelete, tt('Delete saved filter'));
         savedDelete.addEventListener('click', () => {
             void this.deleteSavedFilter(savedSelect.value);
         });
@@ -881,7 +881,7 @@ export class BrowseView extends ItemView {
         row.createEl('td', { text: String(card.reviews ?? 0) });
         const dueCell = row.createEl('td', { text: this.dueLabel(card) });
         if (card.fsrs) {
-            setTooltip(dueCell, new Date(card.fsrs.due).toLocaleString());
+            setFakecardTooltip(dueCell, new Date(card.fsrs.due).toLocaleString());
         }
         row.addEventListener('click', () => {
             if (this.selectedId !== card.id) this.previewRevealed = false;
@@ -1001,7 +1001,7 @@ export class BrowseView extends ItemView {
                 const link = parentRow.createEl('button', { cls: 'fakecard-parent-link' });
                 link.createSpan({ text: parent.front.slice(0, 48) || tt('(empty)') });
                 link.createSpan({ cls: 'fakecard-parent-arrow', text: '↗' });
-                setTooltip(link, parent.suspended
+                setFakecardTooltip(link, parent.suspended
                     ? tt('Open the paused parent card')
                     : tt('Open the parent card'));
                 link.addEventListener('click', () => {

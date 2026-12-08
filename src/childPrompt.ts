@@ -20,9 +20,13 @@ export class ChildCardPromptModal extends Modal {
          * rather than another cloze.
          */
         private stats: { reviews: number; mixed: number } | null = null,
+        /** Called when the dialog is dismissed without starting the child flow. */
+        private onCancel?: () => void,
     ) {
         super(app);
     }
+
+    private confirmed = false;
 
     onOpen(): void {
         this.titleEl.setText(tt('Build a child card?'));
@@ -58,6 +62,7 @@ export class ChildCardPromptModal extends Modal {
         buttons.createEl('button', { text: tt('Cancel') }).addEventListener('click', () => this.close());
         const confirm = buttons.createEl('button', { cls: 'mod-cta', text: tt('Continue') });
         confirm.addEventListener('click', () => {
+            this.confirmed = true;
             this.close();
             this.onConfirm();
         });
@@ -65,5 +70,6 @@ export class ChildCardPromptModal extends Modal {
 
     onClose(): void {
         this.contentEl.empty();
+        if (!this.confirmed) this.onCancel?.();
     }
 }

@@ -1,4 +1,4 @@
-import { App, Modal, Notice, setTooltip, Setting } from 'obsidian';
+import { App, Modal, Notice, Setting } from 'obsidian';
 import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import type { CardRecord } from './card';
 import type FakeCardPlugin from '../main';
@@ -10,7 +10,7 @@ import { tt, ttf } from './i18n';
 import { clozeVisibleMap, plainOf, wrapSelectionLines } from './inlineMd';
 import { addFillScreenButton } from './panelFill';
 import { createStages, type StageSwitch } from './panelStages';
-import { autoSizeTextarea, bindAutoSize, parseTags } from './ui';
+import { autoSizeTextarea, bindAutoSize, parseTags, setFakecardTooltip } from './ui';
 
 /**
  * Manual cloze editor.
@@ -249,7 +249,7 @@ export class ClozePanelModal extends Modal {
 
         // Same switch as the mind map panel: write the card from both sides.
         revealButton = toolbar.createEl('button', { text: tt('Show answer'), attr: { type: 'button' } });
-        setTooltip(revealButton, tt('Show the masked text in the preview'));
+        setFakecardTooltip(revealButton, tt('Show the masked text in the preview'));
         revealButton.addEventListener('click', () => {
             this.showAnswers = !this.showAnswers;
             revealButton?.setText(this.showAnswers ? tt('Hide answer') : tt('Show answer'));

@@ -1,4 +1,4 @@
-import { ItemView, Notice, WorkspaceLeaf, setIcon, setTooltip } from 'obsidian';
+import { ItemView, Notice, WorkspaceLeaf, setIcon } from 'obsidian';
 import { createEmptyCard, fsrs, Rating, State } from 'ts-fsrs';
 import {
     renderAudioRecorderButton,
@@ -29,6 +29,7 @@ import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
 import { jumpToCardSource } from './sourceJump';
 import type FakeCardPlugin from '../main';
+import { setFakecardTooltip } from './ui';
 
 export const REVIEW_VIEW_TYPE = 'fakecard-review';
 
@@ -93,6 +94,9 @@ export class ReviewView extends ItemView {
         this.cardRenderer = new ReviewCardRenderer(this.app, plugin, this);
         this.childCards = new ReviewChildCards(this.app, plugin, () => {
             void this.reload();
+        }, (busy) => {
+            if (busy) this.clocks.beginChildWork();
+            else this.clocks.endChildWork();
         });
         this.clocks = new ReviewClocks(plugin, {
             render: () => this.render(),
@@ -362,7 +366,7 @@ export class ReviewView extends ItemView {
                 cls: 'fakecard-review-backlog',
                 text: ttf('{count} more due', { count: this.backlog }),
             });
-            setTooltip(badge, tt('These cards are due today; the daily limit kept them out of this session.'));
+            setFakecardTooltip(badge, tt('These cards are due today; the daily limit kept them out of this session.'));
         }
         // A bury is invisible by design; the count is what keeps a card from
         // looking lost. Shown next to the backlog because both are "not now".
@@ -371,7 +375,7 @@ export class ReviewView extends ItemView {
                 cls: 'fakecard-review-buried',
                 text: ttf('{count} buried', { count: this.buried }),
             });
-            setTooltip(badge, tt('Hidden until tomorrow; the schedule is unchanged.'));
+            setFakecardTooltip(badge, tt('Hidden until tomorrow; the schedule is unchanged.'));
         }
 
         const actions = bar.createDiv({ cls: 'fakecard-review-actions' });
@@ -396,7 +400,7 @@ export class ReviewView extends ItemView {
             // setTooltip only: a native `title` here would pop a second, black
             // tooltip next to the one Obsidian draws from aria-label.
             const button = actions.createEl('button', { cls: 'fakecard-review-icon' });
-            setTooltip(button, title);
+            setFakecardTooltip(button, title);
             setIcon(button, icon);
             button.addEventListener('click', onClick);
             return button;
@@ -440,11 +444,17 @@ export class ReviewView extends ItemView {
         // the mask panel can change (the editor could just rewrite the embed).
         if (card.type === 'image') {
             iconButton('image', tt('Edit the masks on this picture'), () => {
-                void openCardEditor(this.app, this.plugin, card, () => this.refreshCurrentCard());
+                this.clocks.beginEditing();
+                void openCardEditor(this.app, this.plugin, card, () => this.refreshCurrentCard(), () => {
+                    this.clocks.endEditing();
+                });
             });
         } else {
             iconButton('pencil', tt('Edit the text in the editor'), () => {
-                void openCardEditor(this.app, this.plugin, card, () => this.refreshCurrentCard());
+                this.clocks.beginEditing();
+                void openCardEditor(this.app, this.plugin, card, () => this.refreshCurrentCard(), () => {
+                    this.clocks.endEditing();
+                });
             });
         }
 
@@ -455,7 +465,7 @@ export class ReviewView extends ItemView {
         this.clocks.renderPill(clockHost, card, this.revealed);
         if (this.recovery) {
             const badge = meta.createSpan({ cls: 'fakecard-review-recovery', text: tt('Recovery mode') });
-            setTooltip(badge, tt('Ordered for coming back after a break: cards you still remember first, the weak ones mixed in a few at a time.'));
+            setFakecardTooltip(badge, tt('Ordered for coming back after a break: cards you still remember first, the weak ones mixed in a few at a time.'));
         }
 
         // Recordings are explanations, so they belong to the answer side only:

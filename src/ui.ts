@@ -3,6 +3,20 @@
  * Called once after the initial value is set and on every input.
  */
 /** Comma / space separated tags -> clean unique list ("#tag" accepted). */
+/**
+ * One tooltip policy for the plugin: a bit of delay, a compact theme-aware
+ * bubble, and a marker class so the plugin never restyles Obsidian's native
+ * tooltips elsewhere.
+ */
+export function setFakecardTooltip(el: HTMLElement, text: string): void {
+    setTooltip(el, text, {
+        classes: ['fakecard-tooltip'],
+        delay: 500,
+    });
+}
+
+import { setTooltip } from 'obsidian';
+
 export function parseTags(value: string): string[] {
     const tags = value
         .split(/[,，\s]+/)

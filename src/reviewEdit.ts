@@ -1,4 +1,4 @@
-import { App } from 'obsidian';
+import { App, Modal } from 'obsidian';
 
 import type { CardRecord } from './card';
 import { ClozePanelModal } from './clozePanel';
@@ -20,7 +20,15 @@ export async function openCardEditor(
     plugin: FakeCardPlugin,
     card: CardRecord,
     refresh: () => void,
+    onClosed?: () => void,
 ): Promise<void> {
+    let finished = false;
+    const finish = (): void => {
+        if (finished) return;
+        finished = true;
+        onClosed?.();
+    };
+
     if (card.type === 'qa' || card.type === 'cloze') {
         const field = card.type === 'cloze' ? 'clozeText' : 'qa';
         await plugin.tempEdit.open(card, field, undefined, () => {
@@ -28,12 +36,43 @@ export async function openCardEditor(
             // copy so the panel cannot open with stale text.
             void plugin.store.list().then((all) => {
                 const fresh = all.find((entry) => entry.id === card.id);
-                if (fresh) void openCardPanel(app, plugin, fresh, refresh);
+                if (fresh) {
+                    void openCardPanel(app, plugin, fresh, refresh, finish);
+                } else {
+                    finish();
+                }
             });
+        }, (returningToPanel) => {
+            // Back-to-panel closes the split but keeps the editing pause; the
+            // panel that opens next owns the finish callback.
+            if (!returningToPanel) finish();
         });
         return;
     }
-    await openCardPanel(app, plugin, card, refresh);
+    await openCardPanel(app, plugin, card, refresh, finish);
+}
+
+/** Wrap a panel's close so the caller resumes its clock exactly once. */
+function openPanel(mod: Modal, onClosed?: () => void): void {
+    if (!onClosed) {
+        mod.open();
+        return;
+    }
+    // Captured before replacing it; called with the modal as receiver below.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- saved and invoked with the modal as receiver
+    const original = mod.onClose;
+    let closed = false;
+    mod.onClose = () => {
+        try {
+            original.call(mod);
+        } finally {
+            if (!closed) {
+                closed = true;
+                onClosed();
+            }
+        }
+    };
+    mod.open();
 }
 
 /**
@@ -48,10 +87,14 @@ export async function openCardPanel(
     plugin: FakeCardPlugin,
     card: CardRecord,
     refresh: () => void,
+    onClosed?: () => void,
 ): Promise<void> {
     if (card.type === 'image') {
         const image = card.image;
-        if (!image) return;
+        if (!image) {
+            onClosed?.();
+            return;
+        }
         // One card holds one group; the panel edits the picture, so it needs
         // the groups of every card made from it - otherwise saving would treat
         // the other groups as deleted and take their cards with them.
@@ -59,7 +102,7 @@ export async function openCardPanel(
         const groups = all
             .filter((entry) => entry.type === 'image' && entry.image?.path === image.path)
             .flatMap((entry) => entry.image?.groups ?? []);
-        new ImagePanelModal(
+        openPanel(new ImagePanelModal(
             app,
             plugin,
             image.path,
@@ -68,16 +111,30 @@ export async function openCardPanel(
             refresh,
             undefined,
             groups,
-        ).open();
+        ), onClosed);
         return;
     }
     if (card.type === 'map') {
-        new MapPanelModal(app, plugin, card.source.path, card, '', refresh).open();
+        openPanel(new MapPanelModal(app, plugin, card.source.path, card, '', refresh), onClosed);
         return;
     }
     if (card.type === 'cloze') {
-        new ClozePanelModal(app, plugin, card.source.path, card, undefined, refresh).open();
+        openPanel(new ClozePanelModal(
+            app,
+            plugin,
+            card.source.path,
+            card,
+            undefined,
+            refresh,
+        ), onClosed);
         return;
     }
-    new QaPanelModal(app, plugin, card.source.path, card, undefined, refresh).open();
+    openPanel(new QaPanelModal(
+        app,
+        plugin,
+        card.source.path,
+        card,
+        undefined,
+        refresh,
+    ), onClosed);
 }

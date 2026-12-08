@@ -1,9 +1,10 @@
-import { setIcon, setTooltip } from 'obsidian';
+import { setIcon } from 'obsidian';
 
 import type { AnswerTimeBreakdown } from './answerTime';
 import type { CardRecord } from './card';
 import { tt, ttf } from './i18n';
 import { assistedBudgetSeconds, formatClock, pointsForRatio, recallBudget, slowStep } from './reviewClock';
+import { setFakecardTooltip } from './ui';
 import type FakeCardPlugin from '../main';
 
 /** The answer side's measurement: what the clock saw and what it ran against. */
@@ -54,8 +55,10 @@ export class ReviewClocks {
     private assistUsed = false;
     /** Actual seconds spent listening to clips on the answer side. */
     private assistSeconds = 0;
-    /** Which actions currently hold the clock paused (audio and window focus). */
-    private readonly pauses = new Set<'recording' | 'playback' | 'blur'>();
+    /** Which actions currently hold the clock paused. */
+    private readonly pauses = new Set<
+        'recording' | 'playback' | 'blur' | 'editing' | 'child'
+    >();
     private paused = false;
     private pauseStartedAt = 0;
     private pausedTotalMs = 0;
@@ -131,10 +134,30 @@ export class ReviewClocks {
         this.resumeFrom('blur');
     }
 
-    private pauseFor(reason: 'recording' | 'playback' | 'blur'): void {
-        // Audio only exists on the answer side and has a measurement. Blur can
-        // happen on either side, including before the first tick populated it.
-        if ((reason !== 'blur' && !this.measurement) || this.pauses.has(reason)) return;
+    /** Card authoring is not recall; hold the clock until the editor closes. */
+    beginEditing(): void {
+        this.pauseFor('editing');
+    }
+
+    endEditing(): void {
+        this.resumeFrom('editing');
+    }
+
+    /** The child-card workflow is an intervention, not time on the parent. */
+    beginChildWork(): void {
+        this.pauseFor('child');
+    }
+
+    endChildWork(): void {
+        this.resumeFrom('child');
+    }
+
+    private pauseFor(reason: 'recording' | 'playback' | 'blur' | 'editing' | 'child'): void {
+        // Audio only exists on the answer side and has a measurement. Blur and
+        // authoring can happen on either side, including before the first tick
+        // populated the clock.
+        const needsMeasurement = reason === 'recording' || reason === 'playback';
+        if ((needsMeasurement && !this.measurement) || this.pauses.has(reason)) return;
         this.pauses.add(reason);
         if (this.pauses.size === 1) {
             this.paused = true;
@@ -143,7 +166,9 @@ export class ReviewClocks {
         this.activeTick?.();
     }
 
-    private resumeFrom(reason: 'recording' | 'playback' | 'blur'): void {
+    private resumeFrom(
+        reason: 'recording' | 'playback' | 'blur' | 'editing' | 'child',
+    ): void {
         if (!this.pauses.delete(reason)) return;
         if (this.pauses.size === 0 && this.paused) {
             this.pausedTotalMs += Date.now() - this.pauseStartedAt;
@@ -154,10 +179,22 @@ export class ReviewClocks {
     }
 
     private resetPause(): void {
+        // A new card/render must not release an authoring or child flow that is
+        // still open. Audio/blur pauses belong to the old measurement and do
+        // reset; meta-work pauses stay until their close callback fires.
+        const meta = [...this.pauses].filter(
+            (reason): reason is 'editing' | 'child' => reason === 'editing' || reason === 'child',
+        );
         this.pauses.clear();
-        this.paused = false;
-        this.pauseStartedAt = 0;
-        this.pausedTotalMs = 0;
+        for (const reason of meta) this.pauses.add(reason);
+        this.paused = this.pauses.size > 0;
+        if (this.paused) {
+            // Keep the original start so the held stretch is still excluded.
+            if (this.pauseStartedAt === 0) this.pauseStartedAt = Date.now();
+        } else {
+            this.pauseStartedAt = 0;
+            this.pausedTotalMs = 0;
+        }
     }
 
     /** Milliseconds on the clock, excluding every stretch held by audio. */
@@ -276,10 +313,10 @@ export class ReviewClocks {
         const timeEl = chip.createSpan({ cls: 'fakecard-recall-time' });
         const reset = chip.createEl('button', { cls: 'fakecard-recall-reset' });
         setIcon(reset, 'refresh-cw');
-        setTooltip(reset, tt('Restart the timer'));
+        setFakecardTooltip(reset, tt('Restart the timer'));
         const hide = chip.createEl('button', { cls: 'fakecard-recall-reset' });
         setIcon(hide, 'eye-off');
-        setTooltip(hide, tt('Turn the clock off'));
+        setFakecardTooltip(hide, tt('Turn the clock off'));
         return { chip, timeEl, reset, hide };
     }
 
@@ -295,7 +332,7 @@ export class ReviewClocks {
     private renderRestore(host: HTMLElement, card: CardRecord): void {
         const button = host.createEl('button', { cls: 'fakecard-recall-restore' });
         setIcon(button, 'clock');
-        setTooltip(button, tt('Turn the clock back on'));
+        setFakecardTooltip(button, tt('Turn the clock back on'));
         button.addEventListener('click', () => {
             this.clockHidden = false;
             if (this.host.isRevealed()) {
@@ -404,7 +441,7 @@ export class ReviewClocks {
         chip.addClass('is-live');
         // One pass, not the whole memory budget: this clock is the reminder
         // that answering should not drag on, and nothing here is scored.
-        setTooltip(chip, ttf(
+        setFakecardTooltip(chip, ttf(
             'Answering budget {budget}: base plus reading time for one pass',
             { budget: formatClock(Math.round(breakdown.onePass)) },
         ));
@@ -443,7 +480,7 @@ export class ReviewClocks {
         const base = this.answerBase ?? recall.breakdown;
         const { chip, timeEl, reset, hide } = this.createPill(host);
         chip.addClass('is-live');
-        setTooltip(chip, this.budgetTooltip(base));
+        setFakecardTooltip(chip, this.budgetTooltip(base));
 
         const badge = chip.createSpan({ cls: 'fakecard-recall-badge' });
         badge.hide();

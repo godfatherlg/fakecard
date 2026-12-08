@@ -42,6 +42,8 @@ interface Session {
     layoutRef: EventRef | null;
     /** Opens the card panel again when the user asks to go back. */
     returnToPanel: (() => void) | null;
+    /** Called once when the split session ends; true when a panel will follow. */
+    onClosed: ((returningToPanel: boolean) => void) | null;
     /** Keeps a missing Q&A divider from producing a notice on every keystroke. */
     missingSeparatorNotified: boolean;
 }
@@ -87,13 +89,15 @@ export class TempEditor {
         field: EditableField,
         line?: number,
         returnToPanel?: () => void,
+        onClosed?: (returningToPanel: boolean) => void,
     ): Promise<void> {
         try {
-            await this.openField(card, field, line, returnToPanel);
+            await this.openField(card, field, line, returnToPanel, onClosed);
         } catch (error) {
             // Nothing else would report this: the split simply never appears.
             console.error('[fakecard] could not open the editor', error);
             new Notice(ttf('Could not open the editor: {message}', { message: `${error}` }));
+            onClosed?.(false);
         }
     }
 
@@ -102,6 +106,7 @@ export class TempEditor {
         field: EditableField,
         line?: number,
         returnToPanel?: () => void,
+        onClosed?: (returningToPanel: boolean) => void,
     ): Promise<void> {
         const folder = this.folderPath;
         if (!(this.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
@@ -115,6 +120,7 @@ export class TempEditor {
         if (this.sessions.has(path)) {
             const session = this.sessions.get(path);
             if (session && returnToPanel) session.returnToPanel = returnToPanel;
+            if (session && onClosed) session.onClosed = onClosed;
             const leaf = this.findLeaf(path);
             if (leaf) this.app.workspace.setActiveLeaf(leaf, { focus: true });
             return;
@@ -152,6 +158,7 @@ export class TempEditor {
             }),
             layoutRef: null,
             returnToPanel: returnToPanel ?? null,
+            onClosed: onClosed ?? null,
             missingSeparatorNotified: false,
         };
         this.sessions.set(path, session);
@@ -358,7 +365,7 @@ export class TempEditor {
         const callback = session.returnToPanel;
         if (!callback) return;
         session.returnToPanel = null;
-        await this.finish(path, true);
+        await this.finish(path, true, undefined, true);
         callback();
     }
 
@@ -473,7 +480,12 @@ export class TempEditor {
      * End a session. `at` is the file's current path when it no longer matches
      * the session key - a renamed scratch note is still the same draft.
      */
-    private async finish(path: string, removeFile: boolean, at?: string): Promise<void> {
+    private async finish(
+        path: string,
+        removeFile: boolean,
+        at?: string,
+        returningToPanel = false,
+    ): Promise<void> {
         const session = this.sessions.get(path);
         if (!session) return;
         this.sessions.delete(path);
@@ -531,5 +543,8 @@ export class TempEditor {
             }
         }
         this.plugin.notifyCardEdited();
+        const onClosed = session.onClosed;
+        session.onClosed = null;
+        onClosed?.(returningToPanel);
     }
 }
