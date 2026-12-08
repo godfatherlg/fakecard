@@ -91,6 +91,8 @@ export interface FakeCardSettings {
     showCardBadge: boolean;
     /** Show the suggested answer time in review. */
     answerTimeHint: boolean;
+    /** Pause the clocks while the whole Obsidian window is out of focus. */
+    pauseTimerOnBlur: boolean;
     /** Base seconds in the answer-time estimate (reading time is added). */
     answerTimeBase: number;
     /** Extra seconds per 40 characters of answer (0 ignores length). */
@@ -212,6 +214,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     scaleEarlyReviews: true,
     showCardBadge: true,
     answerTimeHint: true,
+    pauseTimerOnBlur: true,
     // Base, chunk and image values are the ones the True Recall install this
     // plugin was ported from uses; passes and the first-pass allowance are what
     // makes the budget cover a full recall instead of one quick answer.
@@ -581,6 +584,11 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('review.answerTime.name'),
                     desc: t('review.answerTime.desc'),
                     control: { type: 'toggle', key: 'answerTimeHint' },
+                },
+                {
+                    name: t('review.pauseBlur.name'),
+                    desc: t('review.pauseBlur.desc'),
+                    control: { type: 'toggle', key: 'pauseTimerOnBlur' },
                 },
                 {
                     // The formula and the reason, right under the switch that

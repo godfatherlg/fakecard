@@ -495,6 +495,9 @@ export default class FakeCardPlugin extends Plugin {
             && this.settings.answerTimeHistoryWeight === 20) {
             this.settings.answerTimeHistoryWeight = DEFAULT_SETTINGS.answerTimeHistoryWeight;
         }
+        if (typeof this.settings.pauseTimerOnBlur !== 'boolean') {
+            this.settings.pauseTimerOnBlur = DEFAULT_SETTINGS.pauseTimerOnBlur;
+        }
         if (!Array.isArray(this.settings.examPlans)) this.settings.examPlans = [];
         // A data file edited by hand may carry anything; only two layouts exist.
         if (this.settings.reviewLayout !== 'wide') this.settings.reviewLayout = 'center';

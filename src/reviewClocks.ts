@@ -54,8 +54,8 @@ export class ReviewClocks {
     private assistUsed = false;
     /** Actual seconds spent listening to clips on the answer side. */
     private assistSeconds = 0;
-    /** Which audio actions currently hold the clock paused. */
-    private readonly pauses = new Set<'recording' | 'playback'>();
+    /** Which actions currently hold the clock paused (audio and window focus). */
+    private readonly pauses = new Set<'recording' | 'playback' | 'blur'>();
     private paused = false;
     private pauseStartedAt = 0;
     private pausedTotalMs = 0;
@@ -121,8 +121,20 @@ export class ReviewClocks {
         this.resumeFrom('playback');
     }
 
-    private pauseFor(reason: 'recording' | 'playback'): void {
-        if (!this.measurement || this.pauses.has(reason)) return;
+    /** The whole Obsidian app lost focus; keep both clocks where they are. */
+    pauseForBlur(): void {
+        if (!this.plugin.settings.pauseTimerOnBlur) return;
+        this.pauseFor('blur');
+    }
+
+    resumeFromBlur(): void {
+        this.resumeFrom('blur');
+    }
+
+    private pauseFor(reason: 'recording' | 'playback' | 'blur'): void {
+        // Audio only exists on the answer side and has a measurement. Blur can
+        // happen on either side, including before the first tick populated it.
+        if ((reason !== 'blur' && !this.measurement) || this.pauses.has(reason)) return;
         this.pauses.add(reason);
         if (this.pauses.size === 1) {
             this.paused = true;
@@ -131,7 +143,7 @@ export class ReviewClocks {
         this.activeTick?.();
     }
 
-    private resumeFrom(reason: 'recording' | 'playback'): void {
+    private resumeFrom(reason: 'recording' | 'playback' | 'blur'): void {
         if (!this.pauses.delete(reason)) return;
         if (this.pauses.size === 0 && this.paused) {
             this.pausedTotalMs += Date.now() - this.pauseStartedAt;

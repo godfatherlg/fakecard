@@ -53,6 +53,8 @@ export class ReviewView extends ItemView {
      * keyup would otherwise reveal the next card immediately.
      */
     private revealKeyDownHandled = false;
+    /** Pending debounce after the window blurs, before deciding to pause. */
+    private blurPauseTimer: number | null = null;
     /** Deck selected in the toolbar; 'all' reviews every deck. */
     private deckFilter = 'all';
     private decks: string[] = ['default'];
@@ -148,6 +150,30 @@ export class ReviewView extends ItemView {
         // card if review is still the active view.
         this.registerDomEvent(activeDocument, 'compositionend', focusReview);
         focusReview();
+
+        // Answer-time pause is app-level: a link opened inside Obsidian keeps
+        // counting, while an external browser, AI app or another program stops
+        // both clocks. Switching to a second Obsidian window must not pause.
+        const reviewWindow = this.contentEl.ownerDocument.defaultView ?? window;
+        const onWindowBlur = (): void => {
+            if (this.blurPauseTimer !== null) window.clearTimeout(this.blurPauseTimer);
+            this.blurPauseTimer = window.setTimeout(() => {
+                this.blurPauseTimer = null;
+                // activeWindow points at another Obsidian popout when one has
+                // focus; its document reports focus. An external app leaves the
+                // last Obsidian document unfocused.
+                if (!activeWindow.document.hasFocus()) this.clocks.pauseForBlur();
+            }, 120);
+        };
+        const onWindowFocus = (): void => {
+            if (this.blurPauseTimer !== null) {
+                window.clearTimeout(this.blurPauseTimer);
+                this.blurPauseTimer = null;
+            }
+            this.clocks.resumeFromBlur();
+        };
+        this.registerDomEvent(reviewWindow, 'blur', onWindowBlur);
+        this.registerDomEvent(reviewWindow, 'focus', onWindowFocus);
 
         // One listener for the whole view: reveal, ratings and undo all depend
         // on the current state, so binding per render would go stale.
@@ -918,6 +944,10 @@ export class ReviewView extends ItemView {
         this.audioStrip = null;
         this.audioRecorder?.dispose();
         this.audioRecorder = null;
+        if (this.blurPauseTimer !== null) {
+            window.clearTimeout(this.blurPauseTimer);
+            this.blurPauseTimer = null;
+        }
         this.clocks.clearHint();
         this.donePage.cancelFlash();
         this.hover.reset();
