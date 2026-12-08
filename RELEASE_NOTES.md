@@ -1,37 +1,35 @@
-# 1.0.69
+# 1.0.70
 
 ## 中文
 
-这一版加入编辑/建子卡暂停计时，并把 fakecard 的 tooltip 改得更轻、更小。
+这一版修复复习页空格偶尔完全无响应的问题，尤其是从 WorkBuddy/Chatterfly 语音输入切回 Obsidian 之后。
 
-- 打开问答/挖空编辑页、图片/导图编辑面板时，作答和记忆计时暂停；关闭或取消编辑后恢复；
-- 点「建子卡」后的确认框、类型菜单和子卡编辑面板全程暂停，取消或关闭后恢复；
-- 编辑和子卡暂停与失焦、录音、播放暂停共用状态，可以叠加；
-- 复制、图片全屏、Obsidian 内链接、切标签仍然继续计时；
-- fakecard 的 tooltip 改为跟随主题的浅色/次级灰背景，限制最大宽度 260px，悬停 500ms 后才出现；
-- tooltip 样式只作用于 fakecard，Obsidian 其他原生提示保持不变。
+- 以前的键盘处理只认 `event.code === 'Space'`；输入法或语音组件产生的事件可能只有 `key === ' '`，`code` 为空或 `Unidentified`，于是空格被静默忽略；
+- 现在空格同时识别 `code`、`key`（空格/Spacebar）和 Enter 的对应值；
+- Space/Enter 监听改到 **window 捕获阶段**，避免被 Obsidian 的快捷键作用域或其他处理器提前截断；
+- 只处理当前活动复习视图的按键，不会影响笔记编辑器；
+- 保留原有的成对 keydown/keyup 处理，空格评分后不会再次揭示下一张。
 
 **请测试**
 
-1. 打开问答编辑页，确认计时停住；关闭编辑后继续；
-2. 点建子卡，在确认框和子卡编辑面板期间确认计时停住；取消后继续；
-3. 鼠标悬停几个工具栏图标，确认提示是浅色、小宽度，不再大面积遮挡内容；
-4. 确认 Obsidian 其他地方的提示没有变色。
+1. 在复习页按空格，确认答案揭示；
+2. 在答案面按空格评「良好」，确认进入下一张且下一张答案没有被自动揭示；
+3. 用 ChatFly/WorkBuddy 语音输入后切回来，再按空格测试；
+4. 在其他 Obsidian 页面打字，确认空格输入不受影响。
 
 ## English
 
-This release adds pause-on-edit/child-work for the review clocks and makes fakecard tooltips lighter and smaller.
+This release fixes Space occasionally doing nothing in the review view, especially after switching back from WorkBuddy/Chatterfly voice input.
 
-- Opening a Q&A/cloze editor, image panel or map panel pauses both clocks; closing or cancelling resumes them;
-- The child-card flow pauses from the confirmation dialog through the type menu and child editor, and resumes on cancel or close;
-- Editing/child pauses share the pause state with blur, recording and playback, so they can stack;
-- Copy, image full screen, links and tab switches inside Obsidian keep counting;
-- fakecard tooltips now use a theme-aware light/secondary background, a 260px maximum width and a 500ms hover delay;
-- Only fakecard tooltips are restyled; Obsidian's native tooltips elsewhere are untouched.
+- The old handler only accepted `event.code === 'Space'`; IME or voice tools can emit `key === ' '` with an empty or `Unidentified` `code`, so the key was silently ignored;
+- Space now accepts both `code` and `key` (space/Spacebar), with matching Enter handling;
+- Space/Enter listeners now run in the **window capture phase**, so Obsidian's key scope or another handler cannot stop them first;
+- Only the active review view handles these keys; note editors are unaffected;
+- The existing paired keydown/keyup handling is retained, so rating with Space does not reveal the next card.
 
 **Please test**
 
-1. Open a Q&A editor and confirm the clocks freeze; close it and confirm they resume;
-2. Start the child-card flow and confirm the clocks stay paused through the prompt and child editor; cancel and confirm they resume;
-3. Hover a few toolbar icons; the tooltip should be light, narrow and no longer cover a large area;
-4. Confirm tooltips elsewhere in Obsidian are unchanged.
+1. Press Space in review and confirm the answer reveals;
+2. Press Space on the answer side to rate Good; the next card should appear without its answer revealing;
+3. Use ChatFly/WorkBuddy voice input, switch back and press Space;
+4. Type in another Obsidian page and confirm Space still works there.
