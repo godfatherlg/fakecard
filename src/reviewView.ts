@@ -34,6 +34,19 @@ import { setFakecardTooltip } from './ui';
 export const REVIEW_VIEW_TYPE = 'fakecard-review';
 
 /**
+ * IME-generated or synthetic key events do not always carry `code`. Accept the
+ * printable key and the legacy keyCode as well, so a real Space is not ignored
+ * just because `event.code` is empty or "Unidentified".
+ */
+function isSpaceOrEnter(event: KeyboardEvent): boolean {
+    return event.code === 'Space'
+        || event.key === ' '
+        || event.key === 'Spacebar'
+        || event.code === 'Enter'
+        || event.key === 'Enter';
+}
+
+/**
  * Dedicated review view (not a modal).
  *
  * One card at a time: the front is rendered, "Show answer" reveals the back,
@@ -130,6 +143,7 @@ export class ReviewView extends ItemView {
         // review pane whenever this leaf becomes active keeps Space on the
         // card instead of turning it into a space in a hidden text field.
         this.contentEl.setAttribute('tabindex', '-1');
+        const reviewWindow = this.contentEl.ownerDocument.defaultView ?? window;
         const focusReview = (): void => {
             if (this.app.workspace.getActiveViewOfType(ReviewView) !== this) return;
             // A modal owns the keyboard while it is open; do not pull focus out
@@ -158,7 +172,6 @@ export class ReviewView extends ItemView {
         // Answer-time pause is app-level: a link opened inside Obsidian keeps
         // counting, while an external browser, AI app or another program stops
         // both clocks. Switching to a second Obsidian window must not pause.
-        const reviewWindow = this.contentEl.ownerDocument.defaultView ?? window;
         const onWindowBlur = (): void => {
             if (this.blurPauseTimer !== null) window.clearTimeout(this.blurPauseTimer);
             this.blurPauseTimer = window.setTimeout(() => {
@@ -179,12 +192,17 @@ export class ReviewView extends ItemView {
         this.registerDomEvent(reviewWindow, 'blur', onWindowBlur);
         this.registerDomEvent(reviewWindow, 'focus', onWindowFocus);
 
-        // One listener for the whole view: reveal, ratings and undo all depend
-        // on the current state, so binding per render would go stale.
-        this.registerDomEvent(activeDocument, 'keydown', (event: KeyboardEvent) => this.onKeyDown(event));
+        // Capture on the window, not just bubble on the document: when an IME
+        // or another key handler stops propagation, the review never sees the
+        // key. Capture still gets it first when it reaches the renderer.
+        this.registerDomEvent(reviewWindow, 'keydown', (event: KeyboardEvent) => this.onKeyDown(event), {
+            capture: true,
+        });
         // Some IMEs swallow the keydown used to confirm composition. A keyup
         // fallback still lets Space reveal when the keydown never reached us.
-        this.registerDomEvent(activeDocument, 'keyup', (event: KeyboardEvent) => this.onKeyUp(event));
+        this.registerDomEvent(reviewWindow, 'keyup', (event: KeyboardEvent) => this.onKeyUp(event), {
+            capture: true,
+        });
         // Pressing or releasing Ctrl over a link that is already under the
         // pointer produces no mouse event, so the dwell has to watch keys too.
         this.registerDomEvent(activeDocument, 'keydown', (event: KeyboardEvent) => this.hover.handleKey(event));
@@ -763,6 +781,7 @@ export class ReviewView extends ItemView {
     private onKeyDown(event: KeyboardEvent): void {
         // A visible card is still usable even if a queue refresh is in flight.
         if (this.cards.length === 0) return;
+        if (this.app.workspace.getActiveViewOfType(ReviewView) !== this) return;
 
         // Typing in the deck name field or an edit panel must not rate cards.
         const target = event.target as HTMLElement | null;
@@ -778,13 +797,13 @@ export class ReviewView extends ItemView {
             return;
         }
 
-        const isRevealKey = event.code === 'Space' || event.key === 'Enter';
+        const isRevealKey = isSpaceOrEnter(event);
         if (isRevealKey) this.revealKeyDownHandled = true;
 
         if (!this.revealed) {
             // Space reveals the answer first; the rating keys stay quiet until
             // the answer is on screen.
-            if (event.code === 'Space' || event.key === 'Enter') {
+            if (isRevealKey) {
                 event.preventDefault();
                 this.reveal();
             }
@@ -807,7 +826,8 @@ export class ReviewView extends ItemView {
     }
 
     private onKeyUp(event: KeyboardEvent): void {
-        const isRevealKey = event.code === 'Space' || event.key === 'Enter';
+        if (this.app.workspace.getActiveViewOfType(ReviewView) !== this) return;
+        const isRevealKey = isSpaceOrEnter(event);
         // Consume the paired keyup even if the keydown revealed the card, or if
         // Space was the rating key that moved to the next card. Only an
         // unpaired keyup is the IME fallback.
