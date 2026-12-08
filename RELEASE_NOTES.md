@@ -1,33 +1,35 @@
-# 1.0.67
+# 1.0.68
 
 ## 中文
 
-这一版修复空格评分「良好」后，下一张答案被意外揭示的问题。
+这一版加入失焦暂停计时，并放到复习设置里，默认开启。
 
-- 空格在作答面揭示答案，在答案面默认评分「良好」；这是同一次按键的 keydown 和 keyup；
-- 现在配对按键只处理一次：keydown 已经评分并进入下一张，配对的 keyup 会被消费，不再触发下一张的揭示；
-- 只有没有对应 keydown 的孤立 keyup 才继续作为输入法兜底；
-- 这个配对与自定义评分键无关：把 Good 改成 Space、Enter、G 或其他键，都不会产生双触发；
-- 其他评分键、焦点恢复和 loading 兜底保持不变。
+- 作答计时和答案面的记忆计时，在焦点离开整个 Obsidian 时暂停，回来继续；
+- 切到外部浏览器、AI 平台、WorkBuddy 或其他软件都会暂停；
+- 在 Obsidian 内打开链接、切换标签、查看来源笔记继续计时；
+- 切到另一个 Obsidian 弹出窗口不算失焦，计时继续；
+- 和录音/播放暂停共用同一套状态，多个暂停原因可以叠加；
+- 设置位置：设置 → 复习 → 失焦时暂停计时；关闭后 Obsidian 在后台时也继续计时。
 
 **请测试**
 
-1. 作答面按空格揭示答案；
-2. 答案面再按空格评分「良好」，确认直接进入下一张，且下一张答案没有被自动揭示；
-3. 如果改过评分键，再按你的自定义键测试一次。
+1. 答案面开始记忆计时，切到浏览器或 AI 平台停几秒再回来，确认计时没有补上外部停留的时间；
+2. 在 Obsidian 内点链接或切标签，确认计时继续；
+3. 到设置里关闭「失焦时暂停计时」，再切到外部应用，确认计时继续走。
 
 ## English
 
-This release fixes the next answer being revealed after rating Good with Space.
+This release adds pause-on-blur for the review clocks, under Review settings and on by default.
 
-- Space reveals on the question side and rates Good on the answer side; both events belong to the same physical key press;
-- A paired keydown/keyup is now handled only once: if keydown rated and moved to the next card, the matching keyup is consumed and does not reveal its answer;
-- Only an unpaired keyup still acts as the IME fallback;
-- The pairing is independent of custom rating keys: Space, Enter, G or any other Good key cannot double-trigger;
-- Other rating keys, focus recovery and the loading fallback are unchanged.
+- The answering clock and the answer-side recall clock pause when focus leaves the whole Obsidian app and resume when you return;
+- Switching to an external browser, AI platform, WorkBuddy or another program pauses them;
+- Opening links, switching tabs or checking a source note inside Obsidian keeps them running;
+- Switching to another Obsidian popout window does not count as losing focus;
+- It shares the pause state with recording/playback, so multiple pause reasons can stack;
+- Location: Settings → Review → Pause the clocks when Obsidian loses focus. Turn it off to keep timing while Obsidian is in the background.
 
 **Please test**
 
-1. Press Space on the question side to reveal;
-2. Press Space again to rate Good; the next card should appear without its answer being revealed;
-3. If you customized a rating key, repeat with your custom key.
+1. Start the answer-side recall clock, switch to a browser or AI platform for a few seconds, then return; the external time should not be added;
+2. Open a link or switch tabs inside Obsidian and confirm the clock keeps running;
+3. Turn off Pause the clocks when Obsidian loses focus, switch away and confirm the clock keeps running.
