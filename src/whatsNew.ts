@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.70';
+export const WHATS_NEW_VERSION = '1.0.71';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Space in review now accepts both event.code and the printable key, and listens in the window capture phase. This fixes Space doing nothing after IME/voice-input app switches while keeping the paired keydown/keyup behavior.',
-        zh: '复习页空格同时识别 event.code 和实际按键，并在窗口捕获阶段监听；修复输入法/语音输入切换后空格完全无响应，同时保留成对 keydown/keyup 的处理。',
+        en: 'Review keeps the line breaks and leading indentation of card text, so indented options no longer collapse into the question.',
+        zh: '复习页保留卡片文本的换行和行首缩进，缩进的 A/B/C/D 选项不会再并到题目后面。',
+    },
+    {
+        en: 'One ==highlight== spanning several lines is now split into one cloze per line, including indented list continuations and ordinary paragraphs.',
+        zh: '一个跨多行的 ==高亮== 现在会逐行转成挖空，包括列表缩进续行和普通段落里的高亮。',
     },
 ];
 

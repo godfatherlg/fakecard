@@ -1,35 +1,37 @@
-# 1.0.70
+# 1.0.71
 
 ## 中文
 
-这一版修复复习页空格偶尔完全无响应的问题，尤其是从 WorkBuddy/Chatterfly 语音输入切回 Obsidian 之后。
+这一版让复习页更接近编辑时的文本形状，并支持跨行高亮转挖空。
 
-- 以前的键盘处理只认 `event.code === 'Space'`；输入法或语音组件产生的事件可能只有 `key === ' '`，`code` 为空或 `Unidentified`，于是空格被静默忽略；
-- 现在空格同时识别 `code`、`key`（空格/Spacebar）和 Enter 的对应值；
-- Space/Enter 监听改到 **window 捕获阶段**，避免被 Obsidian 的快捷键作用域或其他处理器提前截断；
-- 只处理当前活动复习视图的按键，不会影响笔记编辑器；
-- 保留原有的成对 keydown/keyup 处理，空格评分后不会再次揭示下一张。
+- 复习页保留卡片文本的换行和行首缩进，A/B/C/D 选项不会再跟到题目后面；
+- 挖空后面的换行不再被合并；列表、代码块和表格仍保持原有 Markdown 结构；
+- 一个双等号包住多行内容时，会按行拆成多个挖空，缩进和列表标记留在洞外；
+- 从整篇笔记生成填空卡时，会读取列表项的缩进续行；
+- 普通段落里的高亮也会被识别，不再只扫描列表块；
+- 跨行高亮不会再提示“没有检测到高亮”。
 
 **请测试**
 
-1. 在复习页按空格，确认答案揭示；
-2. 在答案面按空格评「良好」，确认进入下一张且下一张答案没有被自动揭示；
-3. 用 ChatFly/WorkBuddy 语音输入后切回来，再按空格测试；
-4. 在其他 Obsidian 页面打字，确认空格输入不受影响。
+1. 复习带缩进的 A/B/C/D 选项，确认换行和缩进保留；
+2. 在笔记里用一对 `==` 包住多行内容，执行“从整篇笔记生成填空卡”，确认每行都生成挖空；
+3. 在列表项的缩进续行里写跨行高亮，确认也能生成；
+4. 确认普通代码块、表格和嵌套列表没有被缩进处理破坏。
 
 ## English
 
-This release fixes Space occasionally doing nothing in the review view, especially after switching back from WorkBuddy/Chatterfly voice input.
+This release makes review text keep the shape it had while editing and adds multiline highlight conversion.
 
-- The old handler only accepted `event.code === 'Space'`; IME or voice tools can emit `key === ' '` with an empty or `Unidentified` `code`, so the key was silently ignored;
-- Space now accepts both `code` and `key` (space/Spacebar), with matching Enter handling;
-- Space/Enter listeners now run in the **window capture phase**, so Obsidian's key scope or another handler cannot stop them first;
-- Only the active review view handles these keys; note editors are unaffected;
-- The existing paired keydown/keyup handling is retained, so rating with Space does not reveal the next card.
+- Review keeps line breaks and leading indentation, so A/B/C/D options no longer run into the question;
+- A newline after a cloze hole is preserved; lists, code blocks and tables keep their Markdown structure;
+- A highlight wrapped across several lines is split into one cloze per line, with indentation and list markers kept outside the holes;
+- Whole-note cloze generation now reads indented continuation lines of a list item;
+- Highlights in ordinary paragraphs are detected too, not only list blocks;
+- A multiline highlight no longer reports “no highlights found”.
 
 **Please test**
 
-1. Press Space in review and confirm the answer reveals;
-2. Press Space on the answer side to rate Good; the next card should appear without its answer revealing;
-3. Use ChatFly/WorkBuddy voice input, switch back and press Space;
-4. Type in another Obsidian page and confirm Space still works there.
+1. Review a card with indented A/B/C/D options and confirm the line breaks and indentation remain;
+2. Wrap several lines in one pair of `==` and run Generate cloze cards from the whole note; each line should become a hole;
+3. Put a multiline highlight in an indented list continuation and confirm it is detected;
+4. Confirm code blocks, tables and nested lists still render normally.
