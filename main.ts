@@ -1,6 +1,6 @@
 import { App, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TAbstractFile, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
 import type { CardImage, CardRecord } from './src/card';
-import { clozeGroups, renderCloze, selectionToClozeText } from './src/cloze';
+import { clozeGroups, highlightToCloze, renderCloze, selectionToClozeText } from './src/cloze';
 import { ClozePanelModal } from './src/clozePanel';
 import { MapPanelModal } from './src/mapPanel';
 import { outlineGroups, parseOutline } from './src/outline';
@@ -1175,7 +1175,7 @@ export default class FakeCardPlugin extends Plugin {
         // Accept ==highlight== from external tools; normalize to Anki syntax.
         const normalized = clozeText.includes('{{c')
             ? clozeText
-            : clozeText.replace(/==([^=]+)==/g, (_m, inner: string) => `{{c1::${inner}}}`);
+            : highlightToCloze(clozeText, 1);
 
         const groups = clozeGroups(normalized);
         const wanted = groups.length > 0 ? groups : [1];

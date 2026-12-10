@@ -15,6 +15,49 @@ import type FakeCardPlugin from '../main';
  * rating) and this file is about what a card looks like. The view passes its
  * own Component in because MarkdownRenderer unloads embeds with it.
  */
+/**
+ * Markdown treats leading spaces as continuation/code syntax and drops them
+ * from the rendered paragraph. Cards made from an indented note must keep that
+ * visual shape in review, so replace the leading run with non-breaking spaces
+ * unless it is a nested list, a table row, a quote, or an indented code block.
+ */
+export function preserveLineIndent(text: string): string {
+    let inFence = false;
+    let previousBlank = true;
+    return text.split('\n').map((line) => {
+        const blank = line.trim().length === 0;
+        const fence = /^[ \t]*(```|~~~)/.test(line);
+        if (fence) {
+            inFence = !inFence;
+            previousBlank = false;
+            return line;
+        }
+        if (inFence) {
+            previousBlank = false;
+            return line;
+        }
+        const match = /^([ \t]+)(\S.*)$/.exec(line);
+        if (match) {
+            const content = match[2];
+            const isList = /^(?:[-*+]|\d+[.)])\s+/.test(content);
+            const isStructural = isList || content.startsWith('|') || content.startsWith('>');
+            // Four spaces after a blank line is an indented code block; leave
+            // it alone so code stays code.
+            const isCode = previousBlank && match[1].replace(/\t/g, '    ').length >= 4;
+            if (!isStructural && !isCode) {
+                const spaces = match[1].replace(/\t/g, '    ').length;
+                previousBlank = false;
+                // NBSP is normalised away by the Markdown parser; an empty
+                // inline-block keeps the visual indent without swallowing the
+                // Markdown that follows it.
+                return `<span class="fakecard-indent" style="display:inline-block;width:${spaces}ch"></span>${content}`;
+            }
+        }
+        previousBlank = blank;
+        return line;
+    }).join('\n');
+}
+
 export class ReviewCardRenderer {
     private pendingZoom: { cardId: string; zoom: number } | null = null;
     private zoomTimer: number | null = null;
@@ -39,7 +82,7 @@ export class ReviewCardRenderer {
         el.addClass('markdown-rendered');
         void MarkdownRenderer.render(
             this.app,
-            revealed ? this.backText(card) : this.frontText(card),
+            preserveLineIndent(revealed ? this.backText(card) : this.frontText(card)),
             el,
             card.source.path,
             this.component,

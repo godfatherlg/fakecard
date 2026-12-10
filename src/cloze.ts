@@ -88,13 +88,12 @@ export function renderClozeHtml(
     hidden: ReadonlySet<number> | 'all',
     askedGroup?: number,
 ): string {
-    // A newline right before or after a hole comes from a hard-wrapped source
-    // line, not from the card: Obsidian renders a single newline as a line
-    // break, which put the hole alone on its own line. Only whitespace that
-    // touches a marker is normalised - paragraphs and lists keep their breaks.
-    const flow = text
-        .replace(/[ \t]*\n[ \t]*(?=\{\{c\d+::)/g, ' ')
-        .replace(/(\}\})[ \t]*\n[ \t]*/g, '$1 ');
+    // A newline right before a hole comes from a hard-wrapped source line, not
+    // from the card: Obsidian renders a single newline as a line break, which
+    // put the hole alone on its own line. Only the newline before the marker is
+    // normalised. The newline after the marker belongs to the following source
+    // line (often an indented option), so it must stay.
+    const flow = text.replace(/[ \t]*\n[ \t]*(?=\{\{c\d+::)/g, ' ');
     return flow.replace(CLOZE_RE, (match, groupStr: string, inner: string, hint: string | undefined, offset: number) => {
         const group = Number(groupStr);
         const isHidden = hidden === 'all' || hidden.has(group);
@@ -162,6 +161,40 @@ export interface BlockWrap {
 /** Markdown markers that must stay outside a hole for the block to keep its shape. */
 const BLOCK_PREFIX = /^[ \t]*(?:[-*+] |\d+[.)] |> ?|#{1,6} )/;
 
+/** Keep indentation/list markers outside a per-line highlight. */
+function highlightLinePrefix(line: string): string {
+    return BLOCK_PREFIX.exec(line)?.[0] ?? /^[ \t]*/.exec(line)?.[0] ?? '';
+}
+
+/**
+ * A single `==...==` can span several lines. Markdown highlights do, but a
+ * single cloze token around a list would swallow the list markers. Split the
+ * highlight at line boundaries, leaving each line's indentation and list
+ * marker outside its own hole.
+ */
+export function highlightToCloze(text: string, group = 1): string {
+    return text.replace(/==([^=]+)==/g, (_match, inner: string) => {
+        if (!inner.includes('\n')) return `{{c${group}::${inner}}}`;
+        return inner.split('\n').map((line) => {
+            if (line.trim().length === 0) return line;
+            const prefix = highlightLinePrefix(line);
+            return `${prefix}{{c${group}::${line.slice(prefix.length)}}}`;
+        }).join('\n');
+    });
+}
+
+/** Split a multiline highlight into one highlight per line, for the manual converter. */
+export function splitMultilineHighlights(text: string): string {
+    return text.replace(/==([^=]+)==/g, (_match, inner: string) => {
+        if (!inner.includes('\n')) return _match;
+        return inner.split('\n').map((line) => {
+            if (line.trim().length === 0) return line;
+            const prefix = highlightLinePrefix(line);
+            return `${prefix}==${line.slice(prefix.length)}==`;
+        }).join('\n');
+    });
+}
+
 /**
  * Wrap a selection that spans several lines, one line at a time.
  *
@@ -228,7 +261,9 @@ export function unwrapSelection(
  * - Lines without highlights are kept as-is.
  */
 export function selectionToClozeText(selection: string): string {
-    const lines = selection.split('\n');
+    // A single highlight can wrap several lines; expand it first, otherwise
+    // neither line matches the per-line highlight rule below.
+    const lines = splitMultilineHighlights(selection).split('\n');
     const out: string[] = [];
     let group = 1;
 

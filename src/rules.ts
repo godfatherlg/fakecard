@@ -1,4 +1,4 @@
-import { renderCloze } from './cloze';
+import { highlightToCloze, renderCloze } from './cloze';
 
 /**
  * Card generation rules.
@@ -64,7 +64,7 @@ const LIST_RE = /^\s*(?:[-*+]|\d+\.)\s+/;
 
 /** ==text== -> {{c1::text}} (one group for the whole block). */
 function toAnkiHoles(text: string): string {
-    return text.replace(/==([^=]+)==/g, (_m, inner: string) => `{{c1::${inner}}}`);
+    return highlightToCloze(text, 1);
 }
 
 /**
@@ -118,17 +118,41 @@ export function extractMarkedHeadings(
 }
 
 /**
- * Cloze drafts from list blocks.
+ * Cloze drafts from highlighted blocks.
  *
- * One contiguous list block with at least one ==highlight== becomes one card;
+ * A contiguous list block with at least one ==highlight== becomes one card;
  * every highlight in the block goes into group 1 (a single group). The manual
  * panel is where groups get split.
+ *
+ * A list item may continue on indented lines. Those lines are part of the item
+ * and must be read too, otherwise a multiline highlight that opens on one line
+ * and closes on the next looks like it has no closing `==`.
+ *
+ * A highlighted paragraph that is not a list is accepted as well: "Generate
+ * cloze cards from the whole note" should not silently ignore ordinary prose.
  */
 export function extractClozeLists(markdown: string, range?: LineRange): CardDraft[] {
     const lines = markdown.split('\n');
     const from = Math.max(0, range?.from ?? 0);
     const to = Math.min(lines.length - 1, range?.to ?? lines.length - 1);
     const drafts: CardDraft[] = [];
+    const consumed = new Set<number>();
+
+    const makeDraft = (block: string[], blockStart: number, originLabel: string): CardDraft | null => {
+        const sourceText = block.join('\n');
+        // Test the whole block, not each line: a highlight may span lines.
+        if (!/==[^=]+==/.test(sourceText)) return null;
+        const clozeText = toAnkiHoles(sourceText);
+        const origin = block[0].trim().slice(0, 40);
+        return {
+            type: 'cloze',
+            front: renderCloze(clozeText, new Set([1])),
+            back: sourceText.replace(/==([^=]+)==/g, (_m, inner: string) => inner),
+            clozeText,
+            sourceText,
+            origin: `${originLabel} at line ${blockStart + 1}: ${origin}${origin.length >= 40 ? '…' : ''}`,
+        };
+    };
 
     let inFence = false;
     let i = from;
@@ -146,23 +170,58 @@ export function extractClozeLists(markdown: string, range?: LineRange): CardDraf
 
         const blockStart = i;
         const block: string[] = [];
-        while (i <= to && LIST_RE.test(lines[i])) {
-            block.push(lines[i]);
+        while (i <= to) {
+            const next = lines[i];
+            if (LIST_RE.test(next)) {
+                block.push(next);
+                consumed.add(i);
+                i++;
+                continue;
+            }
+            if (next.trim() === '' || /^[ \t]*(```|~~~)/.test(next)) break;
+            // Indented continuation of this list item, including a multiline
+            // highlight or its closing `==`.
+            if (/^[ \t]+\S/.test(next)) {
+                block.push(next);
+                consumed.add(i);
+                i++;
+                continue;
+            }
+            break;
+        }
+
+        const draft = makeDraft(block, blockStart, 'List');
+        if (draft) drafts.push(draft);
+    }
+
+    // Non-list paragraphs with highlights. The list pass already owns list
+    // blocks; skip those lines so a list item cannot become two cards.
+    inFence = false;
+    i = from;
+    while (i <= to) {
+        const line = lines[i];
+        if (/^\s*(```|~~~)/.test(line)) {
+            inFence = !inFence;
+            i++;
+            continue;
+        }
+        if (inFence || consumed.has(i) || line.trim() === '' || LIST_RE.test(line) || HEADING_RE.test(line)) {
+            i++;
+            continue;
+        }
+
+        const blockStart = i;
+        const block: string[] = [];
+        while (i <= to) {
+            const next = lines[i];
+            if (consumed.has(i) || next.trim() === '' || LIST_RE.test(next) || HEADING_RE.test(next)) break;
+            if (/^\s*(```|~~~)/.test(next)) break;
+            block.push(next);
             i++;
         }
 
-        if (!block.some((blockLine) => /==[^=]+==/.test(blockLine))) continue;
-
-        const clozeText = toAnkiHoles(block.join('\n'));
-        const origin = block[0].trim().slice(0, 40);
-        drafts.push({
-            type: 'cloze',
-            front: renderCloze(clozeText, new Set([1])),
-            back: block.join('\n').replace(/==([^=]+)==/g, (_m, inner: string) => inner),
-            clozeText,
-            sourceText: block.join('\n'),
-            origin: `List at line ${blockStart + 1}: ${origin}${origin.length >= 40 ? '…' : ''}`,
-        });
+        const draft = makeDraft(block, blockStart, 'Paragraph');
+        if (draft) drafts.push(draft);
     }
 
     return drafts;

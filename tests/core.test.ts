@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { State } from 'ts-fsrs';
 import { isBuried, type CardRecord } from '../src/card';
 import {
+    highlightToCloze,
     holeAnswer,
     holeHint,
     parseCloze,
     renderClozeHtml,
+    selectionToClozeText,
+    splitMultilineHighlights,
     withHoleHint,
     wrapSelection,
 } from '../src/cloze';
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
+import { extractClozeLists } from '../src/rules';
 import { answerTimeBreakdown } from '../src/answerTime';
 import { childScore, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
@@ -72,6 +76,31 @@ describe('cloze', () => {
         const html = renderClozeHtml('a{{c1::one}}', new Set<number>(), 1);
         expect(html).toContain('fakecard-cloze-answer');
         expect(html).not.toContain('fakecard-cloze-mask');
+    });
+
+    it('splits one highlight spanning lines into one highlight per line', () => {
+        expect(splitMultilineHighlights('==one\n    two=='))
+            .toBe('==one==\n    ==two==');
+    });
+
+    it('wraps multiline highlight lines without swallowing indentation', () => {
+        expect(highlightToCloze('==one\n    two==', 1))
+            .toBe('{{c1::one}}\n    {{c1::two}}');
+    });
+
+    it('keeps per-line groups when converting a multiline highlight selection', () => {
+        expect(selectionToClozeText('==one\n    two=='))
+            .toBe('{{c1::one}}\n    {{c2::two}}');
+    });
+
+    it('reads a multiline highlight in an indented list continuation', () => {
+        const [draft] = extractClozeLists('- 扥扥\n\t==line1\n\tline2==');
+        expect(draft.clozeText).toBe('- 扥扥\n\t{{c1::line1}}\n\t{{c1::line2}}');
+    });
+
+    it('reads a highlighted paragraph that is not a list', () => {
+        const [draft] = extractClozeLists('扥扥\n\t==line1\n\tline2==');
+        expect(draft.clozeText).toBe('扥扥\n\t{{c1::line1}}\n\t{{c1::line2}}');
     });
 });
 
