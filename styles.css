@@ -389,6 +389,49 @@
   line-height: 1.7;
 }
 
+/* Indented source lines in review: block-level, so wrapped text keeps the
+   hanging indent; the extra rule for level 2 preserves the second guide line. */
+.fakecard-indent-block {
+  --fakecard-indent-step: 1.5em;
+  --fakecard-list-offset: 1.25em;
+  position: relative;
+  box-sizing: border-box;
+  margin-left: calc(var(--fakecard-indent-step) * var(--fakecard-level));
+}
+
+/* An ordered/unordered list marker already uses the space to the left of the
+   li content. Subtract it here so the first guide starts near the marker,
+   not a further 1.5em to its right. */
+.fakecard-review .markdown-rendered li > .fakecard-indent-block {
+  margin-left: calc(
+    var(--fakecard-indent-step) * var(--fakecard-level) - var(--fakecard-list-offset)
+  );
+}
+
+.fakecard-indent-block[data-level="2"]::before,
+.fakecard-indent-block[data-level="3"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.fakecard-indent-block[data-level="2"]::before {
+  left: calc(-1 * var(--fakecard-indent-step));
+}
+
+.fakecard-indent-block[data-level="3"]::before {
+  left: calc(-1 * var(--fakecard-indent-step));
+  box-shadow: calc(-2 * var(--fakecard-indent-step)) 0 0 -1px var(--background-modifier-border);
+}
+
+/* The block itself starts a new visual line; the Markdown line break before
+   it would add an empty row. */
+.markdown-rendered br:has(+ .fakecard-indent-block) {
+  display: none;
+}
+
 /* Answer-side memory notes: closed by default, opened on demand. */
 .fakecard-study-notes {
   display: flex;

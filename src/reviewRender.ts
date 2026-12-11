@@ -46,11 +46,14 @@ export function preserveLineIndent(text: string): string {
             const isCode = previousBlank && match[1].replace(/\t/g, '    ').length >= 4;
             if (!isStructural && !isCode) {
                 const spaces = match[1].replace(/\t/g, '    ').length;
+                const level = Math.max(1, Math.ceil(spaces / 4));
                 previousBlank = false;
-                // NBSP is normalised away by the Markdown parser; an empty
-                // inline-block keeps the visual indent without swallowing the
-                // Markdown that follows it.
-                return `<span class="fakecard-indent" style="display:inline-block;width:${spaces}ch"></span>${content}`;
+                // A block-level line, not just a leading gap: wrapped text
+                // keeps the hanging indent instead of falling back to the left
+                // edge after the first visual line. The border draws the same
+                // indentation guide the source has. One level is 1.5em, close
+                // to Obsidian's list indent rather than a full tab width (4ch).
+                return `<span class="fakecard-indent-block" data-level="${level}" style="--fakecard-level:${level};display:block;padding-left:.5em;border-left:1px solid var(--background-modifier-border)">${content}</span>`;
             }
         }
         previousBlank = blank;

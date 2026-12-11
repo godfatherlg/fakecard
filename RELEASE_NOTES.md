@@ -1,61 +1,37 @@
-# 1.0.73
+# 1.0.74
 
 ## 中文
 
-这一版完善了答案面的路径点/鉴别点，并加入「巩固复习」。
+这一版修正复习页多级缩进的排版，让长段和列表的缩进更接近 Obsidian 编辑时的样子。
 
-### 路径点 / 鉴别点
-
-- 答案面默认折叠显示，点击才展开；
-- 答案面工具栏的笔记本按钮会打开一个临时 Markdown 文件；
-- 文件里路径点在上、鉴别点在下，使用 Obsidian 原生编辑器；
-- 关闭后按标题拆回两个字段，临时文件删除；
-- 编辑期间计时暂停，关闭后恢复。
-
-### 巩固复习
-
-- 统计页的困难卡区域新增巩固入口；
-- 困难卡、路径卡、鉴别卡按最难到最简单排序；
-- 路径卡和鉴别卡只在一个「困难卡池」里筛选，不再各自做全库排名；
-- 困难卡池默认 20 张，可在设置中调到 0–200；0 表示全部困难卡；
-- 评分按钮下新增「跳过本张（不评分）」：不写日志、不改 FSRS；
-- 24 小时内已经评分过的卡，再次巩固时自动进入练习模式，不显示评分按钮；
-- 困难卡池设为全部时，列表先显示 100 张，可继续分批展开，避免大库一次渲染过多。
+- 每个缩进行改为块级行，长句换行后仍保持悬挂缩进，不会回到最左边；
+- 一级缩进步长调整为 `1.5em`，二级为 `3em`，比原来的 `4ch` 更紧凑；
+- 列表项中的第一根缩进线从编号左缘起算，再向右留出一级距离，不再紧贴编号；
+- 二级缩进保留第二条竖线；
+- 普通段落没有编号时，缩进线从文字内容左侧起算；
+- 去掉了缩进块前后的多余空行。
 
 **请测试**
 
-1. 揭示答案，点击笔记本按钮，在临时 Markdown 文件里编辑两段后关闭；
-2. 确认答案面折叠区更新，临时文件已删除；
-3. 在统计页尝试困难卡/路径卡/鉴别卡巩固；
-4. 点「跳过本张（不评分）」，确认没有新增复习记录；
-5. 对最近 24 小时内复习过的卡再次巩固，确认进入练习模式。
+1. 复习一张带有 `3.` 列表和多层 Tab 缩进的卡片；
+2. 确认一级、二级缩进线的距离一致；
+3. 确认很长的二级内容换行后仍保持缩进；
+4. 确认普通段落缩进没有被列表偏移影响。
 
 ## English
 
-This release completes the answer-side Recall path / Differentiation notes and adds consolidation review.
+This release fixes multi-level indentation in review so long wrapped text and list items look closer to Obsidian's editor.
 
-### Recall path / Differentiation point
-
-- Collapsed on the answer side until clicked;
-- The answer toolbar's notebook button opens one temporary Markdown file;
-- Recall path is on top, differentiation point below, in Obsidian's native editor;
-- Closing parses both headings back into card fields and removes the scratch file;
-- Review clocks pause while editing and resume afterwards.
-
-### Consolidation review
-
-- The hardest-card section now has consolidation entry points;
-- Hard, path and differentiation cards are sorted hardest first;
-- Path and differentiation cards are filtered inside one hard-card pool instead of being independently ranked across the whole library;
-- The pool defaults to 20 and can be set from 0–200; 0 means every hard card;
-- A new "Skip this card - no rating" button writes no log and leaves FSRS untouched;
-- A card rated within the last 24 hours opens in practice-only mode with no rating buttons;
-- With the pool set to all, the list starts at 100 rows and expands in batches to avoid rendering a huge list at once.
+- Each indented line is now a block, so wrapped text keeps its hanging indent instead of falling back to the left edge;
+- One indentation level is `1.5em` (was `4ch`), and two levels are `3em`;
+- In a list, the first guide starts at the list marker's left edge plus one indentation step, instead of touching the marker;
+- Level two keeps its second guide line;
+- Plain paragraphs without a marker start their guide from the text content edge;
+- Extra blank rows around indented blocks are removed.
 
 **Please test**
 
-1. Reveal the answer, open the notebook button, edit both sections in the temporary Markdown file and close it;
-2. Confirm the answer-side sections update and the scratch file is gone;
-3. Try hard/path/differentiation consolidation from the stats page;
-4. Use "Skip this card - no rating" and confirm no review was logged;
-5. Consolidate a card rated in the last 24 hours and confirm practice-only mode.
+1. Review a card with a `3.` list and multiple Tab-indented lines;
+2. Confirm the level-one and level-two guide lines are evenly spaced;
+3. Confirm a long level-two paragraph keeps its indent when it wraps;
+4. Confirm ordinary paragraphs are unaffected by the list offset.

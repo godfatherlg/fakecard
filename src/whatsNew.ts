@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.73';
+export const WHATS_NEW_VERSION = '1.0.74';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Recall path and differentiation notes now open in one temporary Markdown file: path on top, differentiation below, with Obsidian’s native editor.',
-        zh: '路径点和鉴别点现在在一个临时 Markdown 文件里编辑：路径点在上，鉴别点在下，使用 Obsidian 原生编辑器。',
-    },
-    {
-        en: 'A new consolidation review groups hard, path and differentiation cards. Path/differentiation are filtered inside a hard-card pool, and a recent card opens practice-only unless you wait 24 hours.',
-        zh: '新增巩固复习，把困难卡、路径卡、鉴别卡放在一起；路径/鉴别只在困难卡池内筛选，24 小时内复习过的卡自动进入只看不评的练习模式。',
+        en: 'Multi-level review indentation now keeps a hanging indent when text wraps. Levels use a compact 1.5em step, and a list guide starts one step right of the marker.',
+        zh: '复习页的多级缩进现在会在长句换行后保持悬挂缩进；每级使用更紧凑的 1.5em，列表缩进线从编号左侧再向右一个步长开始。',
     },
 ];
 
