@@ -1,37 +1,55 @@
-# 1.0.74
+# 1.0.75
 
 ## 中文
 
-这一版修正复习页多级缩进的排版，让长段和列表的缩进更接近 Obsidian 编辑时的样子。
+这一版加入复习页缩进折叠，并整理了路径点/鉴别点的外观。
 
-- 每个缩进行改为块级行，长句换行后仍保持悬挂缩进，不会回到最左边；
-- 一级缩进步长调整为 `1.5em`，二级为 `3em`，比原来的 `4ch` 更紧凑；
-- 列表项中的第一根缩进线从编号左缘起算，再向右留出一级距离，不再紧贴编号；
-- 二级缩进保留第二条竖线；
-- 普通段落没有编号时，缩进线从文字内容左侧起算；
-- 去掉了缩进块前后的多余空行。
+### 缩进折叠
+
+- 每个缩进块左侧新增折叠箭头；
+- 列表项/段落左侧可以收起整段缩进内容；
+- 缩进块左侧可以单独收起更深一层；
+- 再点一次展开；
+- 折叠状态按卡片、正面/答案面、路径点、鉴别点分别保存，重新打开卡片后仍然保持；
+- 折叠只影响显示，不写复习记录，也不影响 FSRS。
+
+### 路径点 / 鉴别点外观
+
+- 去掉展开内容外的整圈边框，避免外框左边缘看起来像缩进线；
+- 只保留标题行的浅色圆角标题条；
+- 折叠箭头留在框内，不再被裁掉；
+- 列表笔记和普通笔记使用同一左侧装订线，列表符号本身仍保留自己的缩进。
 
 **请测试**
 
-1. 复习一张带有 `3.` 列表和多层 Tab 缩进的卡片；
-2. 确认一级、二级缩进线的距离一致；
-3. 确认很长的二级内容换行后仍保持缩进；
-4. 确认普通段落缩进没有被列表偏移影响。
+1. 展开路径点，折叠加点左侧箭头，关闭复习页再打开，确认仍是折叠状态；
+2. 展开父级后，确认更深一层仍保持各自的折叠状态；
+3. 确认展开后的正文不再有一整圈框；
+4. 分别测试普通段落和带 `3.` 列表的笔记。
 
 ## English
 
-This release fixes multi-level indentation in review so long wrapped text and list items look closer to Obsidian's editor.
+This release adds collapsible indentation in review and cleans up the appearance of Recall path / Differentiation notes.
 
-- Each indented line is now a block, so wrapped text keeps its hanging indent instead of falling back to the left edge;
-- One indentation level is `1.5em` (was `4ch`), and two levels are `3em`;
-- In a list, the first guide starts at the list marker's left edge plus one indentation step, instead of touching the marker;
-- Level two keeps its second guide line;
-- Plain paragraphs without a marker start their guide from the text content edge;
-- Extra blank rows around indented blocks are removed.
+### Indentation folding
+
+- Every indented block gets a fold arrow on its left;
+- A list item/paragraph can collapse its whole indented subtree;
+- An indented block can separately collapse its deeper level;
+- Click again to expand;
+- Fold state is saved per card, card side, Recall path and Differentiation point, and survives reopening the card;
+- Folding only affects display: no review log, no FSRS change.
+
+### Recall path / Differentiation point appearance
+
+- Removed the surrounding border from the expanded content so the left edge no longer looks like an indentation guide;
+- Only the summary row keeps a subtle rounded header;
+- Fold arrows stay inside the note instead of being clipped;
+- List notes and plain notes now use the same left gutter; the list marker keeps its own Markdown indent.
 
 **Please test**
 
-1. Review a card with a `3.` list and multiple Tab-indented lines;
-2. Confirm the level-one and level-two guide lines are evenly spaced;
-3. Confirm a long level-two paragraph keeps its indent when it wraps;
-4. Confirm ordinary paragraphs are unaffected by the list offset.
+1. Expand Recall path, collapse its parent arrow, close and reopen review, and confirm it is still collapsed;
+2. Expand the parent and confirm deeper levels keep their own fold state;
+3. Confirm expanded content no longer has a full box around it;
+4. Test both a plain paragraph note and a note with a `3.` list.

@@ -3,6 +3,7 @@ import { App, Component, MarkdownRenderer } from 'obsidian';
 import type { CardRecord } from './card';
 import { clozeGroups, renderClozeHtml } from './cloze';
 import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
+import { attachIndentFolds } from './indentFolds';
 import { bindInternalLinks } from './internalLinks';
 import { renderMindmap } from './mapView';
 import { findQuestionNode, outlineGroups, parseOutline } from './outline';
@@ -91,6 +92,7 @@ export class ReviewCardRenderer {
             this.component,
         ).then(() => {
             bindInternalLinks(this.app, el, card.source.path);
+            attachIndentFolds(el, { key: `${card.id}:${revealed ? 'back' : 'front'}` });
             // A cloze or Q&A card can carry pictures too; they zoom the same
             // way an occlusion picture does.
             attachImageZoom(el, el.closest<HTMLElement>('.fakecard-review-body') ?? el);
@@ -101,7 +103,12 @@ export class ReviewCardRenderer {
      * Render a path/differentiation note with the same Markdown pipeline as
      * the card itself. It lives inside a closed <details> on the answer side.
      */
-    renderSupplementary(el: HTMLElement, card: CardRecord, text: string): void {
+    renderSupplementary(
+        el: HTMLElement,
+        card: CardRecord,
+        text: string,
+        foldKey = `${card.id}:notes`,
+    ): void {
         el.addClass('markdown-rendered');
         void MarkdownRenderer.render(
             this.app,
@@ -111,6 +118,7 @@ export class ReviewCardRenderer {
             this.component,
         ).then(() => {
             bindInternalLinks(this.app, el, card.source.path);
+            attachIndentFolds(el, { key: foldKey });
         });
     }
 

@@ -432,6 +432,61 @@
   display: none;
 }
 
+/* Fold controls for indented lines, mirroring Obsidian's editable fold arrows. */
+.fakecard-fold-host {
+  position: relative;
+}
+
+.fakecard-fold-toggle {
+  position: absolute;
+  z-index: 2;
+  width: 1.2em;
+  height: 1.2em;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  appearance: none;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  color: var(--text-faint);
+  font-size: 0.75em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fakecard-fold-toggle:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.fakecard-fold-parent {
+  top: 0.15em;
+  left: -1.45em;
+}
+
+/* The marker already occupies the space immediately left of a list item.
+   Put the parent arrow before the marker instead of over the number. */
+li > .fakecard-fold-parent {
+  left: -2.6em;
+}
+
+.fakecard-fold-block {
+  position: relative;
+}
+
+.fakecard-fold-child {
+  top: 0.15em;
+  left: -1.15em;
+}
+
+.fakecard-indent-collapsed > .fakecard-indent-block,
+.fakecard-indent-collapsed > br,
+.fakecard-folded,
+.fakecard-folded-break {
+  display: none !important;
+}
+
 /* Answer-side memory notes: closed by default, opened on demand. */
 .fakecard-study-notes {
   display: flex;
@@ -441,10 +496,12 @@
 }
 
 .fakecard-study-note {
-  overflow: hidden;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  background: var(--background-secondary);
+  /* The fold arrows sit just outside the line box; clipping them here made
+     the triangle look cut off by the note border. */
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .fakecard-study-note-summary {
@@ -453,6 +510,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 7px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
   cursor: pointer;
   color: var(--text-muted);
   font-size: 0.9em;
@@ -477,11 +537,16 @@
 }
 
 .fakecard-study-note-body {
-  padding: 8px 10px 10px;
-  border-top: 1px solid var(--background-modifier-border);
+  /* Leave a gutter for the fold arrow so it sits inside the note border
+     instead of floating outside it. No side borders: the left edge should
+     read as an indentation guide, not as a second box. */
+  padding: 8px 10px 4px 2em;
+  border: 0;
   font-size: 0.95em;
   line-height: 1.6;
 }
+
+
 
 /* The answer-side record button: available without opening an edit panel,
    but out of the reading path until the answer is actually shown. It lives in

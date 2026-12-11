@@ -776,6 +776,8 @@ const UI_ZH: Record<string, string> = {
     'Which other concept or card this gets mixed with, and how to tell them apart.':
         '记录这张卡容易和哪个概念或哪张卡混淆，以及怎么区分。',
     'Click to open': '点击展开',
+    'Collapse indented content': '收起缩进内容',
+    'Expand indented content': '展开缩进内容',
     'Study notes': '学习笔记',
     'Recall path above the second heading, differentiation point below it. Keep both headings.':
         '路径点写在第二个标题前，鉴别点写在第二个标题后；请保留两个标题。',
