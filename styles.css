@@ -1541,6 +1541,68 @@ body.theme-dark .fakecard-image-mask-label {
   background: var(--interactive-accent);
 }
 
+.fakecard-stats-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 6px;
+  font-size: 0.82em;
+  color: var(--text-muted);
+}
+
+.fakecard-stats-scope-label {
+  font-weight: 600;
+}
+
+.fakecard-stats-scope-hint {
+  flex: 1 1 260px;
+  color: var(--text-faint);
+}
+
+.fakecard-stats-consolidate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.fakecard-stats-consolidate-button {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.82em;
+}
+
+.fakecard-stats-consolidate-button:disabled {
+  opacity: 0.4;
+}
+
+.fakecard-stats-show-all {
+  margin: 4px 0 16px;
+  font-size: 0.82em;
+  color: var(--text-muted);
+}
+
+.fakecard-review-practice {
+  padding: 12px 8px 2px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.fakecard-review-skip {
+  display: flex;
+  justify-content: center;
+  padding: 5px 0 2px;
+}
+
+.fakecard-review-skip-button {
+  font-size: 0.8em;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+}
+
 .fakecard-stats-hardest {
   display: flex;
   flex-direction: column;

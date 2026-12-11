@@ -4,10 +4,11 @@ import type FakeCardPlugin from '../main';
 import { clozeGroups, parseCloze, wrapBlockLines, wrapSelection } from './cloze';
 import { joinQa, splitQa } from './qaDoc';
 import { syncClozeGroup } from './sourceSync';
+import { formatStudyNotes, parseStudyNotes } from './studyNotesDoc';
 import { tt, ttf } from './i18n';
 
 /** The card fields an editor split can hold. `qa` is both sides at once. */
-export type EditableField = 'front' | 'back' | 'clozeText' | 'qa';
+export type EditableField = 'front' | 'back' | 'clozeText' | 'qa' | 'studyNotes';
 
 /** File name suffix per field: `<card id>-<suffix>.md`. */
 const SUFFIX: Record<EditableField, string> = {
@@ -15,6 +16,7 @@ const SUFFIX: Record<EditableField, string> = {
     back: 'back',
     clozeText: 'cloze',
     qa: 'qa',
+    studyNotes: 'notes',
 };
 
 /** Pause after the last keystroke before the text is written into the card. */
@@ -46,6 +48,8 @@ interface Session {
     onClosed: ((returningToPanel: boolean) => void) | null;
     /** Keeps a missing Q&A divider from producing a notice on every keystroke. */
     missingSeparatorNotified: boolean;
+    /** Same guard for the two study-note section headings. */
+    missingStudyHeadingsNotified: boolean;
 }
 
 /**
@@ -160,6 +164,7 @@ export class TempEditor {
             returnToPanel: returnToPanel ?? null,
             onClosed: onClosed ?? null,
             missingSeparatorNotified: false,
+            missingStudyHeadingsNotified: false,
         };
         this.sessions.set(path, session);
 
@@ -192,7 +197,7 @@ export class TempEditor {
         for (const child of [...folder.children]) {
             if (!(child instanceof TFile)) continue;
             // Only our own naming; anything else in there is the user's.
-            if (!/-(front|back|cloze|qa)\.md$/.test(child.name)) continue;
+            if (!/-(front|back|cloze|qa|notes)\.md$/.test(child.name)) continue;
             if (this.sessions.has(child.path)) continue;
             if (child.stat.mtime > cutoff) continue;
             try {
@@ -224,11 +229,13 @@ export class TempEditor {
         const bar = createDiv({ cls: 'fakecard-editor-toolbar' });
         bar.createSpan({
             cls: 'fakecard-editor-title',
-            text: session.field === 'clozeText'
-                ? tt('Cloze text')
-                : session.field === 'qa'
-                    ? tt('Q&A')
-                    : session.field === 'front' ? tt('Question') : tt('Answer'),
+            text: session.field === 'studyNotes'
+                ? tt('Study notes')
+                : session.field === 'clozeText'
+                    ? tt('Cloze text')
+                    : session.field === 'qa'
+                        ? tt('Q&A')
+                        : session.field === 'front' ? tt('Question') : tt('Answer'),
         });
 
         if (session.field === 'clozeText') this.addClozeTools(bar, view, path);
@@ -236,6 +243,12 @@ export class TempEditor {
             bar.createSpan({
                 cls: 'fakecard-editor-hint',
                 text: tt('Question above the divider, answer below it. Keep the divider.'),
+            });
+        }
+        if (session.field === 'studyNotes') {
+            bar.createSpan({
+                cls: 'fakecard-editor-hint',
+                text: tt('Recall path above the second heading, differentiation point below it. Keep both headings.'),
             });
         }
         if (session.returnToPanel) {
@@ -343,7 +356,7 @@ export class TempEditor {
         let removed = 0;
         for (const child of [...folder.children]) {
             if (!(child instanceof TFile)) continue;
-            if (!/-(front|back|cloze|qa)\.md$/.test(child.name)) continue;
+            if (!/-(front|back|cloze|qa|notes)\.md$/.test(child.name)) continue;
             if (this.sessions.has(child.path)) continue;
             try {
                 await this.app.fileManager.trashFile(child);
@@ -376,6 +389,7 @@ export class TempEditor {
                 typeof card.back === 'string' ? card.back : '',
             );
         }
+        if (field === 'studyNotes') return formatStudyNotes(card);
         const value = card[field];
         return typeof value === 'string' ? value : '';
     }
@@ -465,6 +479,32 @@ export class TempEditor {
             }
             if (card.clozeText === text) return;
             card.clozeText = text;
+            card.updated = new Date().toISOString();
+            await this.plugin.store.save(card);
+            return;
+        }
+
+        if (field === 'studyNotes') {
+            const parts = parseStudyNotes(text);
+            if (!parts) {
+                if (!session.missingStudyHeadingsNotified) {
+                    session.missingStudyHeadingsNotified = true;
+                    new Notice(tt('The study-note headings are missing; the notes were not saved.'));
+                }
+                return;
+            }
+            session.missingStudyHeadingsNotified = false;
+            let changed = false;
+            if ('pathPoint' in parts && card.pathPoint !== parts.pathPoint) {
+                card.pathPoint = parts.pathPoint;
+                changed = true;
+            }
+            if ('differentiationPoint' in parts
+                && card.differentiationPoint !== parts.differentiationPoint) {
+                card.differentiationPoint = parts.differentiationPoint;
+                changed = true;
+            }
+            if (!changed) return;
             card.updated = new Date().toISOString();
             await this.plugin.store.save(card);
             return;

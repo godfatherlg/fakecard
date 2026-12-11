@@ -69,6 +69,8 @@ export interface FakeCardSettings {
     maxReviewsPerDay: number;
     /** How many not-yet-due cards one "study ahead" batch pulls. */
     aheadBatch: number;
+    /** Hard-card pool size for one consolidation pass; 0 means all hard cards. */
+    consolidationLimit: number;
     /** Which not-yet-due cards come first in a batch. */
     aheadOrder: 'hardest' | 'earliest';
     /**
@@ -208,6 +210,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     newCardsPerDay: 20,
     maxReviewsPerDay: 200,
     aheadBatch: 10,
+    consolidationLimit: 20,
     aheadOrder: 'hardest',
     pauseNewWhenBacklogged: true,
     boostStep: 0,
@@ -268,6 +271,7 @@ const NUMBER_LIMITS: Record<string, { min: number; max?: number; decimals?: numb
     newCardsPerDay: { min: 0 },
     maxReviewsPerDay: { min: 1 },
     aheadBatch: { min: 1, max: 100 },
+    consolidationLimit: { min: 0, max: 200 },
     boostStep: { min: 0, max: 500 },
     answerTimeBase: { min: 5, max: 120 },
     answerTimeSecondsPerChunk: { min: 0, max: 120 },
@@ -522,6 +526,17 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('review.aheadBatch.name'),
                     desc: t('review.aheadBatch.desc'),
                     control: { type: 'number', key: 'aheadBatch', min: 1, max: 100, step: 1 },
+                },
+                {
+                    name: t('review.consolidationLimit.name'),
+                    desc: t('review.consolidationLimit.desc'),
+                    control: {
+                        type: 'number',
+                        key: 'consolidationLimit',
+                        min: 0,
+                        max: 200,
+                        step: 10,
+                    },
                 },
                 {
                     name: t('review.aheadOrder.name'),

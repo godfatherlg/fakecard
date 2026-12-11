@@ -39,6 +39,8 @@ const EN = {
     'review.maxPerDay.desc': 'The day\'s base ceiling. "Study more today" raises it for the current session only.',
     'review.aheadBatch.name': 'Cards per study-ahead batch',
     'review.aheadBatch.desc': 'When today\'s queue is empty, "study ahead" pulls this many cards that are not due yet. Their intervals are shortened by how early they are.',
+    'review.consolidationLimit.name': 'Hard-card pool per consolidation',
+    'review.consolidationLimit.desc': 'Take the top N hardest cards as the pool, then filter path and differentiation cards inside that pool. Increase it to see more of them; 0 means all hard cards. Default 20.',
     'review.aheadOrder.name': 'Study ahead: pick cards by',
     'review.aheadOrder.desc': 'The order a study-ahead batch borrows from the future: the ones you keep failing, or the ones due soonest.',
     'review.aheadOrder.hardest': 'Hardest first (most misses, then FSRS difficulty)',
@@ -74,6 +76,16 @@ const EN = {
     'review.answerSlowStep.desc': 'The size of one step of overtime. 0.5 means every half budget past the first counts as a step: 1.5x is one step, 2x is two.',
     'review.answerSlowPoints.name': 'Slow recall: Hard points per step',
     'review.answerSlowPoints.desc': 'Hard points each step adds to the card\'s failing run - the same count that turns the "Child" button red. With 0.5, 1.5x adds 0.5 and 2x adds 1. 0 turns the scoring off and only shows the time.',
+
+    'Consolidate hard cards': 'Consolidate hard cards',
+    'Consolidate path cards': 'Consolidate path cards',
+    'Consolidate differentiation cards': 'Consolidate differentiation cards',
+    'Show all {count} cards': 'Show all {count} cards',
+    'Show top {count} cards': 'Show top {count} cards',
+    'Show more {count} cards': 'Show {count} more cards',
+    'Collapse list': 'Collapse list',
+    'Path and differentiation are filtered inside the hard-card pool.':
+        'Path and differentiation are filtered inside the hard-card pool.',
 
     'nudge.heading': 'Anti-middle ratings',
     'nudge.antiMiddle.name': 'Offer Easy or Again when the timing says so',
@@ -215,6 +227,17 @@ const ZH: Record<UiTextKey, string> = {
     'review.maxPerDay.desc': '单日复习的基础上限；「今天多学一点」只在本次会话里临时提高它。',
     'review.aheadBatch.name': '每次提前复习的卡片数量',
     'review.aheadBatch.desc': '今日队列清空后，「提前复习」会从未到期的卡里挑这么多张；评分时按提前的天数缩短新间隔。',
+    'review.consolidationLimit.name': '每次巩固的困难卡池大小',
+    'review.consolidationLimit.desc': '先按难度取前 N 张困难卡作为池子，路径卡和鉴别卡只在这个池子里筛；调大才能看到更多路径/鉴别卡，0 表示全部困难卡。默认 20。',
+    'Consolidate hard cards': '巩固困难卡',
+    'Consolidate path cards': '巩固路径卡',
+    'Consolidate differentiation cards': '巩固鉴别卡',
+    'Show all {count} cards': '显示全部 {count} 张',
+    'Show top {count} cards': '只显示前 {count} 张',
+    'Show more {count} cards': '再显示 {count} 张',
+    'Collapse list': '收起列表',
+    'Path and differentiation are filtered inside the hard-card pool.':
+        '路径卡和鉴别卡只在这个困难卡池里筛选。',
     'review.aheadOrder.name': '提前复习的选卡方式',
     'review.aheadOrder.desc': '「提前复习」从未来借卡时的顺序：优先反复出错的，或优先最早到期的。',
     'review.aheadOrder.hardest': '优先最难的（先看错次，再看 FSRS 难度）',
@@ -695,6 +718,12 @@ const UI_ZH: Record<string, string> = {
     'Streak': '连续天数',
     '{count} day(s)': '{count} 天',
     'All cards': '全部卡片',
+    'Scope': '范围',
+    'Hard cards': '困难卡',
+    'Path and differentiation are filtered inside the hard-card set.':
+        '路径卡和鉴别卡只在困难卡范围内筛选。',
+    'Path and differentiation include cards that have not failed yet.':
+        '路径卡和鉴别卡会包含还没失败过的卡片。',
     'Ratings, last 30 days': '评分分布（近 30 天）',
     'True retention, last 30 days': '真实留存率（近 30 天）',
     '{percent}%  ({passed} / {total} reviews rated Hard, Good or Easy)':
@@ -711,6 +740,18 @@ const UI_ZH: Record<string, string> = {
     'Average {average}/day · Peak {peak} ({peakDay}) · {busy} day(s) above 2x average':
         '平均每天 {average} 张 · 峰值 {peak} 张（{peakDay}）· 有 {busy} 天超过平均值的 2 倍',
     'Hardest cards': '最难的卡片',
+    'Consolidate hard cards': '巩固困难卡',
+    'Consolidate path cards': '巩固路径卡',
+    'Consolidate differentiation cards': '巩固鉴别卡',
+    'Show all {count} cards': '显示全部 {count} 张',
+    'Show top {count} cards': '只显示前 {count} 张',
+    'Show more {count} cards': '再显示 {count} 张',
+    'Collapse list': '收起列表',
+    'Path and differentiation are filtered inside the hard-card pool.':
+        '路径卡和鉴别卡只在这个困难卡池里筛选。',
+    'Skip this card - no rating': '跳过本张（不评分）',
+    'This card was reviewed in the last 24 hours; this session is practice only.':
+        '这张卡 24 小时内已经复习过，本次只练习，不写入 FSRS。',
     'No struggling cards yet.': '还没有反复出错的卡片。',
     '{count} miss(es)': '错 {count} 次',
 
@@ -735,6 +776,11 @@ const UI_ZH: Record<string, string> = {
     'Which other concept or card this gets mixed with, and how to tell them apart.':
         '记录这张卡容易和哪个概念或哪张卡混淆，以及怎么区分。',
     'Click to open': '点击展开',
+    'Study notes': '学习笔记',
+    'Recall path above the second heading, differentiation point below it. Keep both headings.':
+        '路径点写在第二个标题前，鉴别点写在第二个标题后；请保留两个标题。',
+    'The study-note headings are missing; the notes were not saved.':
+        '学习笔记的标题缺失，本次内容没有保存。',
 
     // Cloze panel.
     'Edit cloze card': '编辑填空卡',

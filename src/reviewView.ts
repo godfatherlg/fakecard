@@ -25,7 +25,6 @@ import { copyImage, copyText } from './clipboard';
 import { cardForClipboard } from './gradingCopy';
 import { imageCardClipboardBlob } from './imageClipboard';
 import { ImageLightboxModal } from './imageLightbox';
-import { StudyNotesModal } from './studyNotes';
 import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
 import { jumpToCardSource } from './sourceJump';
@@ -33,6 +32,9 @@ import type FakeCardPlugin from '../main';
 import { setFakecardTooltip } from './ui';
 
 export const REVIEW_VIEW_TYPE = 'fakecard-review';
+
+/** A card can only receive one rated consolidation review in this window. */
+const CONSOLIDATION_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 /**
  * IME-generated or synthetic key events do not always carry `code`. Accept the
@@ -94,6 +96,8 @@ export class ReviewView extends ItemView {
     private total = 0;
     /** True while the cards on screen were pulled in ahead of their due date. */
     private ahead = false;
+    /** True for the stats page's consolidation session, not the daily queue. */
+    private consolidation = false;
     /** Today's queue is ordered for coming back after a long gap. */
     private recovery = false;
     /** Ratings that can still be taken back with Ctrl+Z, newest last. */
@@ -273,6 +277,7 @@ export class ReviewView extends ItemView {
             this.index = 0;
             this.revealed = false;
             this.ahead = false;
+            this.consolidation = false;
             this.cardShownAt = Date.now();
             this.clocks.resetSession();
         } catch (error) {
@@ -479,13 +484,16 @@ export class ReviewView extends ItemView {
         if (this.revealed) {
             iconButton('notebook-pen', tt('Edit recall path and differentiation notes'), () => {
                 this.clocks.beginEditing();
-                new StudyNotesModal(
-                    this.app,
-                    this.plugin,
+                void this.plugin.tempEdit.open(
                     card,
-                    () => this.refreshCurrentCard(),
-                    () => this.clocks.endEditing(),
-                ).open();
+                    'studyNotes',
+                    undefined,
+                    undefined,
+                    () => {
+                        this.clocks.endEditing();
+                        this.refreshCurrentCard();
+                    },
+                );
             });
         }
 
@@ -549,6 +557,8 @@ export class ReviewView extends ItemView {
         }
         this.renderStudyNotes(body, card);
 
+        const practiceOnly = this.consolidation && this.isPracticeOnly(card);
+
         // Recording belongs to the answer: it is shown only once the answer is
         // on screen, and the clip is written to the card immediately. It sits
         // in the fixed row above the rating buttons, not inside the scrolling
@@ -568,32 +578,49 @@ export class ReviewView extends ItemView {
         // but it never blocks a key or a click. The record button rides on the
         // right of that same row, and gets a row of its own when no suggestion
         // is due.
-        renderRatingNudge(container, card, {
-            settings: this.plugin.settings,
-            revealed: this.revealed,
-            answeredSeconds: this.clocks.answered,
-            clockHidden: this.clocks.hidden,
-            breakdown: this.clocks.budgetFor(card),
-            rate: (rating, mixed) => { void this.rate(rating, mixed); },
-        }, recordHost ?? undefined);
+        if (!practiceOnly) {
+            renderRatingNudge(container, card, {
+                settings: this.plugin.settings,
+                revealed: this.revealed,
+                answeredSeconds: this.clocks.answered,
+                clockHidden: this.clocks.hidden,
+                breakdown: this.clocks.budgetFor(card),
+                rate: (rating, mixed) => { void this.rate(rating, mixed); },
+            }, recordHost ?? undefined);
+        }
 
-        // Rating buttons: one cell each, with the shortcut under the label.
-        const ratings = container.createDiv({ cls: 'fakecard-review-ratings' });
-        const keys = this.ratingKeys();
-        const options: Array<[Rating, string, string, string]> = [
-            [Rating.Again, tt('Again'), 'fakecard-again', keys.again],
-            [Rating.Hard, tt('Hard'), 'fakecard-hard', keys.hard],
-            [Rating.Good, tt('Good'), 'fakecard-good', keys.good],
-            [Rating.Easy, tt('Easy'), 'fakecard-easy', keys.easy],
-        ];
-        for (const [rating, label, cls, key] of options) {
-            const button = ratings.createEl('button', { cls: `fakecard-rate ${cls}` });
-            button.createSpan({ cls: 'fakecard-rate-label', text: label });
-            const hint = keyLabel(key);
-            if (hint) button.createSpan({ cls: 'fakecard-rate-key', text: tt(hint) });
-            button.addEventListener('click', () => {
-                void this.rate(rating);
+        if (practiceOnly) {
+            const practice = container.createDiv({ cls: 'fakecard-review-practice' });
+            practice.createSpan({
+                text: tt('This card was reviewed in the last 24 hours; this session is practice only.'),
             });
+        } else {
+            // Rating buttons: one cell each, with the shortcut under the label.
+            const ratings = container.createDiv({ cls: 'fakecard-review-ratings' });
+            const keys = this.ratingKeys();
+            const options: Array<[Rating, string, string, string]> = [
+                [Rating.Again, tt('Again'), 'fakecard-again', keys.again],
+                [Rating.Hard, tt('Hard'), 'fakecard-hard', keys.hard],
+                [Rating.Good, tt('Good'), 'fakecard-good', keys.good],
+                [Rating.Easy, tt('Easy'), 'fakecard-easy', keys.easy],
+            ];
+            for (const [rating, label, cls, key] of options) {
+                const button = ratings.createEl('button', { cls: `fakecard-rate ${cls}` });
+                button.createSpan({ cls: 'fakecard-rate-label', text: label });
+                const hint = keyLabel(key);
+                if (hint) button.createSpan({ cls: 'fakecard-rate-key', text: tt(hint) });
+                button.addEventListener('click', () => {
+                    void this.rate(rating);
+                });
+            }
+        }
+
+        if (this.consolidation) {
+            const skipRow = container.createDiv({ cls: 'fakecard-review-skip' });
+            skipRow.createEl('button', {
+                cls: 'fakecard-review-skip-button',
+                text: tt('Skip this card - no rating'),
+            }).addEventListener('click', () => this.skipConsolidationCard());
         }
     }
 
@@ -646,6 +673,10 @@ export class ReviewView extends ItemView {
     private async rate(rating: Rating, mixed = false): Promise<void> {
         const card = this.cards[this.index];
         if (!card || this.blockWhileRecording()) return;
+        if (this.consolidation && this.isPracticeOnly(card)) {
+            new Notice(tt('This card was reviewed in the last 24 hours; this session is practice only.'));
+            return;
+        }
         // A rating ends the card: stop a clip that is still playing and let its
         // final listening time reach the answer budget before scoring.
         if (this.audioStrip?.isPlaying()) {
@@ -781,6 +812,30 @@ export class ReviewView extends ItemView {
         new Notice(tt('Rating undone.'));
     }
 
+    /** Practice-only when this card already received a rated review recently. */
+    private isPracticeOnly(card: CardRecord): boolean {
+        const last = card.fsrs?.last_review;
+        if (!last) return false;
+        const at = last instanceof Date ? last.getTime() : new Date(last).getTime();
+        return Number.isFinite(at) && Date.now() - at < CONSOLIDATION_COOLDOWN_MS;
+    }
+
+    /** Leave a consolidation card without writing a review or touching FSRS. */
+    private skipConsolidationCard(): void {
+        if (!this.consolidation || this.cards.length === 0) return;
+        this.index++;
+        this.revealed = false;
+        this.revealKeyDownHandled = false;
+        this.cardShownAt = Date.now();
+        this.clocks.resetSession();
+        if (this.index >= this.cards.length) {
+            this.cards = [];
+            this.render();
+            return;
+        }
+        this.render();
+    }
+
     /** Ratings use the configured shortcuts; digits work on the numpad too. */
     private ratingKeys(): RatingKeys {
         const settings = this.plugin.settings;
@@ -843,6 +898,8 @@ export class ReviewView extends ItemView {
             }
             return;
         }
+
+        if (this.consolidation && this.isPracticeOnly(this.cards[this.index])) return;
 
         const keys = this.ratingKeys();
         const bindings: Array<[Rating, string]> = [
@@ -949,7 +1006,7 @@ export class ReviewView extends ItemView {
      * today's queue. Only these cards appear; rating one schedules it as usual,
      * with the early correction if it was not due yet.
      */
-    startExtra(cards: CardRecord[]): void {
+    startExtra(cards: CardRecord[], consolidation = false): void {
         const list = cards.filter((card) => !card.suspended && !card.graduated);
         if (list.length === 0) {
             new Notice(tt('No card to study ahead.'));
@@ -959,6 +1016,7 @@ export class ReviewView extends ItemView {
         this.index = 0;
         this.revealed = false;
         this.ahead = false;
+        this.consolidation = consolidation;
         this.loading = false;
         this.cardShownAt = Date.now();
         this.render();
@@ -999,6 +1057,7 @@ export class ReviewView extends ItemView {
         this.index = 0;
         this.revealed = false;
         this.ahead = true;
+        this.consolidation = false;
         this.cardShownAt = Date.now();
         this.render();
     }

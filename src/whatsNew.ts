@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.72';
+export const WHATS_NEW_VERSION = '1.0.73';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Cards can now carry a Recall path and a Differentiation point. Both appear on the answer side as collapsed sections and open only when clicked.',
-        zh: '卡片可以填写「路径点」和「鉴别点」，两者只在答案面显示为折叠区，点击后才展开。',
+        en: 'Recall path and differentiation notes now open in one temporary Markdown file: path on top, differentiation below, with Obsidian’s native editor.',
+        zh: '路径点和鉴别点现在在一个临时 Markdown 文件里编辑：路径点在上，鉴别点在下，使用 Obsidian 原生编辑器。',
     },
     {
-        en: 'The answer toolbar has a notebook button to edit them. Notes render as Markdown, editing pauses the clocks, and FSRS/queue order are unchanged.',
-        zh: '答案面工具栏新增笔记本按钮用于编辑；内容按 Markdown 渲染，编辑时暂停计时，不改变 FSRS 或队列排序。',
+        en: 'A new consolidation review groups hard, path and differentiation cards. Path/differentiation are filtered inside a hard-card pool, and a recent card opens practice-only unless you wait 24 hours.',
+        zh: '新增巩固复习，把困难卡、路径卡、鉴别卡放在一起；路径/鉴别只在困难卡池内筛选，24 小时内复习过的卡自动进入只看不评的练习模式。',
     },
 ];
 

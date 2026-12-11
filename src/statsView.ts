@@ -24,6 +24,8 @@ export class StatsView extends ItemView {
     private history = new Map<string, ReviewLog[]>();
     private streak = 0;
     private loading = true;
+    /** Extra rows shown when the hard-card pool is set to all (0). */
+    private hardExtra = 0;
 
     constructor(leaf: WorkspaceLeaf, private plugin: FakeCardPlugin) {
         super(leaf);
@@ -241,17 +243,19 @@ export class StatsView extends ItemView {
 
         // --- Hardest cards ---
         container.createEl('h3', { text: tt('Hardest cards') });
-        // Every card that has been missed at least once, worst first. The list
-        // scrolls instead of being cut at five: those five were only the top of
-        // a much longer pile, and the pile is what the section is about.
-        const hardest = this.cards
-            .filter((card) => (card.reviews ?? 0) > 0)
-            .map((card) => ({
-                card,
-                misses: (card.reviews ?? 0) - (card.correct ?? 0),
-            }))
-            .filter((entry) => entry.misses > 0)
-            .sort((a, b) => b.misses - a.misses);
+        const allHard = this.hardCardsSorted();
+        const limit = Math.max(0, this.plugin.settings.consolidationLimit);
+        const pool = limit > 0 ? allHard.slice(0, limit) : allHard;
+        // One sorted pool is shared by the buttons and the list: no second
+        // ranking for path/differentiation, no repeated sort per button.
+        this.renderConsolidationButtons(container, allHard, pool);
+        const base = limit > 0 ? pool.length : Math.min(100, pool.length);
+        const shownCount = Math.min(pool.length, base + (limit > 0 ? 0 : this.hardExtra));
+        const shownHard = pool.slice(0, shownCount);
+        const hardest = shownHard.map((card) => ({
+            card,
+            misses: Math.max(0, (card.reviews ?? 0) - (card.correct ?? 0)),
+        }));
 
         if (hardest.length === 0) {
             container.createEl('p', { cls: 'fakecard-stats-empty', text: tt('No struggling cards yet.') });
@@ -265,7 +269,7 @@ export class StatsView extends ItemView {
                 row.createSpan({ cls: 'fakecard-stats-hardest-front', text: card.front.slice(0, 70) });
                 row.createSpan({ cls: 'fakecard-stats-hardest-count', text: ttf('{count} miss(es)', { count: misses }) });
                 const study = (): void => {
-                    void this.plugin.openReviewWith([card]);
+                    void this.plugin.openReviewWith([card], true);
                 };
                 row.addEventListener('click', study);
                 row.addEventListener('keydown', (event) => {
@@ -275,6 +279,74 @@ export class StatsView extends ItemView {
                 });
             }
         }
+
+        if (limit === 0 && shownCount < pool.length) {
+            const more = container.createEl('button', {
+                cls: 'fakecard-stats-show-all',
+                text: ttf('Show more {count} cards', { count: 100 }),
+            });
+            more.addEventListener('click', () => {
+                this.hardExtra += 100;
+                this.render();
+            });
+        }
+        if (limit === 0 && this.hardExtra > 0) {
+            const collapse = container.createEl('button', {
+                cls: 'fakecard-stats-show-all',
+                text: tt('Collapse list'),
+            });
+            collapse.addEventListener('click', () => {
+                this.hardExtra = 0;
+                this.render();
+            });
+        }
+    }
+
+    /** Buttons start a session from one shared hard-card pool. */
+    private renderConsolidationButtons(
+        container: HTMLElement,
+        allHard: CardRecord[],
+        pool: CardRecord[],
+    ): void {
+        const actions = container.createDiv({ cls: 'fakecard-stats-consolidate' });
+        const hint = container.createDiv({ cls: 'fakecard-stats-scope-hint' });
+        hint.setText(tt('Path and differentiation are filtered inside the hard-card pool.'));
+        const limit = Math.max(0, this.plugin.settings.consolidationLimit);
+        const add = (label: string, cards: CardRecord[], count: string): void => {
+            const button = actions.createEl('button', {
+                cls: 'fakecard-stats-consolidate-button',
+                text: `${label}（${count}）`,
+            });
+            button.disabled = cards.length === 0;
+            button.addEventListener('click', () => {
+                if (cards.length > 0) void this.plugin.openReviewWith(cards, true);
+            });
+        };
+        const pathCards = pool.filter((card) => Boolean(card.pathPoint?.trim()));
+        const diffCards = pool.filter((card) => Boolean(card.differentiationPoint?.trim()));
+        add(
+            tt('Consolidate hard cards'),
+            pool,
+            limit > 0 ? `${pool.length}/${allHard.length}` : `${pool.length}`,
+        );
+        add(tt('Consolidate path cards'), pathCards, `${pathCards.length}`);
+        add(tt('Consolidate differentiation cards'), diffCards, `${diffCards.length}`);
+    }
+
+    /** Hardest first, then lapses and FSRS difficulty. */
+    private hardCardsSorted(): CardRecord[] {
+        return this.cards
+            .filter((card) => !card.suspended && !card.graduated)
+            .filter((card) => (card.reviews ?? 0) > (card.correct ?? 0))
+            .map((card) => ({
+                card,
+                misses: Math.max(0, (card.reviews ?? 0) - (card.correct ?? 0)),
+            }))
+            .sort((a, b) => b.misses - a.misses
+                || (b.card.fsrs?.lapses ?? 0) - (a.card.fsrs?.lapses ?? 0)
+                || (b.card.fsrs?.difficulty ?? 0) - (a.card.fsrs?.difficulty ?? 0)
+                || a.card.created.localeCompare(b.card.created))
+            .map((entry) => entry.card);
     }
 
     /** One entry per day from the first day on record up to today. */

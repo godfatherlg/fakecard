@@ -498,6 +498,10 @@ export default class FakeCardPlugin extends Plugin {
         if (typeof this.settings.pauseTimerOnBlur !== 'boolean') {
             this.settings.pauseTimerOnBlur = DEFAULT_SETTINGS.pauseTimerOnBlur;
         }
+        const consolidationLimit = Number(this.settings.consolidationLimit);
+        this.settings.consolidationLimit = Number.isFinite(consolidationLimit)
+            ? Math.min(200, Math.max(0, Math.round(consolidationLimit)))
+            : DEFAULT_SETTINGS.consolidationLimit;
         if (!Array.isArray(this.settings.examPlans)) this.settings.examPlans = [];
         // A data file edited by hand may carry anything; only two layouts exist.
         if (this.settings.reviewLayout !== 'wide') this.settings.reviewLayout = 'center';
@@ -608,7 +612,7 @@ export default class FakeCardPlugin extends Plugin {
      * the review view on exactly those cards; their schedules are untouched
      * until they are rated.
      */
-    async openReviewWith(cards: CardRecord[]): Promise<void> {
+    async openReviewWith(cards: CardRecord[], consolidation = false): Promise<void> {
         let leaf: WorkspaceLeaf | null = this.app.workspace.getLeavesOfType(REVIEW_VIEW_TYPE)[0] ?? null;
         if (!leaf) {
             leaf = this.app.workspace.getLeaf('tab');
@@ -616,7 +620,7 @@ export default class FakeCardPlugin extends Plugin {
         }
         void this.app.workspace.revealLeaf(leaf);
         const view = leaf.view;
-        if (view instanceof ReviewView) view.startExtra(cards);
+        if (view instanceof ReviewView) view.startExtra(cards, consolidation);
     }
 
     /**
