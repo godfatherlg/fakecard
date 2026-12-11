@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.75';
+export const WHATS_NEW_VERSION = '1.0.76';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Indented content in review can now be folded with an arrow. The state is remembered per card, card side, Recall path and Differentiation point, and only affects display.',
-        zh: '复习页的缩进内容现在可以用箭头折叠；状态会按卡片、正反面、路径点和鉴别点分别记住，而且只影响显示。',
-    },
-    {
-        en: 'Recall path / Differentiation notes no longer have a box around their expanded content; only the summary keeps a subtle header, and fold arrows stay inside the note.',
-        zh: '路径点/鉴别点展开后不再被整圈框住，只保留标题行的浅色标题条，折叠箭头也会留在笔记内。',
+        en: 'Folding indentation no longer makes the review view jump when the card is scrolled to the bottom. The scroll position is kept while content expands or collapses.',
+        zh: '复习页滚动到底部时，折叠缩进不再让画面跳动；展开或收起时都会保持原来的滚动位置。',
     },
 ];
 

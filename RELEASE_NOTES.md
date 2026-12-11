@@ -1,55 +1,37 @@
-# 1.0.75
+# 1.0.76
 
 ## 中文
 
-这一版加入复习页缩进折叠，并整理了路径点/鉴别点的外观。
+这一版修正复习页折叠缩进时的滚动跳动。
 
-### 缩进折叠
-
-- 每个缩进块左侧新增折叠箭头；
-- 列表项/段落左侧可以收起整段缩进内容；
-- 缩进块左侧可以单独收起更深一层；
-- 再点一次展开；
-- 折叠状态按卡片、正面/答案面、路径点、鉴别点分别保存，重新打开卡片后仍然保持；
-- 折叠只影响显示，不写复习记录，也不影响 FSRS。
-
-### 路径点 / 鉴别点外观
-
-- 去掉展开内容外的整圈边框，避免外框左边缘看起来像缩进线；
-- 只保留标题行的浅色圆角标题条；
-- 折叠箭头留在框内，不再被裁掉；
-- 列表笔记和普通笔记使用同一左侧装订线，列表符号本身仍保留自己的缩进。
+- 当复习正文已经滚动到底部，折叠缩进会让内容高度变短；
+- 浏览器原本会把滚动位置强制夹到新的底部，导致整个界面跳一下；
+- 现在折叠前会记住滚动位置，必要时用不可见的底部占位保持原位置；
+- 展开时移除占位；
+- 非底部滚动也保持原位置；
+- 折叠状态持久化、路径点/鉴别点内容和 FSRS 都不受影响。
 
 **请测试**
 
-1. 展开路径点，折叠加点左侧箭头，关闭复习页再打开，确认仍是折叠状态；
-2. 展开父级后，确认更深一层仍保持各自的折叠状态；
-3. 确认展开后的正文不再有一整圈框；
-4. 分别测试普通段落和带 `3.` 列表的笔记。
+1. 打开一张长答案卡，展开鉴别点并滚动到底部；
+2. 折叠鉴别点里的一个缩进块，确认画面不跳；
+3. 再展开同一块，确认画面仍然不跳；
+4. 在页面中部折叠，确认也不跳。
 
 ## English
 
-This release adds collapsible indentation in review and cleans up the appearance of Recall path / Differentiation notes.
+This release fixes the scroll jump when folding indentation in review.
 
-### Indentation folding
-
-- Every indented block gets a fold arrow on its left;
-- A list item/paragraph can collapse its whole indented subtree;
-- An indented block can separately collapse its deeper level;
-- Click again to expand;
-- Fold state is saved per card, card side, Recall path and Differentiation point, and survives reopening the card;
-- Folding only affects display: no review log, no FSRS change.
-
-### Recall path / Differentiation point appearance
-
-- Removed the surrounding border from the expanded content so the left edge no longer looks like an indentation guide;
-- Only the summary row keeps a subtle rounded header;
-- Fold arrows stay inside the note instead of being clipped;
-- List notes and plain notes now use the same left gutter; the list marker keeps its own Markdown indent.
+- When the review body is scrolled to the bottom, folding content makes the card shorter;
+- The browser used to clamp `scrollTop` to the new bottom, so the whole view jumped;
+- The old scroll position is now recorded and, when needed, kept with an invisible bottom spacer;
+- Expanding removes the spacer;
+- Folding away from the bottom also keeps the scroll position;
+- Fold persistence, Recall path / Differentiation notes and FSRS are unchanged.
 
 **Please test**
 
-1. Expand Recall path, collapse its parent arrow, close and reopen review, and confirm it is still collapsed;
-2. Expand the parent and confirm deeper levels keep their own fold state;
-3. Confirm expanded content no longer has a full box around it;
-4. Test both a plain paragraph note and a note with a `3.` list.
+1. Open a long-answer card, expand Differentiation point and scroll to the bottom;
+2. Fold one indented block there and confirm the view does not jump;
+3. Expand it again and confirm it still does not jump;
+4. Fold a block in the middle of the page and confirm it also stays put.

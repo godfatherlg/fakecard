@@ -487,6 +487,12 @@ li > .fakecard-fold-parent {
   display: none !important;
 }
 
+.fakecard-fold-spacer {
+  flex: 0 0 auto;
+  width: 100%;
+  pointer-events: none;
+}
+
 /* Answer-side memory notes: closed by default, opened on demand. */
 .fakecard-study-notes {
   display: flex;

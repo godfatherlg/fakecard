@@ -37,10 +37,12 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
         button.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
-            const collapsed = parent.classList.toggle('fakecard-indent-collapsed');
-            setExpanded(button, !collapsed);
-            state[key] = collapsed;
-            if (storage) writeState(storage, options.key!, state);
+            withStableScroll(button, () => {
+                const collapsed = parent.classList.toggle('fakecard-indent-collapsed');
+                setExpanded(button, !collapsed);
+                state[key] = collapsed;
+                if (storage) writeState(storage, options.key!, state);
+            });
         });
         parent.insertBefore(button, parent.firstChild);
     }
@@ -69,14 +71,46 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
         button.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
-            const collapsed = !block.classList.contains('fakecard-fold-closed');
-            applyChildClosed(block, hidden, collapsed);
-            setExpanded(button, !collapsed);
-            state[key] = collapsed;
-            if (storage) writeState(storage, options.key!, state);
+            withStableScroll(button, () => {
+                const collapsed = !block.classList.contains('fakecard-fold-closed');
+                applyChildClosed(block, hidden, collapsed);
+                setExpanded(button, !collapsed);
+                state[key] = collapsed;
+                if (storage) writeState(storage, options.key!, state);
+            });
         });
         block.insertBefore(button, block.firstChild);
     }
+}
+
+const FOLD_SPACER = 'fakecard-fold-spacer';
+
+/**
+ * Collapsing content while the review body is scrolled to the bottom lowers
+ * the maximum scrollTop. The browser clamps it and the whole card appears to
+ * jump. Hold the old scrollTop with a temporary spacer; it is removed by the
+ * next fold operation or when the card is re-rendered.
+ */
+function withStableScroll(button: HTMLElement, action: () => void): void {
+    const container = button.closest<HTMLElement>('.fakecard-review-body');
+    if (!container) {
+        action();
+        return;
+    }
+    const oldTop = container.scrollTop;
+    container.querySelector(':scope > .fakecard-fold-spacer')?.remove();
+    action();
+    const max = Math.max(0, container.scrollHeight - container.clientHeight);
+    if (oldTop <= max) {
+        container.scrollTop = oldTop;
+        return;
+    }
+    const spacer = container.ownerDocument.createElement('div');
+    spacer.className = FOLD_SPACER;
+    spacer.setAttribute('aria-hidden', 'true');
+    spacer.style.height = `${oldTop - max}px`;
+    container.append(spacer);
+    container.scrollTop = oldTop;
 }
 
 function applyChildClosed(block: HTMLElement, hidden: HTMLElement[], collapsed: boolean): void {
