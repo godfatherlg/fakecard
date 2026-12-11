@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.71';
+export const WHATS_NEW_VERSION = '1.0.72';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Review keeps the line breaks and leading indentation of card text, so indented options no longer collapse into the question.',
-        zh: '复习页保留卡片文本的换行和行首缩进，缩进的 A/B/C/D 选项不会再并到题目后面。',
+        en: 'Cards can now carry a Recall path and a Differentiation point. Both appear on the answer side as collapsed sections and open only when clicked.',
+        zh: '卡片可以填写「路径点」和「鉴别点」，两者只在答案面显示为折叠区，点击后才展开。',
     },
     {
-        en: 'One ==highlight== spanning several lines is now split into one cloze per line, including indented list continuations and ordinary paragraphs.',
-        zh: '一个跨多行的 ==高亮== 现在会逐行转成挖空，包括列表缩进续行和普通段落里的高亮。',
+        en: 'The answer toolbar has a notebook button to edit them. Notes render as Markdown, editing pauses the clocks, and FSRS/queue order are unchanged.',
+        zh: '答案面工具栏新增笔记本按钮用于编辑；内容按 Markdown 渲染，编辑时暂停计时，不改变 FSRS 或队列排序。',
     },
 ];
 

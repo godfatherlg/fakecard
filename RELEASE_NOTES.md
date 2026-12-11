@@ -1,37 +1,39 @@
-# 1.0.71
+# 1.0.72
 
 ## 中文
 
-这一版让复习页更接近编辑时的文本形状，并支持跨行高亮转挖空。
+这一版加入「路径点」和「鉴别点」两个可选字段，作为答案面的回忆辅助。
 
-- 复习页保留卡片文本的换行和行首缩进，A/B/C/D 选项不会再跟到题目后面；
-- 挖空后面的换行不再被合并；列表、代码块和表格仍保持原有 Markdown 结构；
-- 一个双等号包住多行内容时，会按行拆成多个挖空，缩进和列表标记留在洞外；
-- 从整篇笔记生成填空卡时，会读取列表项的缩进续行；
-- 普通段落里的高亮也会被识别，不再只扫描列表块；
-- 跨行高亮不会再提示“没有检测到高亮”。
+- 答案揭示后，才显示两个默认折叠的区块；
+- 点击才展开，适合复习时先自己回忆，再查看思路；
+- 路径点：记录错因、理解和从问题到答案的联系路径；
+- 鉴别点：记录容易和哪个概念/卡片混淆，以及如何区分；
+- 答案面工具栏新增「编辑路径点 / 鉴别点」按钮；
+- 内容按 Markdown 渲染，编辑期间计时暂停；
+- 默认不改变 FSRS、每日队列和评分顺序。
 
 **请测试**
 
-1. 复习带缩进的 A/B/C/D 选项，确认换行和缩进保留；
-2. 在笔记里用一对 `==` 包住多行内容，执行“从整篇笔记生成填空卡”，确认每行都生成挖空；
-3. 在列表项的缩进续行里写跨行高亮，确认也能生成；
-4. 确认普通代码块、表格和嵌套列表没有被缩进处理破坏。
+1. 打开一张问答或挖空卡，揭示答案；
+2. 点击答案面工具栏的笔记本图标，填写两个字段并保存；
+3. 确认答案面出现两个折叠区块，点击后才展开；
+4. 确认问题面不显示，切到下一张后恢复折叠。
 
 ## English
 
-This release makes review text keep the shape it had while editing and adds multiline highlight conversion.
+This release adds optional Recall path and Differentiation point notes to the answer side.
 
-- Review keeps line breaks and leading indentation, so A/B/C/D options no longer run into the question;
-- A newline after a cloze hole is preserved; lists, code blocks and tables keep their Markdown structure;
-- A highlight wrapped across several lines is split into one cloze per line, with indentation and list markers kept outside the holes;
-- Whole-note cloze generation now reads indented continuation lines of a list item;
-- Highlights in ordinary paragraphs are detected too, not only list blocks;
-- A multiline highlight no longer reports “no highlights found”.
+- Two collapsed sections appear only after the answer is revealed;
+- Clicking opens them, so recall comes first and the note stays out of the way;
+- Recall path: the mistake, the explanation, and the route from question to answer;
+- Differentiation point: what this card is easily confused with and how to tell them apart;
+- The answer-side toolbar has a new edit button for both notes;
+- Notes render as Markdown; editing pauses the review clocks;
+- FSRS, the daily queue and rating order are unchanged by default.
 
 **Please test**
 
-1. Review a card with indented A/B/C/D options and confirm the line breaks and indentation remain;
-2. Wrap several lines in one pair of `==` and run Generate cloze cards from the whole note; each line should become a hole;
-3. Put a multiline highlight in an indented list continuation and confirm it is detected;
-4. Confirm code blocks, tables and nested lists still render normally.
+1. Open a Q&A or cloze card and reveal the answer;
+2. Use the notebook button in the answer toolbar, fill in both fields and save;
+3. Confirm both collapsed sections appear and open only on click;
+4. Confirm they are hidden on the question side and start collapsed again on the next card.
