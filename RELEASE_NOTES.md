@@ -1,37 +1,35 @@
-# 1.0.76
+# 1.0.77
 
 ## 中文
 
-这一版修正复习页折叠缩进时的滚动跳动。
+这一版是内部兼容性和 CSS 规范化，界面行为不变。
 
-- 当复习正文已经滚动到底部，折叠缩进会让内容高度变短；
-- 浏览器原本会把滚动位置强制夹到新的底部，导致整个界面跳一下；
-- 现在折叠前会记住滚动位置，必要时用不可见的底部占位保持原位置；
-- 展开时移除占位；
-- 非底部滚动也保持原位置；
-- 折叠状态持久化、路径点/鉴别点内容和 FSRS 都不受影响。
+- 折叠按钮和滚动占位元素改用 Obsidian 的 `createEl` / `createDiv`，不再直接使用 `document.createElement`；
+- 折叠按钮使用宿主元素创建，适配弹出窗口的文档上下文；
+- 去掉重复的 `border` 声明；
+- 折叠按钮样式改用更高的选择器优先级，不再使用 `!important`；
+- 折叠隐藏改用 CSS 优先级，不再使用 `!important`；
+- 去掉 `:has` 选择器，改在生成折叠控件时移除多余的 `<br>`。
 
 **请测试**
 
-1. 打开一张长答案卡，展开鉴别点并滚动到底部；
-2. 折叠鉴别点里的一个缩进块，确认画面不跳；
-3. 再展开同一块，确认画面仍然不跳；
-4. 在页面中部折叠，确认也不跳。
+1. 打开路径点/鉴别点，展开后折叠、再展开；
+2. 滚动到长答案底部后折叠，确认画面不跳；
+3. 确认折叠按钮仍然没有白底、边框或阴影。
 
 ## English
 
-This release fixes the scroll jump when folding indentation in review.
+This is an internal compatibility and CSS cleanup release; UI behaviour is unchanged.
 
-- When the review body is scrolled to the bottom, folding content makes the card shorter;
-- The browser used to clamp `scrollTop` to the new bottom, so the whole view jumped;
-- The old scroll position is now recorded and, when needed, kept with an invisible bottom spacer;
-- Expanding removes the spacer;
-- Folding away from the bottom also keeps the scroll position;
-- Fold persistence, Recall path / Differentiation notes and FSRS are unchanged.
+- Fold buttons and the scroll spacer now use Obsidian's `createEl` / `createDiv` instead of `document.createElement`;
+- Fold buttons are created from their host element, so popout windows keep the right document context;
+- Removed the duplicate `border` declaration;
+- Fold button styles now use higher selector specificity instead of `!important`;
+- Fold hiding now uses selector specificity instead of `!important`;
+- Removed the `:has` selector; extra `<br>` nodes are removed while building the fold controls.
 
 **Please test**
 
-1. Open a long-answer card, expand Differentiation point and scroll to the bottom;
-2. Fold one indented block there and confirm the view does not jump;
-3. Expand it again and confirm it still does not jump;
-4. Fold a block in the middle of the page and confirm it also stays put.
+1. Open Recall path / Differentiation notes, fold and expand an indented block;
+2. Scroll a long answer to the bottom, fold a block and confirm the view no longer jumps;
+3. Confirm the fold buttons still have no white background, border or shadow.

@@ -54,7 +54,7 @@ export function preserveLineIndent(text: string): string {
                 // edge after the first visual line. The border draws the same
                 // indentation guide the source has. One level is 1.5em, close
                 // to Obsidian's list indent rather than a full tab width (4ch).
-                return `<span class="fakecard-indent-block" data-level="${level}" style="--fakecard-level:${level};display:block;padding-left:.5em;border-left:1px solid var(--background-modifier-border)">${content}</span>`;
+                return `<span class="fakecard-indent-block" data-level="${level}" style="--fakecard-level:${level};padding-left:.5em;border-left:1px solid var(--background-modifier-border)">${content}</span>`;
             }
         }
         previousBlank = blank;

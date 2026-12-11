@@ -12,7 +12,13 @@ import { tt } from './i18n';
 export function attachIndentFolds(root: HTMLElement, options: { key?: string } = {}): void {
     const blocks = Array.from(root.querySelectorAll<HTMLElement>('.fakecard-indent-block'));
     if (blocks.length === 0) return;
-    const doc = root.ownerDocument;
+    // Markdown puts a <br> before each indented line; the block itself starts
+    // a new visual line, so removing it here eliminates the extra blank row
+    // without a broad :has() selector.
+    for (const block of blocks) {
+        const br = block.previousElementSibling;
+        if (br?.instanceOf(HTMLElement) && br.tagName === 'BR') br.remove();
+    }
     const storage = options.key ? storageFor(root) : null;
     const state = storage && options.key ? readState(storage, options.key) : {};
 
@@ -32,7 +38,7 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
         const closed = state[key] === true;
         parent.classList.add('fakecard-fold-host');
         if (closed) parent.classList.add('fakecard-indent-collapsed');
-        const button = makeToggle(doc, !closed);
+        const button = makeToggle(parent, !closed);
         button.classList.add('fakecard-fold-parent');
         button.addEventListener('click', (event) => {
             event.preventDefault();
@@ -44,7 +50,7 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
                 if (storage) writeState(storage, options.key!, state);
             });
         });
-        parent.insertBefore(button, parent.firstChild);
+        parent.prepend(button);
     }
 
     for (let blockIndex = 0; blockIndex < blocks.length; blockIndex++) {
@@ -66,7 +72,7 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
         const closed = state[key] === true;
         block.classList.add('fakecard-fold-block');
         if (closed) applyChildClosed(block, hidden, true);
-        const button = makeToggle(doc, !closed);
+        const button = makeToggle(block, !closed);
         button.classList.add('fakecard-fold-child');
         button.addEventListener('click', (event) => {
             event.preventDefault();
@@ -79,7 +85,7 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
                 if (storage) writeState(storage, options.key!, state);
             });
         });
-        block.insertBefore(button, block.firstChild);
+        block.prepend(button);
     }
 }
 
@@ -105,11 +111,11 @@ function withStableScroll(button: HTMLElement, action: () => void): void {
         container.scrollTop = oldTop;
         return;
     }
-    const spacer = container.ownerDocument.createElement('div');
-    spacer.className = FOLD_SPACER;
-    spacer.setAttribute('aria-hidden', 'true');
+    const spacer = container.createDiv({
+        cls: FOLD_SPACER,
+        attr: { 'aria-hidden': 'true' },
+    });
     spacer.style.height = `${oldTop - max}px`;
-    container.append(spacer);
     container.scrollTop = oldTop;
 }
 
@@ -156,10 +162,11 @@ function writeState(storage: Storage, key: string, state: FoldState): void {
     }
 }
 
-function makeToggle(doc: Document, expanded: boolean): HTMLButtonElement {
-    const button = doc.createElement('button');
-    button.type = 'button';
-    button.className = 'fakecard-fold-toggle';
+function makeToggle(host: HTMLElement, expanded: boolean): HTMLButtonElement {
+    const button = host.createEl('button', {
+        cls: 'fakecard-fold-toggle',
+        attr: { type: 'button' },
+    });
     button.setAttribute('aria-label', tt('Collapse indented content'));
     setExpanded(button, expanded);
     return button;

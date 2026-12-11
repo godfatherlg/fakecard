@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.76';
+export const WHATS_NEW_VERSION = '1.0.77';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Folding indentation no longer makes the review view jump when the card is scrolled to the bottom. The scroll position is kept while content expands or collapses.',
-        zh: '复习页滚动到底部时，折叠缩进不再让画面跳动；展开或收起时都会保持原来的滚动位置。',
+        en: 'Internal cleanup: fold controls now use Obsidian element helpers and the stylesheet no longer relies on !important or :has. No UI change.',
+        zh: '内部整理：折叠控件改用 Obsidian 的元素创建方法，样式不再依赖 !important 或 :has；界面行为不变。',
     },
 ];
 

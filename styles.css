@@ -395,6 +395,7 @@
   --fakecard-indent-step: 1.5em;
   --fakecard-list-offset: 1.25em;
   position: relative;
+  display: block;
   box-sizing: border-box;
   margin-left: calc(var(--fakecard-indent-step) * var(--fakecard-level));
 }
@@ -426,12 +427,6 @@
   box-shadow: calc(-2 * var(--fakecard-indent-step)) 0 0 -1px var(--background-modifier-border);
 }
 
-/* The block itself starts a new visual line; the Markdown line break before
-   it would add an empty row. */
-.markdown-rendered br:has(+ .fakecard-indent-block) {
-  display: none;
-}
-
 /* Fold controls for indented lines, mirroring Obsidian's editable fold arrows. */
 .fakecard-fold-host {
   position: relative;
@@ -446,13 +441,18 @@
   border: 0;
   border-radius: 4px;
   appearance: none;
-  background: transparent !important;
-  box-shadow: none !important;
-  border: 0 !important;
   color: var(--text-faint);
   font-size: 0.75em;
   line-height: 1;
   cursor: pointer;
+}
+
+/* Higher specificity than Obsidian's generic button rules, without
+   override flags. */
+.fakecard-review button.fakecard-fold-toggle {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .fakecard-fold-toggle:hover {
@@ -481,10 +481,9 @@ li > .fakecard-fold-parent {
 }
 
 .fakecard-indent-collapsed > .fakecard-indent-block,
-.fakecard-indent-collapsed > br,
-.fakecard-folded,
+.fakecard-indent-block.fakecard-folded,
 .fakecard-folded-break {
-  display: none !important;
+  display: none;
 }
 
 .fakecard-fold-spacer {
