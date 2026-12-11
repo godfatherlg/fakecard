@@ -389,6 +389,57 @@
   line-height: 1.7;
 }
 
+/* Answer-side memory notes: closed by default, opened on demand. */
+.fakecard-study-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.fakecard-study-note {
+  overflow: hidden;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.fakecard-study-note-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.9em;
+  user-select: none;
+}
+
+.fakecard-study-note-summary:hover {
+  background: var(--background-modifier-hover);
+}
+
+.fakecard-study-note-label {
+  font-weight: 600;
+}
+
+.fakecard-study-note-hint {
+  color: var(--text-faint);
+  font-size: 0.85em;
+}
+
+.fakecard-study-note[open] .fakecard-study-note-hint {
+  visibility: hidden;
+}
+
+.fakecard-study-note-body {
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: 0.95em;
+  line-height: 1.6;
+}
+
 /* The answer-side record button: available without opening an edit panel,
    but out of the reading path until the answer is actually shown. It lives in
    the fixed nudge row, so a long scrolling answer cannot hide it. */

@@ -722,6 +722,19 @@ const UI_ZH: Record<string, string> = {
     'tag1, tag2': '标签1, 标签2',
     'Both the question and the answer are required.': '问题和答案都不能为空。',
     'Card saved.': '卡片已保存。',
+    'Could not save this card.': '无法保存这张卡片。',
+
+    // Answer-side memory notes.
+    'Edit recall path and differentiation notes': '编辑路径点 / 鉴别点',
+    'These notes appear on the answer side only, collapsed by default. Use them for the route from question to answer, or for what this card is easily confused with.':
+        '这些内容只在答案面显示，默认折叠。可以写从问题到答案的思路，也可以写这张卡容易和什么混淆。',
+    'Recall path': '路径点',
+    'What mistake happened, how to understand it, and how to get from the question to the answer.':
+        '记录这次错在哪、应该怎么理解，以及怎么从问题联想到答案。',
+    'Differentiation point': '鉴别点',
+    'Which other concept or card this gets mixed with, and how to tell them apart.':
+        '记录这张卡容易和哪个概念或哪张卡混淆，以及怎么区分。',
+    'Click to open': '点击展开',
 
     // Cloze panel.
     'Edit cloze card': '编辑填空卡',

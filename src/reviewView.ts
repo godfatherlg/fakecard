@@ -25,6 +25,7 @@ import { copyImage, copyText } from './clipboard';
 import { cardForClipboard } from './gradingCopy';
 import { imageCardClipboardBlob } from './imageClipboard';
 import { ImageLightboxModal } from './imageLightbox';
+import { StudyNotesModal } from './studyNotes';
 import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
 import { jumpToCardSource } from './sourceJump';
@@ -475,6 +476,18 @@ export class ReviewView extends ItemView {
                 });
             });
         }
+        if (this.revealed) {
+            iconButton('notebook-pen', tt('Edit recall path and differentiation notes'), () => {
+                this.clocks.beginEditing();
+                new StudyNotesModal(
+                    this.app,
+                    this.plugin,
+                    card,
+                    () => this.refreshCurrentCard(),
+                    () => this.clocks.endEditing(),
+                ).open();
+            });
+        }
 
         // Both clocks live in the toolbar row, next to the deck filter: the
         // card area stays what it is, the card. The answer side re-renders
@@ -534,6 +547,7 @@ export class ReviewView extends ItemView {
             const bodyEl = body.createDiv({ cls: 'fakecard-review-front' });
             this.cardRenderer.render(bodyEl, card, true);
         }
+        this.renderStudyNotes(body, card);
 
         // Recording belongs to the answer: it is shown only once the answer is
         // on screen, and the clip is written to the card immediately. It sits
@@ -776,6 +790,26 @@ export class ReviewView extends ItemView {
             good: settings.ratingKeyGood,
             easy: settings.ratingKeyEasy,
         };
+    }
+
+    /** Answer-side notes: closed until clicked, so they cannot spoil recall. */
+    private renderStudyNotes(host: HTMLElement, card: CardRecord): void {
+        const notes: Array<{ value: string | undefined; label: string }> = [
+            { value: card.pathPoint, label: tt('Recall path') },
+            { value: card.differentiationPoint, label: tt('Differentiation point') },
+        ];
+        const present = notes.filter((note) => note.value?.trim());
+        if (present.length === 0) return;
+
+        const box = host.createDiv({ cls: 'fakecard-study-notes' });
+        for (const note of present) {
+            const details = box.createEl('details', { cls: 'fakecard-study-note' });
+            const summary = details.createEl('summary', { cls: 'fakecard-study-note-summary' });
+            summary.createSpan({ cls: 'fakecard-study-note-label', text: note.label });
+            summary.createSpan({ cls: 'fakecard-study-note-hint', text: tt('Click to open') });
+            const content = details.createDiv({ cls: 'fakecard-study-note-body' });
+            this.cardRenderer.renderSupplementary(content, card, note.value ?? '');
+        }
     }
 
     private onKeyDown(event: KeyboardEvent): void {

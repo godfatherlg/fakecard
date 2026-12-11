@@ -77,6 +77,16 @@ export interface CardRecord {
     /** Answer shown after reveal. Markdown. */
     back: string;
     /**
+     * Optional answer-side note: the route from prompt to answer, or the
+     * mistake that blocked it. Markdown; never shown before reveal.
+     */
+    pathPoint?: string;
+    /**
+     * Optional answer-side note: what this card is easily confused with and how
+     * to tell the two apart. Markdown; never shown before reveal.
+     */
+    differentiationPoint?: string;
+    /**
      * Cloze body in ANKI FORMAT: {{c1::text}}, {{c2::text}} ...
      *
      * This is the single source of truth for cloze cards - the same text the

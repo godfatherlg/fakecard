@@ -94,6 +94,23 @@ export class ReviewCardRenderer {
         });
     }
 
+    /**
+     * Render a path/differentiation note with the same Markdown pipeline as
+     * the card itself. It lives inside a closed <details> on the answer side.
+     */
+    renderSupplementary(el: HTMLElement, card: CardRecord, text: string): void {
+        el.addClass('markdown-rendered');
+        void MarkdownRenderer.render(
+            this.app,
+            preserveLineIndent(text),
+            el,
+            card.source.path,
+            this.component,
+        ).then(() => {
+            bindInternalLinks(this.app, el, card.source.path);
+        });
+    }
+
     /** Stop the pending zoom write; the value is not flushed on close. */
     close(): void {
         if (this.zoomTimer === null) return;
