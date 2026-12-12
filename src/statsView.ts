@@ -310,7 +310,7 @@ export class StatsView extends ItemView {
     ): void {
         const actions = container.createDiv({ cls: 'fakecard-stats-consolidate' });
         const hint = container.createDiv({ cls: 'fakecard-stats-scope-hint' });
-        hint.setText(tt('Path and differentiation are filtered inside the hard-card pool.'));
+        hint.setText(tt('Path, differentiation and mixed cards are filtered inside the hard-card pool.'));
         const limit = Math.max(0, this.plugin.settings.consolidationLimit);
         const add = (label: string, cards: CardRecord[], count: string): void => {
             const button = actions.createEl('button', {
@@ -324,13 +324,27 @@ export class StatsView extends ItemView {
         };
         const pathCards = pool.filter((card) => Boolean(card.pathPoint?.trim()));
         const diffCards = pool.filter((card) => Boolean(card.differentiationPoint?.trim()));
+        const mixedIds = this.mixedCardIds();
+        const mixedCards = pool.filter((card) => mixedIds.has(card.id));
         add(
             tt('Consolidate hard cards'),
             pool,
             limit > 0 ? `${pool.length}/${allHard.length}` : `${pool.length}`,
         );
+        add(tt('Consolidate mixed cards'), mixedCards, `${mixedCards.length}`);
         add(tt('Consolidate path cards'), pathCards, `${pathCards.length}`);
         add(tt('Consolidate differentiation cards'), diffCards, `${diffCards.length}`);
+    }
+
+    /** Card IDs with at least one review marked "mixed up". */
+    private mixedCardIds(): Set<string> {
+        const ids = new Set<string>();
+        for (const logs of this.history.values()) {
+            for (const log of logs) {
+                if (log.mixed) ids.add(log.cardId);
+            }
+        }
+        return ids;
     }
 
     /** Hardest first, then lapses and FSRS difficulty. */

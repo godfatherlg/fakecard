@@ -256,6 +256,16 @@ export class ReviewClocks {
         return this.measurement?.breakdown ?? this.recallBudget(card);
     }
 
+    /** The answer-side time actually measured; 0 when the clock is off. */
+    get recallSeconds(): number {
+        return this.measurement?.seconds ?? 0;
+    }
+
+    /** The answer-side budget in seconds, after playback assistance. */
+    get recallBudgetSeconds(): number {
+        return this.effectiveAnswerBudget();
+    }
+
     /** Hard points the answer-side overtime has earned; 0 when not measured. */
     score(): number {
         if (this.clockHidden || !this.measurement) return 0;

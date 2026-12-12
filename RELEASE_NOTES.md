@@ -1,35 +1,83 @@
-# 1.0.77
+# 1.0.78
 
 ## 中文
 
-这一版是内部兼容性和 CSS 规范化，界面行为不变。
+这一版把「时间建议」和「记混标记」拆开，并把混淆卡加入困难卡池筛选。
 
-- 折叠按钮和滚动占位元素改用 Obsidian 的 `createEl` / `createDiv`，不再直接使用 `document.createElement`；
-- 折叠按钮使用宿主元素创建，适配弹出窗口的文档上下文；
-- 去掉重复的 `border` 声明；
-- 折叠按钮样式改用更高的选择器优先级，不再使用 `!important`；
-- 折叠隐藏改用 CSS 优先级，不再使用 `!important`；
-- 去掉 `:has` 选择器，改在生成折叠控件时移除多余的 `<br>`。
+### 记混卡独立
+
+- 「记混卡（困难）」不再属于时间建议行；
+- 它固定在评分按钮下方，始终可用；
+- 点击仍然是 Hard + `mixed` 标记；
+- 子卡失败分只按 Hard 计算一次，`mixed` 本身不额外加分；
+- 子卡建议弹窗仍会显示“记混次数/比例”，用于建议比较卡。
+
+### 时间建议精简
+
+- 作答过快：显示「太容易 / 没思路」；
+- 作答过慢：显示「卡思路」；
+- 答案面超时：显示「答案超时（困难）」；
+- 正常时长不再生成空的建议行；
+- 设置里的说明改成「时间建议」，不再把记混卡算进去。
+
+### 混淆卡筛选
+
+统计页的困难卡按钮顺序改为：
+
+```text
+[巩固困难卡] [巩固混淆卡] [巩固路径卡] [巩固鉴别卡]
+```
+
+规则：
+
+- 混淆卡 = 困难卡池中，历史复习日志至少出现过一次 `mixed` 标记的卡；
+- 路径卡/鉴别卡/混淆卡都只在同一个困难卡池里筛选；
+- 共用困难卡池上限；
+- 不会为混淆卡单独做全库排名。
 
 **请测试**
 
-1. 打开路径点/鉴别点，展开后折叠、再展开；
-2. 滚动到长答案底部后折叠，确认画面不跳；
-3. 确认折叠按钮仍然没有白底、边框或阴影。
+1. 复习一张卡，答案面下方确认有固定的「记混卡（困难）」；
+2. 时间建议行里不再出现记混卡；
+3. 统计页确认四个按钮的顺序；
+4. 给若干卡写入记混标记，确认「巩固混淆卡」只统计困难卡池内的卡。
 
 ## English
 
-This is an internal compatibility and CSS cleanup release; UI behaviour is unchanged.
+This release separates the mixed-up mark from timing suggestions and adds mixed cards to the hard-card pool filter.
 
-- Fold buttons and the scroll spacer now use Obsidian's `createEl` / `createDiv` instead of `document.createElement`;
-- Fold buttons are created from their host element, so popout windows keep the right document context;
-- Removed the duplicate `border` declaration;
-- Fold button styles now use higher selector specificity instead of `!important`;
-- Fold hiding now uses selector specificity instead of `!important`;
-- Removed the `:has` selector; extra `<br>` nodes are removed while building the fold controls.
+### Mixed-up button
+
+- "Mixed up (Hard)" is no longer part of the timing suggestion row;
+- It sits permanently below the rating buttons;
+- Clicking it still writes Hard + the `mixed` flag;
+- The child failing score counts it once as Hard; the flag itself adds no extra point;
+- The child prompt still shows the mixed count/percentage for suggesting a comparison card.
+
+### Timing suggestions
+
+- Fast answer: Too easy / No idea;
+- Slow answer: Stuck;
+- Answer-side overtime: Answer slow (Hard);
+- A normal-speed answer no longer creates an empty suggestion row;
+- The setting text is now about timing only.
+
+### Mixed-card filter
+
+The consolidation buttons are now ordered:
+
+```text
+[Hard] [Mixed] [Path] [Differentiation]
+```
+
+- A mixed card is a hard-pool card with at least one `mixed` review log;
+- Path, differentiation and mixed cards are all filtered inside the same hard-card pool;
+- They share the pool limit;
+- Mixed cards never get a separate full-library ranking.
 
 **Please test**
 
-1. Open Recall path / Differentiation notes, fold and expand an indented block;
-2. Scroll a long answer to the bottom, fold a block and confirm the view no longer jumps;
-3. Confirm the fold buttons still have no white background, border or shadow.
+1. Review a card and confirm the fixed Mixed up (Hard) button below the ratings;
+2. Confirm the timing row no longer contains Mixed up;
+3. Confirm the four consolidation buttons' order;
+4. Mark several cards as mixed and confirm the Mixed button only counts cards inside the hard-card pool.

@@ -812,6 +812,10 @@ li > .fakecard-fold-parent {
   justify-content: flex-end;
 }
 
+.fakecard-nudge-sep {
+  opacity: 0.5;
+}
+
 .fakecard-nudge-button {
   padding: 1px 10px;
   border-radius: 999px;
@@ -1701,6 +1705,19 @@ body.theme-dark .fakecard-image-mask-label {
   text-align: center;
   color: var(--text-muted);
   font-size: 0.85em;
+}
+
+.fakecard-review-extra {
+  display: flex;
+  justify-content: center;
+  padding: 5px 0 2px;
+}
+
+.fakecard-review-mixed {
+  font-size: 0.8em;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
 }
 
 .fakecard-review-skip {

@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.77';
+export const WHATS_NEW_VERSION = '1.0.78';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Internal cleanup: fold controls now use Obsidian element helpers and the stylesheet no longer relies on !important or :has. No UI change.',
-        zh: '内部整理：折叠控件改用 Obsidian 的元素创建方法，样式不再依赖 !important 或 :has；界面行为不变。',
+        en: 'The Mixed up (Hard) button now sits permanently below the ratings, separate from timing suggestions. The stats page also adds a Mixed filter inside the hard-card pool.',
+        zh: '记混卡（困难）现在固定放在评分按钮下方，不再混在时间建议里；统计页也在困难卡池内新增了混淆卡筛选。',
     },
 ];
 

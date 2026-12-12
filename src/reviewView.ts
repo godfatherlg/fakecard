@@ -585,6 +585,9 @@ export class ReviewView extends ItemView {
                 answeredSeconds: this.clocks.answered,
                 clockHidden: this.clocks.hidden,
                 breakdown: this.clocks.budgetFor(card),
+                answerSlow: this.clocks.score() > 0,
+                answerSeconds: this.clocks.recallSeconds,
+                answerBudget: this.clocks.recallBudgetSeconds,
                 rate: (rating, mixed) => { void this.rate(rating, mixed); },
             }, recordHost ?? undefined);
         }
@@ -613,6 +616,16 @@ export class ReviewView extends ItemView {
                     void this.rate(rating);
                 });
             }
+        }
+
+        if (!practiceOnly) {
+            const extra = container.createDiv({ cls: 'fakecard-review-extra' });
+            extra.createEl('button', {
+                cls: 'fakecard-review-mixed',
+                text: tt('Mixed up (Hard)'),
+            }).addEventListener('click', () => {
+                void this.rate(Rating.Hard, true);
+            });
         }
 
         if (this.consolidation) {

@@ -16,6 +16,12 @@ export interface NudgeOptions {
     clockHidden: boolean;
     /** Budget the answer side of this card ran against. */
     breakdown: AnswerTimeBreakdown;
+    /** Answer-side recall time was long enough to score overtime. */
+    answerSlow: boolean;
+    /** Actual answer-side seconds, for the suggestion label. */
+    answerSeconds: number;
+    /** Answer-side budget in seconds, after playback assistance. */
+    answerBudget: number;
     /** Rate from a nudge button; `mixed` marks the "answers fought" case. */
     rate: (rating: Rating, mixed?: boolean) => void;
 }
@@ -39,11 +45,11 @@ export function renderRatingNudge(
     let fast = false;
     let slow = false;
     let showNudge = false;
+    const answerSlow = opts.revealed && opts.answerSlow;
 
     if (settings.antiMiddleNudges && opts.revealed) {
         const fsrsCard = card.fsrs;
         if (fsrsCard && fsrsCard.state === State.Review && (fsrsCard.scheduled_days ?? 0) >= 1) {
-            showNudge = true;
             const breakdown = opts.breakdown;
             // A fast recall can mean "too easy" or "no idea at all", so both
             // are offered. The mixed-up mark does not depend on timing: two
@@ -53,8 +59,13 @@ export function renderRatingNudge(
             const ratio = measured ? opts.answeredSeconds / breakdown.onePass : 1;
             fast = measured && ratio <= 0.5;
             slow = measured && ratio >= 1.5;
+            showNudge = fast || slow;
         }
     }
+
+    // Answer-side overtime is a separate hint from the question-side nudge:
+    // keep its button visible even when the anti-middle suggestion is off.
+    if (answerSlow) showNudge = true;
 
     // The record button uses this row too, even on a card whose timing is not
     // unusual: between the card and the rating buttons is the one place it can
@@ -90,9 +101,18 @@ export function renderRatingNudge(
             add(tt('No idea (Again)'), Rating.Again);
         } else if (slow) {
             add(tt('Stuck (Again)'), Rating.Again);
-            add(tt('Mixed up (Hard)'), Rating.Hard, true);
-        } else {
-            add(tt('Mixed up (Hard)'), Rating.Hard, true);
+        }
+
+        if (answerSlow) {
+            content.createSpan({ cls: 'fakecard-nudge-sep', text: '·' });
+            content.createSpan({
+                cls: 'fakecard-nudge-text',
+                text: ttf('Answer slow: {elapsed} / {budget}', {
+                    elapsed: formatClock(Math.round(opts.answerSeconds)),
+                    budget: formatClock(Math.round(opts.answerBudget)),
+                }),
+            });
+            add(tt('Answer slow (Hard)'), Rating.Hard);
         }
     }
 
