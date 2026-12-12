@@ -10,6 +10,11 @@ export function plainClozeText(text: string): string {
     return text.replace(CLOZE_TOKEN, '$1');
 }
 
+/** Keep the question side: every cloze hole becomes a blank. */
+export function maskedClozeText(text: string): string {
+    return text.replace(CLOZE_TOKEN, '____');
+}
+
 /** The mind-map outline, preserving its indentation and hole markers. */
 export function mapForClipboard(card: CardRecord): string {
     return (card.mapText ?? card.front).trim();

@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.78';
+export const WHATS_NEW_VERSION = '1.0.79';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The Mixed up (Hard) button now sits permanently below the ratings, separate from timing suggestions. The stats page also adds a Mixed filter inside the hard-card pool.',
-        zh: '记混卡（困难）现在固定放在评分按钮下方，不再混在时间建议里；统计页也在困难卡池内新增了混淆卡筛选。',
+        en: 'The review copy button now opens a panel instead of copying directly. Simple mode puts the card ID in the question field; full mode puts the question side. The answer is never shown or copied.',
+        zh: '复习页的复制按钮现在打开面板，而不是直接复制；简单模式在题目框放卡片 ID，完整模式放问题面，答案不会显示也不会复制。',
+    },
+    {
+        en: 'The panel can take typed notes / system voice transcription, a vault picture with remembered folder and newest-first order, and full-screen handwriting rendered at high resolution.',
+        zh: '面板支持打字/系统语音转写、从记住的库内目录选择最新图片，以及接近全屏的高分辨率手写。',
     },
 ];
 

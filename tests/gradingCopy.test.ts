@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardRecord } from '../src/card';
 import {
     cardForClipboard,
+    maskedClozeText,
     plainClozeText,
     questionForClipboard,
 } from '../src/gradingCopy';
@@ -98,5 +99,11 @@ describe('copy modes', () => {
 describe('plainClozeText', () => {
     it('drops both answer and hint markers', () => {
         expect(plainClozeText('A{{c1::B::提示}}C')).toBe('ABC');
+    });
+});
+
+describe('maskedClozeText', () => {
+    it('keeps the question side by replacing every hole', () => {
+        expect(maskedClozeText('A{{c1::B::提示}}C{{c2::D}}')).toBe('A____C____');
     });
 });

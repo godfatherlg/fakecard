@@ -143,7 +143,7 @@ export interface FakeCardSettings {
     ratingKeyEasy: string;
 
     // --- Optional features -------------------------------------------------
-    /** What the question-side copy button carries: prompt only or prompt + answer. */
+    /** Simple copy puts only the card ID in the copy panel; full puts the question. */
     copyMode: CopyMode;
     /** Attach recordings to cards; review shows a player strip. */
     audioEnabled: boolean;

@@ -21,9 +21,7 @@ import { ReviewDonePage } from './reviewDone';
 import { openCardEditor } from './reviewEdit';
 import { HoverPreview } from './reviewHover';
 import { renderRatingNudge } from './reviewNudge';
-import { copyImage, copyText } from './clipboard';
-import { cardForClipboard } from './gradingCopy';
-import { imageCardClipboardBlob } from './imageClipboard';
+import { CopyPanelModal } from './copyPanel';
 import { ImageLightboxModal } from './imageLightbox';
 import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
@@ -434,10 +432,14 @@ export class ReviewView extends ItemView {
         // with the primary Show answer / rating buttons at the bottom.
         iconButton(
             'copy',
-            this.plugin.settings.copyMode === 'full'
-                ? tt('Copy the full card for an AI platform.')
-                : tt('Copy the unique card ID so an AI can look up the card.'),
-            () => { void this.copyCard(card); },
+            tt('Open the copy panel for an AI platform.'),
+            () => {
+                // Copying is part of answering: do not pause the clocks.
+                new CopyPanelModal(this.app, card, {
+                    copyMode: this.plugin.settings.copyMode,
+                    maskAllGroups: this.plugin.settings.maskAllGroups,
+                }).open();
+            },
         );
         if (card.type === 'image') {
             iconButton('maximize', tt('View the picture full screen'), () => {
@@ -953,50 +955,6 @@ export class ReviewView extends ItemView {
             event.preventDefault();
             this.reveal();
         }
-    }
-
-    private async copyCard(card: CardRecord): Promise<void> {
-        const mode = this.plugin.settings.copyMode;
-
-        // Full image mode is a bitmap, not the text representation. On the
-        // question side the image is rendered with its masks; on the answer
-        // side it is rendered revealed.
-        if (mode === 'full' && card.type === 'image') {
-            let blob: Blob | null = null;
-            try {
-                blob = await imageCardClipboardBlob(
-                    this.app,
-                    card,
-                    this.revealed,
-                    this.plugin.settings.maskAllGroups,
-                );
-            } catch {
-                blob = null;
-            }
-            if (blob && await copyImage(blob)) {
-                new Notice(tt('Image copied to the clipboard.'));
-                return;
-            }
-            // Keep the click useful if the OS/Electron image clipboard is
-            // unavailable: the unique ID still lets a local AI find the card.
-            const fallback = await copyText(card.id);
-            new Notice(fallback
-                ? tt('The image could not be copied; the card ID was copied instead.')
-                : tt('Could not access the clipboard.'));
-            return;
-        }
-
-        const text = cardForClipboard(card, mode).trim();
-        if (!text) {
-            new Notice(tt('Could not copy this card.'));
-            return;
-        }
-        const copied = await copyText(text);
-        new Notice(copied
-            ? (mode === 'id'
-                ? tt('Card ID copied to the clipboard.')
-                : tt('Card copied to the clipboard.'))
-            : tt('Could not access the clipboard.'));
     }
 
     private reveal(): void {

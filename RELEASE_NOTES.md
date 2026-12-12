@@ -1,83 +1,79 @@
-# 1.0.78
+# 1.0.79
 
 ## 中文
 
-这一版把「时间建议」和「记混标记」拆开，并把混淆卡加入困难卡池筛选。
+这一版把复习页的复制按钮改成了「复制给 AI」面板，并补上手写和图片输入。
 
-### 记混卡独立
+### 复制面板
 
-- 「记混卡（困难）」不再属于时间建议行；
-- 它固定在评分按钮下方，始终可用；
-- 点击仍然是 Hard + `mixed` 标记；
-- 子卡失败分只按 Hard 计算一次，`mixed` 本身不额外加分；
-- 子卡建议弹窗仍会显示“记混次数/比例”，用于建议比较卡。
+- 复制按钮打开面板，自动填入当前卡片内容；
+- 恢复「复制面板的内容」设置：
+  - 简单：题目框直接是卡片 ID；
+  - 完整：题目框是问题面；
+- 面板打开后自动聚焦「补充内容或语音转写」，可直接用系统语音输入；
+- 参考答案不再显示在面板中，也不会进入剪贴板；
+- 挖空卡只显示遮罩后的问题面；
+- 图片卡只显示、复制被遮盖的图片。
 
-### 时间建议精简
+### 手写和图片
 
-- 作答过快：显示「太容易 / 没思路」；
-- 作答过慢：显示「卡思路」；
-- 答案面超时：显示「答案超时（困难）」；
-- 正常时长不再生成空的建议行；
-- 设置里的说明改成「时间建议」，不再把记混卡算进去。
+- 手写板展开到接近全屏，左右只留少量边距；
+- 手写画布分辨率 `2400×1600`，最终合成图宽 `2560px`；
+- 点击「完成」后手写缩成缩略图回填面板，可移除重写；
+- 上传照片改为库内图片选择器；
+- 记住上一次选择的目录；
+- 当前目录内新出现的图片按修改时间排在最前；
+- 仍支持拖入、粘贴外部图片。
 
-### 混淆卡筛选
+### 复制结果
 
-统计页的困难卡按钮顺序改为：
-
-```text
-[巩固困难卡] [巩固混淆卡] [巩固路径卡] [巩固鉴别卡]
-```
-
-规则：
-
-- 混淆卡 = 困难卡池中，历史复习日志至少出现过一次 `mixed` 标记的卡；
-- 路径卡/鉴别卡/混淆卡都只在同一个困难卡池里筛选；
-- 共用困难卡池上限；
-- 不会为混淆卡单独做全库排名。
+- 纯文字：卡片 ID / 问题面 + 补充文字；
+- 有手写或上传图片：合成为高分辨率 PNG；
+- 图片卡无补充时：只复制遮罩图片；
+- 打开复制面板期间计时不暂停，属于作答过程。
 
 **请测试**
 
-1. 复习一张卡，答案面下方确认有固定的「记混卡（困难）」；
-2. 时间建议行里不再出现记混卡；
-3. 统计页确认四个按钮的顺序；
-4. 给若干卡写入记混标记，确认「巩固混淆卡」只统计困难卡池内的卡。
+1. 分别用简单/完整模式打开复制面板；
+2. 确认面板里完全看不到答案；
+3. 手写一小段并完成，确认缩略图和最终复制图都清晰；
+4. 上传图片后关闭再打开，确认目录被记住且最新图片在最前。
 
 ## English
 
-This release separates the mixed-up mark from timing suggestions and adds mixed cards to the hard-card pool filter.
+This release turns the review copy button into a "Copy for AI" panel and adds handwriting and image input.
 
-### Mixed-up button
+### Copy panel
 
-- "Mixed up (Hard)" is no longer part of the timing suggestion row;
-- It sits permanently below the rating buttons;
-- Clicking it still writes Hard + the `mixed` flag;
-- The child failing score counts it once as Hard; the flag itself adds no extra point;
-- The child prompt still shows the mixed count/percentage for suggesting a comparison card.
+- The copy button opens a panel prefilled with the current card;
+- The "Copy panel content" setting is restored:
+  - Simple: the question field contains the card ID;
+  - Full: the question field contains the question side;
+- The panel focuses the supplementary notes / voice transcription field on open;
+- The reference answer is never shown in the panel or copied;
+- Cloze cards show only the masked question side;
+- Image cards show and copy only the masked picture.
 
-### Timing suggestions
+### Handwriting and pictures
 
-- Fast answer: Too easy / No idea;
-- Slow answer: Stuck;
-- Answer-side overtime: Answer slow (Hard);
-- A normal-speed answer no longer creates an empty suggestion row;
-- The setting text is now about timing only.
+- The handwriting pad opens near full screen with small side margins;
+- The pad renders at `2400×1600`, and the final composite is `2560px` wide;
+- Clicking Done returns a thumbnail to the panel; it can be removed and redrawn;
+- Photo upload opens a vault image picker;
+- The last folder is remembered;
+- Newest pictures in that folder are listed first;
+- Drag-and-drop and paste still work.
 
-### Mixed-card filter
+### Copied result
 
-The consolidation buttons are now ordered:
-
-```text
-[Hard] [Mixed] [Path] [Differentiation]
-```
-
-- A mixed card is a hard-pool card with at least one `mixed` review log;
-- Path, differentiation and mixed cards are all filtered inside the same hard-card pool;
-- They share the pool limit;
-- Mixed cards never get a separate full-library ranking.
+- Text-only cards: card ID / question side plus supplementary notes;
+- Handwriting or uploaded pictures: a high-resolution PNG composite;
+- Image card with no additions: only the masked picture;
+- The clock keeps running while the panel is open, because copying is part of answering.
 
 **Please test**
 
-1. Review a card and confirm the fixed Mixed up (Hard) button below the ratings;
-2. Confirm the timing row no longer contains Mixed up;
-3. Confirm the four consolidation buttons' order;
-4. Mark several cards as mixed and confirm the Mixed button only counts cards inside the hard-card pool.
+1. Open the copy panel in Simple and Full modes;
+2. Confirm no answer appears anywhere in the panel;
+3. Write a short handwriting sample and finish; confirm both the thumbnail and final copy are sharp;
+4. Upload a picture, close and reopen the panel, and confirm the folder is remembered with the newest picture first.
