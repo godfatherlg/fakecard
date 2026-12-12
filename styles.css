@@ -3005,6 +3005,10 @@ body.theme-dark .fakecard-image-mask-label {
   gap: 6px;
 }
 
+.fakecard-copy-file {
+  display: none;
+}
+
 .fakecard-copy-drop {
   padding: 8px 10px;
   border: 1px dashed var(--background-modifier-border);
@@ -3012,6 +3016,12 @@ body.theme-dark .fakecard-image-mask-label {
   color: var(--text-faint);
   font-size: 0.85em;
   text-align: center;
+}
+
+.fakecard-copy-drop:focus {
+  border-color: var(--interactive-accent);
+  outline: 1px solid var(--interactive-accent);
+  color: var(--text-muted);
 }
 
 .fakecard-copy-drop.is-over {

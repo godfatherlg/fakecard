@@ -1,4 +1,4 @@
-import { App, Modal, Notice, TFile } from 'obsidian';
+import { App, Modal, Notice } from 'obsidian';
 
 import type { CardRecord } from './card';
 import { copyImage, copyText, copyTextAndImages } from './clipboard';
@@ -26,6 +26,7 @@ export class CopyPanelModal extends Modal {
     private questionEl!: HTMLTextAreaElement;
     private notesEl!: HTMLTextAreaElement;
     private uploadList!: HTMLElement;
+    private pasteTarget!: HTMLElement;
     private handwritingPreview!: HTMLElement;
     private handwritingBlob: Blob | null = null;
     private uploads: Blob[] = [];
@@ -43,16 +44,16 @@ export class CopyPanelModal extends Modal {
 
     async onOpen(): Promise<void> {
         this.modalEl.addClass('fakecard-copy-modal');
-        this.titleEl.setText(tt('Copy for AI'));
+        this.titleEl.setText(tt('Answer panel'));
         this.contentEl.addClass('fakecard-copy-panel');
 
         const intro = this.contentEl.createDiv({ cls: 'fakecard-copy-intro' });
-        intro.setText(tt('Only the question side is shown and copied. The answer never appears here.'));
+        intro.setText(tt('Simple copies only the card ID; full copies the card ID and question. The reference answer never appears.'));
 
         const questionBlock = this.contentEl.createDiv({ cls: 'fakecard-copy-block' });
         questionBlock.createDiv({
             cls: 'fakecard-copy-label',
-            text: tt('Question prompt'),
+            text: this.options.copyMode === 'id' ? tt('Card ID') : tt('Question prompt'),
         });
         this.questionEl = questionBlock.createEl('textarea', {
             cls: 'fakecard-copy-question',
@@ -102,10 +103,6 @@ export class CopyPanelModal extends Modal {
 
         const actions = this.contentEl.createDiv({ cls: 'fakecard-copy-actions' });
         actions.createEl('button', {
-            cls: 'fakecard-copy-secondary',
-            text: tt('Copy card ID'),
-        }).addEventListener('click', () => { void this.copyId(); });
-        actions.createEl('button', {
             cls: 'mod-cta fakecard-copy-submit',
             text: tt('Finish and copy to clipboard'),
         }).addEventListener('click', () => { void this.finish(); });
@@ -115,8 +112,7 @@ export class CopyPanelModal extends Modal {
         }).addEventListener('click', () => this.close());
 
         this.contentEl.addEventListener('paste', (event) => {
-            const files = Array.from(event.clipboardData?.files ?? [])
-                .filter((file) => file.type.startsWith('image/'));
+            const files = this.imageFilesFromClipboard(event.clipboardData);
             if (files.length > 0) this.addUploads(files);
         });
 
@@ -152,7 +148,7 @@ export class CopyPanelModal extends Modal {
         });
         const hint = block.createDiv({
             cls: 'fakecard-copy-hint',
-            text: tt('Draw with a pen, or drop/paste a photo here.'),
+            text: tt('Draw with a pen, drag a photo in, or choose a file from your computer.'),
         });
 
         const toolbar = block.createDiv({ cls: 'fakecard-copy-toolbar' });
@@ -160,7 +156,27 @@ export class CopyPanelModal extends Modal {
             cls: 'fakecard-copy-secondary',
             text: tt('Upload photo'),
         });
-        upload.addEventListener('click', () => this.openImagePicker());
+        // A native file input can reach any folder on the computer, unlike a
+        // vault-only picker. The OS remembers its own last-used directory.
+        const fileInput = toolbar.createEl('input', {
+            cls: 'fakecard-copy-file',
+            attr: {
+                type: 'file',
+                accept: 'image/*',
+                multiple: 'multiple',
+            },
+        });
+        fileInput.addEventListener('change', () => {
+            this.addUploads(Array.from(fileInput.files ?? []));
+            fileInput.value = '';
+        });
+        upload.addEventListener('click', () => fileInput.click());
+
+        const paste = toolbar.createEl('button', {
+            cls: 'fakecard-copy-secondary',
+            text: tt('Paste image'),
+        });
+        paste.addEventListener('click', () => { void this.pasteImage(); });
 
         const write = toolbar.createEl('button', {
             cls: 'fakecard-copy-secondary',
@@ -170,8 +186,11 @@ export class CopyPanelModal extends Modal {
 
         const drop = block.createDiv({
             cls: 'fakecard-copy-drop',
-            text: tt('Drop or paste a photo here'),
+            text: tt('Click here, then press Ctrl+V to paste an image. You can also drag one in.'),
+            attr: { tabindex: '0', role: 'button' },
         });
+        this.pasteTarget = drop;
+        drop.addEventListener('click', () => drop.focus());
         drop.addEventListener('dragover', (event) => {
             event.preventDefault();
             drop.addClass('is-over');
@@ -180,8 +199,7 @@ export class CopyPanelModal extends Modal {
         drop.addEventListener('drop', (event) => {
             event.preventDefault();
             drop.removeClass('is-over');
-            this.addUploads(Array.from(event.dataTransfer?.files ?? [])
-                .filter((file) => file.type.startsWith('image/')));
+            this.addUploads(this.imageFilesFromClipboard(event.dataTransfer));
         });
 
         this.handwritingPreview = block.createDiv({ cls: 'fakecard-copy-handwriting-preview' });
@@ -218,8 +236,35 @@ export class CopyPanelModal extends Modal {
         });
     }
 
-    private openImagePicker(): void {
-        new VaultImagePickerModal(this.app, (blob) => this.addUploads([blob])).open();
+    private imageFilesFromClipboard(data: DataTransfer | null): Blob[] {
+        if (!data) return [];
+        const files = Array.from(data.files).filter((file) => file.type.startsWith('image/'));
+        if (files.length > 0) return files;
+        return Array.from(data.items)
+            .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+            .map((item) => item.getAsFile())
+            .filter((file): file is File => file !== null);
+    }
+
+    private async pasteImage(): Promise<void> {
+        try {
+            if (!navigator.clipboard?.read) throw new Error('No clipboard read API');
+            const items = await navigator.clipboard.read();
+            const images: Blob[] = [];
+            for (const item of items) {
+                for (const type of item.types) {
+                    if (type.startsWith('image/')) images.push(await item.getType(type));
+                }
+            }
+            if (images.length > 0) {
+                this.addUploads(images);
+                return;
+            }
+            new Notice(tt('No picture in the clipboard. Click the dashed area and press Ctrl+V.'));
+        } catch {
+            this.pasteTarget.focus();
+            new Notice(tt('Press Ctrl+V to paste the picture.'));
+        }
     }
 
     private addUploads(files: Blob[]): void {
@@ -234,25 +279,17 @@ export class CopyPanelModal extends Modal {
     }
 
     private composeText(): string {
-        const lines = [
-            `【${tt('Card ID')}】`,
-            this.card.id,
-            '',
-            `【${tt('Question prompt')}】`,
-            this.questionEl.value.trim() || '—',
-        ];
-        const notes = this.notesEl.value.trim();
-        if (notes) {
-            lines.push('', `【${tt('Supplementary notes')}】`, notes);
-        }
-        return lines.join('\n');
-    }
+        // Simple mode is deliberately just the lookup key. Full mode keeps the
+        // same key followed by the question and the user's own answer, with no
+        // section labels or reference answer.
+        if (this.options.copyMode === 'id') return this.card.id;
 
-    private async copyId(): Promise<void> {
-        const copied = await copyText(this.card.id);
-        new Notice(copied
-            ? tt('Card ID copied to the clipboard.')
-            : tt('Could not access the clipboard.'));
+        const lines = [this.card.id];
+        const question = this.questionEl.value.trim();
+        if (question) lines.push(question);
+        const notes = this.notesEl.value.trim();
+        if (notes) lines.push(notes);
+        return lines.join('\n');
     }
 
     private async finish(): Promise<void> {
@@ -390,105 +427,5 @@ class HandwritingModal extends Modal {
         this.canvas.addEventListener('pointerup', end);
         this.canvas.addEventListener('pointercancel', end);
         this.canvas.addEventListener('pointerleave', end);
-    }
-}
-
-const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg']);
-const PICKER_FOLDER_KEY = 'fakecard:copy-image-folder';
-const ALL_FOLDERS = '*';
-
-/** Pick an existing vault image; remembers the folder and puts newest first. */
-class VaultImagePickerModal extends Modal {
-    private grid!: HTMLElement;
-
-    constructor(app: App, private onPick: (blob: Blob) => void) {
-        super(app);
-    }
-
-    onOpen(): void {
-        this.modalEl.addClass('fakecard-image-picker-modal');
-        this.titleEl.setText(tt('Choose a picture from the vault'));
-
-        const files = this.app.vault.getFiles()
-            .filter((file) => IMAGE_EXTENSIONS.has(file.extension.toLowerCase()));
-        const folders = Array.from(new Set(files.map((file) => file.parent?.path || '/')))
-            .sort((a, b) => a.localeCompare(b));
-        const saved = this.savedFolder();
-        const initial = saved === ALL_FOLDERS || (saved && folders.includes(saved))
-            ? saved
-            : ALL_FOLDERS;
-
-        const bar = this.contentEl.createDiv({ cls: 'fakecard-image-picker-bar' });
-        bar.createSpan({ text: tt('Folder') });
-        const select = bar.createEl('select', { cls: 'dropdown' });
-        select.createEl('option', { value: ALL_FOLDERS, text: tt('All folders') });
-        for (const folder of folders) {
-            select.createEl('option', { value: folder, text: folder });
-        }
-        select.value = initial;
-        select.addEventListener('change', () => {
-            this.saveFolder(select.value);
-            this.renderGrid(files, select.value);
-        });
-
-        this.contentEl.createDiv({
-            cls: 'fakecard-copy-hint',
-            text: tt('Newest pictures in this folder are shown first.'),
-        });
-        this.grid = this.contentEl.createDiv({ cls: 'fakecard-image-picker-grid' });
-        this.renderGrid(files, initial);
-    }
-
-    private renderGrid(files: TFile[], folder: string): void {
-        this.grid.empty();
-        const visible = files
-            .filter((file) => folder === ALL_FOLDERS || (file.parent?.path || '/') === folder)
-            .sort((a, b) => b.stat.mtime - a.stat.mtime);
-        if (visible.length === 0) {
-            this.grid.createDiv({
-                cls: 'fakecard-copy-hint',
-                text: tt('No pictures in this folder.'),
-            });
-            return;
-        }
-        for (const file of visible) {
-            const button = this.grid.createEl('button', {
-                cls: 'fakecard-image-picker-item',
-                attr: { 'aria-label': file.path },
-            });
-            button.createEl('img', {
-                attr: {
-                    src: this.app.vault.getResourcePath(file),
-                    alt: file.basename,
-                },
-            });
-            button.createSpan({ text: file.basename });
-            button.addEventListener('click', () => {
-                void this.pick(file);
-            });
-        }
-    }
-
-    private async pick(file: TFile): Promise<void> {
-        try {
-            const buffer = await this.app.vault.readBinary(file);
-            const mime = file.extension.toLowerCase() === 'jpg'
-                || file.extension.toLowerCase() === 'jpeg'
-                ? 'image/jpeg'
-                : `image/${file.extension.toLowerCase()}`;
-            this.onPick(new Blob([buffer], { type: mime }));
-            this.close();
-        } catch {
-            new Notice(tt('Could not load the picture.'));
-        }
-    }
-
-    private savedFolder(): string | null {
-        const value: unknown = this.app.loadLocalStorage(PICKER_FOLDER_KEY);
-        return typeof value === 'string' ? value : null;
-    }
-
-    private saveFolder(folder: string): void {
-        this.app.saveLocalStorage(PICKER_FOLDER_KEY, folder);
     }
 }

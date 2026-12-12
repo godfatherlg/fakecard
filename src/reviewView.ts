@@ -431,8 +431,8 @@ export class ReviewView extends ItemView {
         // One copy control for every card and both sides, so it never competes
         // with the primary Show answer / rating buttons at the bottom.
         iconButton(
-            'copy',
-            tt('Open the copy panel for an AI platform.'),
+            'message-square',
+            tt('Answer panel'),
             () => {
                 // Copying is part of answering: do not pause the clocks.
                 new CopyPanelModal(this.app, card, {

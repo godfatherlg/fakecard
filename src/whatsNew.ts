@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.80';
+export const WHATS_NEW_VERSION = '1.0.81';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The copy panel now puts text and pictures on the clipboard as a mixed payload: questions and voice transcription stay text, while handwriting and uploaded pictures stay separate images.',
-        zh: '复制面板现在把文字和图片混排写入剪贴板：题目和语音转写保持文本，手写和上传图片作为独立图片一起复制。',
+        en: 'The old copy button is now the Answer button with a message-bubble icon. Simple mode copies only the card ID; full mode copies the card ID, question and your answer text, with no label lines.',
+        zh: '原来的复制按钮现在叫「作答」，图标改为对话气泡；简单模式只复制卡片 ID，完整模式复制卡片 ID、题目和你的作答文字，不再带标签行。',
+    },
+    {
+        en: 'Photos can now be chosen from any folder on the computer, and the panel has a Paste image button plus a click-then-Ctrl+V area.',
+        zh: '照片现在可以从电脑任意目录选择，面板也新增了「粘贴图片」按钮和点击后按 Ctrl+V 的粘贴区域。',
     },
 ];
 
