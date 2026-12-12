@@ -24,6 +24,8 @@ export interface NudgeOptions {
     answerBudget: number;
     /** Whether the next rating should carry the mixed-up mark. */
     mixedMarked: boolean;
+    /** Mixed count from recent logs; null while it is being read. */
+    mixedCount: number | null;
     /** Toggle that mark without changing the rating. Returns the new state. */
     toggleMixed: () => boolean;
     /** Rate from a nudge button. */
@@ -82,7 +84,9 @@ export function renderRatingNudge(
     if (opts.revealed) {
         const mark = content.createEl('button', {
             cls: 'fakecard-nudge-button fakecard-nudge-mark',
-            text: tt('Mixed-up mark'),
+            text: opts.mixedCount === null
+                ? tt('Mixed-up mark')
+                : ttf('Mixed-up mark ({count})', { count: opts.mixedCount }),
         });
         mark.setAttr('aria-pressed', String(opts.mixedMarked));
         mark.toggleClass('is-active', opts.mixedMarked);

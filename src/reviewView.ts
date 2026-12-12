@@ -98,6 +98,9 @@ export class ReviewView extends ItemView {
     private consolidation = false;
     /** Mark the next rating as mixed up without changing the rating itself. */
     private mixedMarked = false;
+    /** Recent mixed count for the current card; null until loaded. */
+    private mixedCount: number | null = null;
+    private mixedCountCardId = '';
     /** Today's queue is ordered for coming back after a long gap. */
     private recovery = false;
     /** Ratings that can still be taken back with Ctrl+Z, newest last. */
@@ -297,6 +300,22 @@ export class ReviewView extends ItemView {
         return this.deckFilter;
     }
 
+    private loadMixedCount(card: CardRecord): void {
+        if (!this.revealed || this.mixedCountCardId === card.id) return;
+        this.mixedCountCardId = card.id;
+        this.mixedCount = null;
+        void this.plugin.reviews.recentForCard(card.id, 100, 730).then((logs) => {
+            if (this.cards[this.index]?.id !== card.id) return;
+            this.mixedCount = logs.filter((log) => log.mixed).length;
+            const button = this.contentEl.querySelector<HTMLElement>('.fakecard-nudge-mark');
+            if (button) {
+                button.setText(ttf('Mixed-up mark ({count})', { count: this.mixedCount }));
+            }
+        }).catch(() => {
+            // The mark still works; only the historical count is unavailable.
+        });
+    }
+
     private render(): void {
         const container = this.contentEl;
         // The old answer is about to be replaced; settle audio and release a
@@ -344,6 +363,7 @@ export class ReviewView extends ItemView {
         }
 
         const card = this.cards[this.index];
+        this.loadMixedCount(card);
 
         // Toolbar: deck and progress on the left, small icon actions on the
         // right. Anything that is not about answering the card is an icon with
@@ -594,6 +614,7 @@ export class ReviewView extends ItemView {
                 answerSeconds: this.clocks.recallSeconds,
                 answerBudget: this.clocks.recallBudgetSeconds,
                 mixedMarked: this.mixedMarked,
+                mixedCount: this.mixedCount,
                 toggleMixed: () => {
                     this.mixedMarked = !this.mixedMarked;
                     return this.mixedMarked;
@@ -772,6 +793,8 @@ export class ReviewView extends ItemView {
         });
         entry.reviewLog = { cardId: card.id, at: card.updated };
         this.mixedMarked = false;
+        this.mixedCount = null;
+        this.mixedCountCardId = '';
 
         if (card.childOf) {
             const parent = await this.childCards.checkChild(card);
