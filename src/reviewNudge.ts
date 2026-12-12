@@ -22,8 +22,12 @@ export interface NudgeOptions {
     answerSeconds: number;
     /** Answer-side budget in seconds, after playback assistance. */
     answerBudget: number;
-    /** Rate from a nudge button; `mixed` marks the "answers fought" case. */
-    rate: (rating: Rating, mixed?: boolean) => void;
+    /** Whether the next rating should carry the mixed-up mark. */
+    mixedMarked: boolean;
+    /** Toggle that mark without changing the rating. Returns the new state. */
+    toggleMixed: () => boolean;
+    /** Rate from a nudge button. */
+    rate: (rating: Rating) => void;
 }
 
 /**
@@ -67,21 +71,35 @@ export function renderRatingNudge(
     // keep its button visible even when the anti-middle suggestion is off.
     if (answerSlow) showNudge = true;
 
-    // The record button uses this row too, even on a card whose timing is not
-    // unusual: between the card and the rating buttons is the one place it can
-    // stay visible while a long answer scrolls.
-    if (!showNudge && !trailing) return;
+    // The mark belongs to the answer side; the record button still uses this
+    // row on the question side when there is no answer yet.
+    if (!opts.revealed && !showNudge && !trailing) return;
 
     const row = container.createDiv({ cls: 'fakecard-nudge' });
     if (trailing) row.addClass('has-record');
-    if (!showNudge) row.addClass('is-record-only');
 
+    const content = row.createDiv({ cls: 'fakecard-nudge-content' });
+    if (opts.revealed) {
+        const mark = content.createEl('button', {
+            cls: 'fakecard-nudge-button fakecard-nudge-mark',
+            text: tt('Mixed-up mark'),
+        });
+        mark.setAttr('aria-pressed', String(opts.mixedMarked));
+        mark.toggleClass('is-active', opts.mixedMarked);
+        mark.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const next = opts.toggleMixed();
+            mark.toggleClass('is-active', next);
+            mark.setAttr('aria-pressed', String(next));
+        });
+    }
+
+    const suggestions = content.createDiv({ cls: 'fakecard-nudge-suggestions' });
     if (showNudge) {
-        const content = row.createDiv({ cls: 'fakecard-nudge-content' });
         if (fast || slow) {
             const elapsed = formatClock(opts.answeredSeconds);
             const budget = formatClock(Math.round(opts.breakdown.onePass));
-            content.createSpan({
+            suggestions.createSpan({
                 cls: 'fakecard-nudge-text',
                 text: fast
                     ? ttf('Quick: {elapsed} / {budget}', { elapsed, budget })
@@ -89,11 +107,11 @@ export function renderRatingNudge(
             });
         }
 
-        const add = (label: string, rating: Rating, mixed = false): void => {
-            content.createEl('button', { cls: 'fakecard-nudge-button', text: label })
+        const add = (label: string, rating: Rating): void => {
+            suggestions.createEl('button', { cls: 'fakecard-nudge-button', text: label })
                 .addEventListener('click', (event) => {
                     event.stopPropagation();
-                    opts.rate(rating, mixed);
+                    opts.rate(rating);
                 });
         };
         if (fast) {
@@ -104,8 +122,8 @@ export function renderRatingNudge(
         }
 
         if (answerSlow) {
-            content.createSpan({ cls: 'fakecard-nudge-sep', text: '·' });
-            content.createSpan({
+            suggestions.createSpan({ cls: 'fakecard-nudge-sep', text: '·' });
+            suggestions.createSpan({
                 cls: 'fakecard-nudge-text',
                 text: ttf('Answer slow: {elapsed} / {budget}', {
                     elapsed: formatClock(Math.round(opts.answerSeconds)),

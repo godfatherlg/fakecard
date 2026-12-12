@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.82';
+export const WHATS_NEW_VERSION = '1.0.83';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Simple mode now copies the card ID, your answer text and pictures. Full mode adds the question side on top of that.',
-        zh: '简单模式现在会复制卡片 ID、你的作答文字和图片；完整模式在此基础上再加上题目面。',
+        en: 'The Mixed-up mark no longer rates the card. It only toggles a mark; your next Again/Hard/Good/Easy rating records it. The mark now sits in its own left column of the suggestion row, so it cannot overlap timing suggestions.',
+        zh: '记混卡标记不再自动评分，只切换标记；之后点 Again/Hard/Good/Easy 时才写入日志。标记现在位于建议行左侧独立列，不会和时间建议重叠。',
     },
 ];
 

@@ -1,81 +1,63 @@
-# 1.0.82
+# 1.0.83
 
 ## 中文
 
-这一版修正作答面板的简单/完整模式内容。
+这一版把「记混卡标记」改成纯标记，并重新安排建议行布局。
 
-### 简单模式
+### 记混卡标记
 
-最终复制：
+- 按钮现在叫「记混卡标记」，不再叫「记混卡（困难）」；
+- 点击只切换标记，不会自动评分；
+- 再点一次取消标记；
+- 标记后，你仍然自己选择 Again / Hard / Good / Easy；
+- 评分时把 `mixed` 标记写入这次日志，评分按你实际按下的按钮走；
+- 子卡失败分仍按实际评分计算，`mixed` 本身不额外加分；
+- 只在答案面显示。
 
-```text
-卡片 ID
-你的作答文字
-手写图片 / 上传图片
-```
+### 建议行布局
 
-### 完整模式
-
-在简单模式基础上增加题目面：
-
-```text
-卡片 ID
-题目
-你的作答文字
-手写图片 / 上传图片
-```
-
-### 保持不变
-
-- 不再有 `【卡片 ID】`、`【题目】`、`【补充内容】`、`【语音转写】` 这类标签行；
-- 参考答案不会出现在面板或剪贴板；
-- 简单和完整模式都会带手写和上传图片；
-- 有多个图片时会全部带上；
-- 图片卡没有任何文字补充时，仍然只复制遮罩图片。
+- 记混卡标记放在建议行最左侧的独立网格列；
+- 时间建议放在右侧独立列内居中；
+- 两列互不重叠，窄屏时建议按钮在各自列内换行；
+- 没有时间建议时，这一行只显示记混卡标记；
+- 记录按钮仍在最右侧；
+- 建议按钮高度已调低，减少对正文区域的挤压。
 
 **请测试**
 
-1. 简单模式填写作答文字，确认复制内容是 ID + 作答文字；
-2. 完整模式确认复制内容是 ID + 题目 + 作答文字；
-3. 两种模式各加一张手写或上传图片，确认图片也被复制；
-4. 确认没有标签行和参考答案。
+1. 答案面点「记混卡标记」，确认没有立即跳卡、没有写评分；
+2. 再点一次确认取消；
+3. 标记后点 Hard 或 Again，确认按你点的评分走；
+4. 同时出现时间建议时，确认记混标记与建议按钮不重叠；
+5. 窄窗口下确认建议按钮换行而不是互相覆盖。
 
 ## English
 
-This release corrects the Simple/Full content of the answer panel.
+This release makes the mixed-up mark a pure mark and reworks the suggestion row layout.
 
-### Simple mode
+### Mixed-up mark
 
-Copies:
+- The button is now called "Mixed-up mark";
+- Clicking only toggles the mark; it does not rate the card;
+- Clicking again clears it;
+- You still choose Again / Hard / Good / Easy yourself;
+- The `mixed` flag is attached to the rating you actually press;
+- The child-card failure score follows the chosen rating; `mixed` does not add extra points;
+- It only appears on the answer side.
 
-```text
-card ID
-your answer text
-handwriting / uploaded pictures
-```
+### Suggestion row layout
 
-### Full mode
-
-Adds the question side on top of Simple:
-
-```text
-card ID
-question
-your answer text
-handwriting / uploaded pictures
-```
-
-### Unchanged
-
-- No section label lines;
-- The reference answer never appears in the panel or on the clipboard;
-- Both modes include handwriting and uploaded pictures;
-- Multiple pictures are all included;
-- An image card with no text additions still copies only the masked picture.
+- The mixed-up mark occupies its own grid column on the left;
+- Timing suggestions are centered in a separate column on the right;
+- The columns never overlap; on narrow screens suggestions wrap inside their column;
+- With no timing suggestion, the row shows only the mark;
+- The record button stays at the far right;
+- Suggestion buttons are shorter, reducing pressure on the card area.
 
 **Please test**
 
-1. In Simple mode, enter answer text and confirm the copy is ID + answer;
-2. In Full mode, confirm the copy is ID + question + answer;
-3. Add handwriting or an uploaded picture in each mode and confirm the image is copied too;
-4. Confirm there are no label lines and no reference answer.
+1. On the answer side, click "Mixed-up mark" and confirm the card does not advance and no rating is written;
+2. Click it again to clear;
+3. Mark the card, then press Hard or Again, and confirm that rating is used;
+4. With timing suggestions visible, confirm the mark and suggestions do not overlap;
+5. In a narrow window, confirm suggestions wrap instead of overlapping.

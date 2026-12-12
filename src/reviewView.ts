@@ -96,6 +96,8 @@ export class ReviewView extends ItemView {
     private ahead = false;
     /** True for the stats page's consolidation session, not the daily queue. */
     private consolidation = false;
+    /** Mark the next rating as mixed up without changing the rating itself. */
+    private mixedMarked = false;
     /** Today's queue is ordered for coming back after a long gap. */
     private recovery = false;
     /** Ratings that can still be taken back with Ctrl+Z, newest last. */
@@ -276,6 +278,7 @@ export class ReviewView extends ItemView {
             this.revealed = false;
             this.ahead = false;
             this.consolidation = false;
+            this.mixedMarked = false;
             this.cardShownAt = Date.now();
             this.clocks.resetSession();
         } catch (error) {
@@ -590,7 +593,12 @@ export class ReviewView extends ItemView {
                 answerSlow: this.clocks.score() > 0,
                 answerSeconds: this.clocks.recallSeconds,
                 answerBudget: this.clocks.recallBudgetSeconds,
-                rate: (rating, mixed) => { void this.rate(rating, mixed); },
+                mixedMarked: this.mixedMarked,
+                toggleMixed: () => {
+                    this.mixedMarked = !this.mixedMarked;
+                    return this.mixedMarked;
+                },
+                rate: (rating) => { void this.rate(rating); },
             }, recordHost ?? undefined);
         }
 
@@ -618,16 +626,6 @@ export class ReviewView extends ItemView {
                     void this.rate(rating);
                 });
             }
-        }
-
-        if (!practiceOnly) {
-            const extra = container.createDiv({ cls: 'fakecard-review-extra' });
-            extra.createEl('button', {
-                cls: 'fakecard-review-mixed',
-                text: tt('Mixed up (Hard)'),
-            }).addEventListener('click', () => {
-                void this.rate(Rating.Hard, true);
-            });
         }
 
         if (this.consolidation) {
@@ -685,7 +683,7 @@ export class ReviewView extends ItemView {
         return true;
     }
 
-    private async rate(rating: Rating, mixed = false): Promise<void> {
+    private async rate(rating: Rating): Promise<void> {
         const card = this.cards[this.index];
         if (!card || this.blockWhileRecording()) return;
         if (this.consolidation && this.isPracticeOnly(card)) {
@@ -768,11 +766,12 @@ export class ReviewView extends ItemView {
             wasNew,
             durationMs: this.cardShownAt > 0 ? Date.now() - this.cardShownAt : undefined,
             slowPoints: slowPoints || undefined,
-            mixed: mixed || undefined,
+            mixed: this.mixedMarked || undefined,
             // Rated before its due date: practice, not today's quota.
             ahead: new Date(fsrsCard.due).getTime() > now.getTime() || undefined,
         });
         entry.reviewLog = { cardId: card.id, at: card.updated };
+        this.mixedMarked = false;
 
         if (card.childOf) {
             const parent = await this.childCards.checkChild(card);
@@ -841,6 +840,7 @@ export class ReviewView extends ItemView {
         this.index++;
         this.revealed = false;
         this.revealKeyDownHandled = false;
+        this.mixedMarked = false;
         this.cardShownAt = Date.now();
         this.clocks.resetSession();
         if (this.index >= this.cards.length) {
@@ -993,6 +993,7 @@ export class ReviewView extends ItemView {
         this.revealed = false;
         this.ahead = false;
         this.consolidation = consolidation;
+        this.mixedMarked = false;
         this.loading = false;
         this.cardShownAt = Date.now();
         this.render();
@@ -1034,6 +1035,7 @@ export class ReviewView extends ItemView {
         this.revealed = false;
         this.ahead = true;
         this.consolidation = false;
+        this.mixedMarked = false;
         this.cardShownAt = Date.now();
         this.render();
     }

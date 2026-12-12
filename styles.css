@@ -795,10 +795,27 @@ li > .fakecard-fold-parent {
 /* The suggestion stays centred; the record button takes the right end of the
    same line. When there is no suggestion, the row only holds the record. */
 .fakecard-nudge-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 8px;
+}
+
+.fakecard-nudge-mark {
+  justify-self: start;
+}
+
+.fakecard-nudge-mark.is-active {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.fakecard-nudge-suggestions {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1 1 auto;
   min-width: 0;
   flex-wrap: wrap;
   gap: 8px;
@@ -808,19 +825,15 @@ li > .fakecard-fold-parent {
   flex-wrap: nowrap;
 }
 
-.fakecard-nudge.is-record-only {
-  justify-content: flex-end;
-}
-
 .fakecard-nudge-sep {
   opacity: 0.5;
 }
 
 .fakecard-nudge-button {
-  padding: 1px 10px;
+  padding: 0 9px;
   border-radius: 999px;
-  font-size: 0.95em;
-  line-height: 1.7;
+  font-size: 0.9em;
+  line-height: 1.45;
 }
 
 
@@ -1705,19 +1718,6 @@ body.theme-dark .fakecard-image-mask-label {
   text-align: center;
   color: var(--text-muted);
   font-size: 0.85em;
-}
-
-.fakecard-review-extra {
-  display: flex;
-  justify-content: center;
-  padding: 5px 0 2px;
-}
-
-.fakecard-review-mixed {
-  font-size: 0.8em;
-  color: var(--text-muted);
-  background: transparent;
-  border: 1px solid var(--background-modifier-border);
 }
 
 .fakecard-review-skip {

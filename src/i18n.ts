@@ -671,6 +671,7 @@ const UI_ZH: Record<string, string> = {
     'No idea (Again)': '没思路（重来）',
     'Stuck (Again)': '卡思路（重来）',
     'Mixed up (Hard)': '记混卡（困难）',
+    'Mixed-up mark': '记混卡标记',
     '{reviews} reviews, {mixed} of them mixed up ({percent}%)':
         '复习 {reviews} 次，其中记混 {mixed} 次（{percent}%）',
     'Maximize': '最大化',
