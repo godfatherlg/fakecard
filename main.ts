@@ -612,15 +612,37 @@ export default class FakeCardPlugin extends Plugin {
      * the review view on exactly those cards; their schedules are untouched
      * until they are rated.
      */
+    /** The normal review tab, excluding consolidation tabs. */
+    private findReviewLeaf(consolidation: boolean): WorkspaceLeaf | null {
+        for (const leaf of this.app.workspace.getLeavesOfType(REVIEW_VIEW_TYPE)) {
+            const view = leaf.view;
+            if (view instanceof ReviewView
+                && view.isConsolidationSession() === consolidation) {
+                return leaf;
+            }
+        }
+        return null;
+    }
+
     async openReviewWith(cards: CardRecord[], consolidation = false): Promise<void> {
-        let leaf: WorkspaceLeaf | null = this.app.workspace.getLeavesOfType(REVIEW_VIEW_TYPE)[0] ?? null;
+        // Consolidation gets its own tab: opening it must never replace a
+        // normal review session that is already in progress.
+        if (consolidation) {
+            const leaf = this.app.workspace.getLeaf('tab');
+            await leaf.setViewState({ type: REVIEW_VIEW_TYPE, active: true });
+            const view = leaf.view;
+            if (view instanceof ReviewView) view.startExtra(cards, true);
+            return;
+        }
+
+        let leaf = this.findReviewLeaf(false);
         if (!leaf) {
             leaf = this.app.workspace.getLeaf('tab');
             await leaf.setViewState({ type: REVIEW_VIEW_TYPE, active: true });
         }
         void this.app.workspace.revealLeaf(leaf);
         const view = leaf.view;
-        if (view instanceof ReviewView) view.startExtra(cards, consolidation);
+        if (view instanceof ReviewView) view.startExtra(cards, false);
     }
 
     /**
@@ -1022,7 +1044,7 @@ export default class FakeCardPlugin extends Plugin {
     }
 
     async openReview(): Promise<void> {
-        let leaf: WorkspaceLeaf | null = this.app.workspace.getLeavesOfType(REVIEW_VIEW_TYPE)[0] ?? null;
+        let leaf = this.findReviewLeaf(false);
         if (!leaf) {
             // Main area tab - reviewing is a primary activity, not a sidebar.
             leaf = this.app.workspace.getLeaf('tab');
@@ -1069,7 +1091,9 @@ export default class FakeCardPlugin extends Plugin {
                 ? BROWSE_VIEW_TYPE
                 : REVIEW_VIEW_TYPE;
 
-        const existing = this.app.workspace.getLeavesOfType(type)[0] ?? null;
+        const existing = type === REVIEW_VIEW_TYPE
+            ? this.findReviewLeaf(false)
+            : this.app.workspace.getLeavesOfType(type)[0] ?? null;
         if (existing && existing !== from) {
             void this.app.workspace.revealLeaf(existing);
             const view = existing.view;

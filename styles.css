@@ -241,6 +241,14 @@
   color: var(--text-muted);
 }
 
+.fakecard-review-mode {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
 .fakecard-review-meta,
 .fakecard-review-actions {
   display: flex;
@@ -1759,6 +1767,23 @@ body.theme-dark .fakecard-image-mask-label {
 .fakecard-stats-hardest-row:focus-visible {
   background: var(--background-modifier-hover);
   outline: none;
+}
+
+.fakecard-stats-hardest-row.is-reviewed {
+  opacity: 0.5;
+  cursor: default;
+  background: transparent;
+  border: 1px dashed var(--background-modifier-border);
+}
+
+.fakecard-stats-hardest-row.is-reviewed:hover {
+  background: transparent;
+}
+
+.fakecard-stats-hardest-reviewed {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 0.85em;
 }
 
 .fakecard-stats-hardest-front {

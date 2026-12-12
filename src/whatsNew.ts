@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.84';
+export const WHATS_NEW_VERSION = '1.0.85';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The Mixed-up mark now shows this card\'s historical mixed-up count, taken from the latest 100 review logs (up to 730 days). The active state still only marks the next rating.',
-        zh: '记混卡标记现在直接显示本卡的历史记混次数，数据来自最近 100 条复习日志（最多 730 天）；按钮亮起仍然只表示下一次评分要带标记。',
+        en: 'Consolidation now opens in its own tab and never replaces a normal review session. Rating one card closes the consolidation tab and returns to stats. Cards reviewed in the last 24 hours are greyed out and excluded from consolidation.',
+        zh: '巩固改为独立标签页，不再覆盖正在进行的正常复习；评分后自动关闭巩固页并回到统计页。24 小时内复习过的困难卡会变灰并从巩固按钮中排除。',
     },
 ];
 

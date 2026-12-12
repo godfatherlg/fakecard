@@ -246,9 +246,11 @@ export class StatsView extends ItemView {
         const allHard = this.hardCardsSorted();
         const limit = Math.max(0, this.plugin.settings.consolidationLimit);
         const pool = limit > 0 ? allHard.slice(0, limit) : allHard;
+        const recentIds = this.recentlyReviewedIds();
+        const actionPool = pool.filter((card) => !recentIds.has(card.id));
         // One sorted pool is shared by the buttons and the list: no second
         // ranking for path/differentiation, no repeated sort per button.
-        this.renderConsolidationButtons(container, allHard, pool);
+        this.renderConsolidationButtons(container, allHard, pool, actionPool);
         const base = limit > 0 ? pool.length : Math.min(100, pool.length);
         const shownCount = Math.min(pool.length, base + (limit > 0 ? 0 : this.hardExtra));
         const shownHard = pool.slice(0, shownCount);
@@ -262,12 +264,23 @@ export class StatsView extends ItemView {
         } else {
             const list = container.createDiv({ cls: 'fakecard-stats-hardest' });
             for (const { card, misses } of hardest) {
-                const row = list.createDiv({ cls: 'fakecard-stats-hardest-row' });
+                const reviewed = recentIds.has(card.id);
+                const row = list.createDiv({
+                    cls: reviewed
+                        ? 'fakecard-stats-hardest-row is-reviewed'
+                        : 'fakecard-stats-hardest-row',
+                });
+                row.createSpan({ cls: 'fakecard-stats-hardest-front', text: card.front.slice(0, 70) });
+                row.createSpan({ cls: 'fakecard-stats-hardest-count', text: ttf('{count} miss(es)', { count: misses }) });
+                if (reviewed) {
+                    row.createSpan({ cls: 'fakecard-stats-hardest-reviewed', text: tt('Reviewed today') });
+                    row.setAttr('aria-disabled', 'true');
+                    setFakecardTooltip(row, tt('Reviewed within 24 hours; it can be reviewed again tomorrow.'));
+                    continue;
+                }
                 row.setAttr('role', 'button');
                 row.setAttr('tabindex', '0');
                 setFakecardTooltip(row, tt('Study this card now'));
-                row.createSpan({ cls: 'fakecard-stats-hardest-front', text: card.front.slice(0, 70) });
-                row.createSpan({ cls: 'fakecard-stats-hardest-count', text: ttf('{count} miss(es)', { count: misses }) });
                 const study = (): void => {
                     void this.plugin.openReviewWith([card], true);
                 };
@@ -307,10 +320,11 @@ export class StatsView extends ItemView {
         container: HTMLElement,
         allHard: CardRecord[],
         pool: CardRecord[],
+        actionPool: CardRecord[],
     ): void {
         const actions = container.createDiv({ cls: 'fakecard-stats-consolidate' });
         const hint = container.createDiv({ cls: 'fakecard-stats-scope-hint' });
-        hint.setText(tt('Path, differentiation and mixed cards are filtered inside the hard-card pool.'));
+        hint.setText(tt('Cards reviewed in the last 24 hours are greyed out and excluded from consolidation.'));
         const limit = Math.max(0, this.plugin.settings.consolidationLimit);
         const add = (label: string, cards: CardRecord[], count: string): void => {
             const button = actions.createEl('button', {
@@ -322,18 +336,30 @@ export class StatsView extends ItemView {
                 if (cards.length > 0) void this.plugin.openReviewWith(cards, true);
             });
         };
-        const pathCards = pool.filter((card) => Boolean(card.pathPoint?.trim()));
-        const diffCards = pool.filter((card) => Boolean(card.differentiationPoint?.trim()));
+        const pathCards = actionPool.filter((card) => Boolean(card.pathPoint?.trim()));
+        const diffCards = actionPool.filter((card) => Boolean(card.differentiationPoint?.trim()));
         const mixedIds = this.mixedCardIds();
-        const mixedCards = pool.filter((card) => mixedIds.has(card.id));
+        const mixedCards = actionPool.filter((card) => mixedIds.has(card.id));
         add(
             tt('Consolidate hard cards'),
-            pool,
-            limit > 0 ? `${pool.length}/${allHard.length}` : `${pool.length}`,
+            actionPool,
+            limit > 0 ? `${actionPool.length}/${allHard.length}` : `${actionPool.length}`,
         );
         add(tt('Consolidate mixed cards'), mixedCards, `${mixedCards.length}`);
         add(tt('Consolidate path cards'), pathCards, `${pathCards.length}`);
         add(tt('Consolidate differentiation cards'), diffCards, `${diffCards.length}`);
+    }
+
+    /** Cards with any rating in the last 24 hours. */
+    private recentlyReviewedIds(): Set<string> {
+        const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+        const ids = new Set<string>();
+        for (const logs of this.history.values()) {
+            for (const log of logs) {
+                if (Date.parse(log.at) >= cutoff) ids.add(log.cardId);
+            }
+        }
+        return ids;
     }
 
     /** Card IDs with at least one review marked "mixed up". */

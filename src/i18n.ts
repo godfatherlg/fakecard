@@ -765,7 +765,23 @@ const UI_ZH: Record<string, string> = {
 
     // Statistics view.
     'Statistics': '统计',
+    'Consolidation': '巩固',
     'Reviewed today': '今日复习',
+    'Reviewed within 24 hours; it can be reviewed again tomorrow.':
+        '24 小时内已复习，明天可以再次复习。',
+    'Cards reviewed in the last 24 hours are greyed out and excluded from consolidation.':
+        '24 小时内复习过的卡会变灰，并暂时从巩固复习中排除。',
+    'Exit review without rating': '退出复习（不记录）',
+    'Exit review?': '退出复习？',
+    'The current card has not been rated. Exiting will not write a review or change its schedule.':
+        '当前卡片还没有评分。退出不会写入复习记录，也不会改变它的调度。',
+    'Exit consolidation without rating': '退出巩固（不记录）',
+    'Exit consolidation?': '退出巩固？',
+    'The current card has not been rated. Exiting will not write a consolidation record or change its schedule.':
+        '当前卡片还没有评分。退出不会写入巩固记录，也不会改变它的调度。',
+    'Keep reviewing': '继续复习',
+    'Keep consolidating': '继续巩固',
+    'Exit without rating': '退出且不记录',
     'New today': '今日新卡',
     'Accuracy today': '今日正确率',
     'Time today': '今日用时',

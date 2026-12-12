@@ -1,4 +1,4 @@
-import { ItemView, Notice, WorkspaceLeaf, setIcon } from 'obsidian';
+import { App, ItemView, Modal, Notice, WorkspaceLeaf, setIcon } from 'obsidian';
 import { createEmptyCard, fsrs, Rating, State } from 'ts-fsrs';
 import {
     renderAudioRecorderButton,
@@ -138,7 +138,12 @@ export class ReviewView extends ItemView {
     }
 
     getDisplayText(): string {
-        return tt('Review');
+        return this.consolidation ? tt('Consolidation') : tt('Review');
+    }
+
+    /** True while this view is the stats page's consolidation session. */
+    isConsolidationSession(): boolean {
+        return this.consolidation;
     }
 
     getIcon(): string {
@@ -370,6 +375,9 @@ export class ReviewView extends ItemView {
         // a tooltip, so the card itself stays the loudest thing on screen.
         const bar = container.createDiv({ cls: 'fakecard-review-bar' });
         const meta = bar.createDiv({ cls: 'fakecard-review-meta' });
+        if (this.consolidation) {
+            meta.createSpan({ cls: 'fakecard-review-mode', text: tt('Consolidation') });
+        }
 
         const deckSelect = meta.createEl('select', { cls: 'dropdown fakecard-review-deck' });
         for (const deck of ['all', ...this.decks]) {
@@ -521,6 +529,14 @@ export class ReviewView extends ItemView {
                 );
             });
         }
+        iconButton('log-out', this.consolidation
+            ? tt('Exit consolidation without rating')
+            : tt('Exit review without rating'), () => {
+            new ExitReviewModal(this.app, () => {
+                if (this.consolidation) this.finishConsolidation();
+                else this.leaf.detach();
+            }, this.consolidation).open();
+        });
 
         // Both clocks live in the toolbar row, next to the deck filter: the
         // card area stays what it is, the card. The answer side re-renders
@@ -803,10 +819,24 @@ export class ReviewView extends ItemView {
 
         this.undoStack.push(entry);
 
+        // One consolidation card is enough per visit: return to the stats page
+        // so the next choice can be made there without overwriting a normal
+        // review session.
+        if (this.consolidation) {
+            this.finishConsolidation();
+            return;
+        }
+
         this.index++;
         this.revealed = false;
         this.cardShownAt = Date.now();
         this.render();
+    }
+
+    /** Close this consolidation tab and reveal the refreshed stats page. */
+    private finishConsolidation(): void {
+        const leaf = this.leaf;
+        void this.plugin.openStats().finally(() => leaf.detach());
     }
 
     /**
@@ -860,18 +890,8 @@ export class ReviewView extends ItemView {
     /** Leave a consolidation card without writing a review or touching FSRS. */
     private skipConsolidationCard(): void {
         if (!this.consolidation || this.cards.length === 0) return;
-        this.index++;
-        this.revealed = false;
-        this.revealKeyDownHandled = false;
         this.mixedMarked = false;
-        this.cardShownAt = Date.now();
-        this.clocks.resetSession();
-        if (this.index >= this.cards.length) {
-            this.cards = [];
-            this.render();
-            return;
-        }
-        this.render();
+        this.finishConsolidation();
     }
 
     /** Ratings use the configured shortcuts; digits work on the numpad too. */
@@ -1077,6 +1097,37 @@ export class ReviewView extends ItemView {
         this.hover.reset();
         this.cardRenderer.close();
         this.contentEl.empty();
+    }
+}
+
+/** Confirm leaving without rating the current card. */
+class ExitReviewModal extends Modal {
+    constructor(
+        app: App,
+        private onExit: () => void,
+        private consolidation = false,
+    ) {
+        super(app);
+    }
+
+    onOpen(): void {
+        this.titleEl.setText(this.consolidation ? tt('Exit consolidation?') : tt('Exit review?'));
+        this.contentEl.createEl('p', {
+            text: this.consolidation
+                ? tt('The current card has not been rated. Exiting will not write a consolidation record or change its schedule.')
+                : tt('The current card has not been rated. Exiting will not write a review or change its schedule.'),
+        });
+        const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
+        buttons.createEl('button', {
+            text: this.consolidation ? tt('Keep consolidating') : tt('Keep reviewing'),
+        }).addEventListener('click', () => this.close());
+        buttons.createEl('button', {
+            cls: 'mod-warning',
+            text: tt('Exit without rating'),
+        }).addEventListener('click', () => {
+            this.close();
+            this.onExit();
+        });
     }
 }
 
