@@ -1,7 +1,7 @@
 import { App, Modal, Notice, TFile } from 'obsidian';
 
 import type { CardRecord } from './card';
-import { copyImage, copyText } from './clipboard';
+import { copyImage, copyText, copyTextAndImages } from './clipboard';
 import { maskedClozeText } from './gradingCopy';
 import type { CopyMode } from './gradingCopy';
 import { imageCardClipboardBlob } from './imageClipboard';
@@ -278,19 +278,13 @@ export class CopyPanelModal extends Modal {
                 ...(this.maskedBlob ? [this.maskedBlob] : []),
                 ...extras,
             ];
-            let composed: Blob | null = null;
-            try {
-                composed = await composeClipboardImage(text, blobs);
-            } catch {
-                composed = null;
-            }
-            if (composed && await copyImage(composed)) {
-                new Notice(tt('Content copied to the clipboard.'));
+            if (await copyTextAndImages(text, blobs)) {
+                new Notice(tt('Text and pictures copied to the clipboard.'));
                 return;
             }
             const fallback = await copyText(text);
             new Notice(fallback
-                ? tt('The image could not be copied; the text was copied instead.')
+                ? tt('The pictures could not be copied; the text was copied instead.')
                 : tt('Could not access the clipboard.'));
             return;
         }
@@ -306,89 +300,6 @@ export class CopyPanelModal extends Modal {
         if (this.handwritingBlob) blobs.push(this.handwritingBlob);
         return blobs;
     }
-}
-
-/** Draw the copied text and images into one PNG for image-bearing cards. */
-async function composeClipboardImage(text: string, blobs: Blob[]): Promise<Blob | null> {
-    const canvas = createEl('canvas');
-    const context = canvas.getContext('2d');
-    if (!context) return null;
-
-    // Keep handwriting at its native resolution; a 1000px-wide composite
-    // made strokes noticeably soft after the 2400px pad was scaled down.
-    const width = 2560;
-    const padding = 64;
-    const lineHeight = 48;
-    context.font = '34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    const lines = wrapText(context, text, width - padding * 2);
-    const images = await Promise.all(blobs.map(loadImage));
-    const imageHeights = images.map((image) => {
-        const maxWidth = width - padding * 2;
-        const scale = Math.min(1, maxWidth / image.naturalWidth);
-        return Math.max(1, Math.round(image.naturalHeight * scale));
-    });
-    const textHeight = lines.length * lineHeight;
-    const imagesHeight = imageHeights.reduce((sum, height) => sum + height + 18, 0);
-    canvas.width = width;
-    canvas.height = Math.max(240, padding * 2 + textHeight + imagesHeight);
-
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = '#111';
-    context.font = '34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    let y = padding;
-    for (const line of lines) {
-        context.fillText(line, padding, y);
-        y += lineHeight;
-    }
-    for (let i = 0; i < images.length; i++) {
-        const image = images[i];
-        const maxWidth = width - padding * 2;
-        const scale = Math.min(1, maxWidth / image.naturalWidth);
-        const drawWidth = Math.max(1, Math.round(image.naturalWidth * scale));
-        const drawHeight = imageHeights[i];
-        context.drawImage(image, padding, y + 9, drawWidth, drawHeight);
-        y += drawHeight + 18;
-    }
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-}
-
-function wrapText(context: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-    const lines: string[] = [];
-    for (const paragraph of text.split('\n')) {
-        if (!paragraph) {
-            lines.push('');
-            continue;
-        }
-        let line = '';
-        for (const char of paragraph) {
-            const next = line + char;
-            if (line && context.measureText(next).width > maxWidth) {
-                lines.push(line);
-                line = char;
-            } else {
-                line = next;
-            }
-        }
-        lines.push(line);
-    }
-    return lines;
-}
-
-function loadImage(blob: Blob): Promise<HTMLImageElement> {
-    return new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(blob);
-        const image = createEl('img');
-        image.onload = () => {
-            URL.revokeObjectURL(url);
-            resolve(image);
-        };
-        image.onerror = () => {
-            URL.revokeObjectURL(url);
-            reject(new Error('Could not load image'));
-        };
-        image.src = url;
-    });
 }
 
 /** A full-size pad: the panel keeps only a small preview afterwards. */

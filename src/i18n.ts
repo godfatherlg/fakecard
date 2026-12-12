@@ -496,6 +496,9 @@ const UI_ZH: Record<string, string> = {
     'The image could not be copied; the text was copied instead.':
         '图片复制失败，已改为复制文字。',
     'Content copied to the clipboard.': '内容已复制到剪贴板。',
+    'Text and pictures copied to the clipboard.': '文字和图片已一起复制到剪贴板。',
+    'The pictures could not be copied; the text was copied instead.':
+        '图片复制失败，已改为只复制文字。',
     'View the picture full screen': '全屏查看图片',
     'This card has no picture to show.': '这张卡没有可显示的图片。',
     'Copy the unique card ID so an AI can look up the card.': '复制唯一卡片 ID，方便 AI 按 ID 查卡。',
