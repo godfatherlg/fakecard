@@ -48,7 +48,7 @@ export class CopyPanelModal extends Modal {
         this.contentEl.addClass('fakecard-copy-panel');
 
         const intro = this.contentEl.createDiv({ cls: 'fakecard-copy-intro' });
-        intro.setText(tt('Simple copies only the card ID; full copies the card ID and question. The reference answer never appears.'));
+        intro.setText(tt('Simple copies the card ID and your answer; full also adds the question. The reference answer never appears.'));
 
         const questionBlock = this.contentEl.createDiv({ cls: 'fakecard-copy-block' });
         questionBlock.createDiv({
@@ -279,14 +279,14 @@ export class CopyPanelModal extends Modal {
     }
 
     private composeText(): string {
-        // Simple mode is deliberately just the lookup key. Full mode keeps the
-        // same key followed by the question and the user's own answer, with no
-        // section labels or reference answer.
-        if (this.options.copyMode === 'id') return this.card.id;
-
+        // Simple mode carries the lookup key and the user's own answer. Full
+        // mode adds the question side on top of that, with no section labels
+        // and no reference answer.
         const lines = [this.card.id];
-        const question = this.questionEl.value.trim();
-        if (question) lines.push(question);
+        if (this.options.copyMode === 'full') {
+            const question = this.questionEl.value.trim();
+            if (question) lines.push(question);
+        }
         const notes = this.notesEl.value.trim();
         if (notes) lines.push(notes);
         return lines.join('\n');

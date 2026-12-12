@@ -113,9 +113,9 @@ const EN = {
     'audio.assistPenalty.desc': 'Only playback counts as an aid. Starting a clip immediately shrinks the answer budget by this percentage, then every second played removes one more second. The answer clock pauses while audio plays, but the yellow/red warning and the slow points added on Again/Hard use the shrunken budget. Recording alone only pauses the clock and never shrinks the budget. 0 means only the actual playback time is deducted. The budget never falls below 20% of its original value.',
     'grading.heading': 'Grading template',
     'grading.copyMode.name': 'Answer panel content',
-    'grading.copyMode.desc': 'The answer button opens a panel. Simple copies only the card ID; full copies the card ID and question, plus any answer text you add. The reference answer is never copied.',
-    'grading.copyMode.id': 'Simple (card ID only)',
-    'grading.copyMode.full': 'Full (card ID + question)',
+    'grading.copyMode.desc': 'Simple copies the card ID, your answer and pictures. Full also adds the question side. The reference answer is never copied.',
+    'grading.copyMode.id': 'Simple (ID + answer)',
+    'grading.copyMode.full': 'Full (ID + question + answer)',
     'grading.copy.name': 'Copy the grading skill template',
     'grading.copy.desc': 'Copies a sanitized short-answer grading workflow: evidence rules, semantic and terminology scoring, error categories, mnemonics and output format. Personal paths, account details and API keys are removed. It is written as a skill spec: paste it into your AI platform and let it generate a runnable skill, with a 2-minute target, a 3-minute cap and OCR fallback rules. Fill in the OCR / voice configuration at the top; the template does not read this vault.',
     'grading.copy.button': 'Copy template',
@@ -301,9 +301,9 @@ const ZH: Record<UiTextKey, string> = {
     'audio.assistPenalty.desc': '只有播放才算辅助。开始播放时，答案预算先按这个比例缩短；之后每播放 1 秒，再扣 1 秒。播放期间答案计时暂停，但黄色/红色提示和 Again/Hard 的慢速分仍按缩短后的预算计算。单纯录音只暂停计时，不扣预算。0 表示只扣实际播放时长。预算最低保留原来的 20%。',
     'grading.heading': '批改模板',
     'grading.copyMode.name': '作答面板的内容',
-    'grading.copyMode.desc': '作答按钮打开面板。简单模式只复制卡片 ID；完整模式复制卡片 ID 和题目，并附上你填写的作答文字。参考答案不会进入剪贴板。',
-    'grading.copyMode.id': '简单（仅卡片 ID）',
-    'grading.copyMode.full': '完整（卡片 ID + 题目）',
+    'grading.copyMode.desc': '简单模式复制卡片 ID、你的作答文字和图片；完整模式在此基础上再加上题目面。参考答案不会进入剪贴板。',
+    'grading.copyMode.id': '简单（ID + 作答）',
+    'grading.copyMode.full': '完整（ID + 题目 + 作答）',
     'grading.copy.name': '复制批改 skill 模板',
     'grading.copy.desc': '复制一份脱敏后的简答批改流程：证据链、语义/术语双轨评分、错误分类、记法和输出格式都在里面。个人路径、账号和 API Key 已移除。这是一份 skill 规格：粘贴到你的 AI 平台，让它先生成一个可运行的 skill；模板内置 2 分钟目标、3 分钟硬上限和 OCR 降级规则。按模板顶部配置 OCR / 语音模型即可，这份模板不会读取当前库的数据。',
     'grading.copy.button': '复制模板',
@@ -464,8 +464,8 @@ const UI_ZH: Record<string, string> = {
     'Open the copy panel for an AI platform.': '打开复制面板，方便粘贴给 AI。',
     'Copy for AI': '复制给 AI',
     'Answer panel': '作答',
-    'Simple copies only the card ID; full copies the card ID and question. The reference answer never appears.':
-        '简单模式只复制卡片 ID；完整模式复制卡片 ID 和题目。参考答案不会出现。',
+    'Simple copies the card ID and your answer; full also adds the question. The reference answer never appears.':
+        '简单模式复制卡片 ID 和你的作答；完整模式再加题目面。参考答案不会出现。',
     'Only the question side is copied. The answer is shown for reference only.':
         '只复制问题面，答案只作为参考显示，不会写入剪贴板。',
     'Only the question side is shown and copied. The answer never appears here.':
