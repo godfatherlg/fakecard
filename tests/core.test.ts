@@ -5,11 +5,13 @@ import {
     highlightToCloze,
     holeAnswer,
     holeHint,
+    moveHolesToGroup,
     parseCloze,
     renderClozeHtml,
     selectionToClozeText,
     splitMultilineHighlights,
     withHoleHint,
+    wrapOrMoveSelectionToGroup,
     wrapSelection,
 } from '../src/cloze';
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
@@ -122,6 +124,45 @@ describe('cloze', () => {
         expect(drafts.map((draft) => draft.clozeGroup)).toEqual([1, 2]);
         expect(drafts[0].clozeGroupId).toBe(drafts[1].clozeGroupId);
         expect(drafts[0].clozeText).toBe('- {{c1::one}}\n- {{c2::two}}');
+    });
+
+    it('moves the hole under the cursor and reports an emptied group', () => {
+        const text = 'a {{c1::one}} b {{c2::two}}';
+        const at = text.indexOf('one') + 1;
+        const result = moveHolesToGroup(text, at, at, 2);
+        expect(result.text).toBe('a {{c2::one}} b {{c2::two}}');
+        expect(result.changed).toBe(1);
+        expect(result.emptiedGroups).toEqual([1]);
+        expect(result.newGroup).toBe(false);
+    });
+
+    it('reports a move into a group that did not exist', () => {
+        const result = moveHolesToGroup('{{c1::one}}', 4, 4, 3);
+        expect(result.text).toBe('{{c3::one}}');
+        expect(result.newGroup).toBe(true);
+    });
+
+    it('wraps a plain selection into the requested group', () => {
+        const text = 'a plain answer here';
+        const from = text.indexOf('plain');
+        const result = wrapOrMoveSelectionToGroup(text, from, from + 'plain'.length, 2);
+        expect(result.text).toBe('a {{c2::plain}} answer here');
+        expect(result.changed).toBe(1);
+        expect(result.newGroup).toBe(true);
+    });
+
+    it('does not nest a hole when the selection is already a hole', () => {
+        const text = '{{c1::one}}';
+        const from = text.indexOf('one');
+        const result = wrapOrMoveSelectionToGroup(text, from, from + 3, 2);
+        expect(result.text).toBe('{{c2::one}}');
+        expect(result.changed).toBe(1);
+    });
+
+    it('wraps a multiline selection one line at a time', () => {
+        const result = wrapOrMoveSelectionToGroup('- one\n- two', 0, 11, 2);
+        expect(result.text).toBe('- {{c2::one}}\n- {{c2::two}}');
+        expect(result.changed).toBe(1);
     });
 
     it('reads a highlighted paragraph that is not a list', () => {

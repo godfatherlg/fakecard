@@ -2,6 +2,7 @@ import { App, Modal, Notice, Setting } from 'obsidian';
 import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import { saveAllOrRollback } from './batchSave';
 import type { CardImage, CardRecord, ImageGroup, ImageMask } from './card';
+import { ConfirmDialog } from './confirm';
 import { cloneValue, HistoryStack } from './history';
 import { tt, ttf } from './i18n';
 import { addFillScreenButton } from './panelFill';
@@ -46,6 +47,8 @@ export class ImagePanelModal extends Modal {
     private pasteDoc: Document | null = null;
     /** Stops a recording in progress if the panel is closed. */
     private audio?: AudioEditorHandle;
+    /** Alt+1..9 handler, removed with the panel. */
+    private keyHandler: ((event: KeyboardEvent) => void) | null = null;
 
     constructor(
         app: App,
@@ -97,6 +100,19 @@ export class ImagePanelModal extends Modal {
             this.rebuildGroupOptions();
             this.renderMasks();
         });
+
+        // Alt+1..9 moves the selected masks to that group, matching the cloze
+        // editor. Only claim the key when there is a selection.
+        this.keyHandler = (event: KeyboardEvent): void => {
+            if (!event.altKey || event.ctrlKey || event.metaKey) return;
+            if (!this.imagePath || this.selection.length === 0) return;
+            const match = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)
+                ?? /^([1-9])$/.exec(event.key);
+            if (!match) return;
+            event.preventDefault();
+            this.assignSelectionToGroup(Number(match[1]), true);
+        };
+        contentEl.addEventListener('keydown', this.keyHandler);
 
         this.renderBody();
     }
@@ -289,6 +305,10 @@ export class ImagePanelModal extends Modal {
             this.pasteDoc?.removeEventListener('paste', this.pasteHandler);
             this.pasteHandler = null;
         }
+        if (this.keyHandler) {
+            this.contentEl.removeEventListener('keydown', this.keyHandler);
+            this.keyHandler = null;
+        }
         this.contentEl.empty();
     }
 
@@ -339,13 +359,42 @@ export class ImagePanelModal extends Modal {
      * This is how a box changes group after it was drawn: draw it under the
      * group it belongs to, or draw anywhere and move the selection afterwards.
      */
-    private assignSelectionToGroup(): void {
+    private assignSelectionToGroup(targetGroup = this.currentGroup, confirm = true): void {
         if (this.selection.length === 0) {
             new Notice(tt('Select a box first, then remove it.'));
             return;
         }
-        const target = this.groupFor(this.currentGroup);
+        const targetId = Math.max(1, Math.floor(targetGroup));
+        const targetExists = this.groups.some((group) => group.id === targetId);
         const moving = new Set(this.selection.map((entry) => entry.mask));
+        const emptiedGroups = this.groups
+            .filter((group) => group.id !== targetId
+                && group.masks.length > 0
+                && group.masks.every((mask) => moving.has(mask)))
+            .map((group) => group.id);
+
+        if (confirm && (targetExists === false || emptiedGroups.length > 0)) {
+            const notes: string[] = [];
+            if (!targetExists) {
+                notes.push(ttf(
+                    'c{group} is a new group; a new review card will be created without learning history.',
+                    { group: targetId },
+                ));
+            }
+            if (emptiedGroups.length > 0) {
+                notes.push(ttf(
+                    'c{groups} will have no masks left; its review card will be removed on save.',
+                    { groups: emptiedGroups.map((group) => `c${group}`).join(', ') },
+                ));
+            }
+            new ConfirmDialog(this.app, notes.join('\n\n'), tt('Move'), () => {
+                this.assignSelectionToGroup(targetId, false);
+            }).open();
+            return;
+        }
+
+        this.currentGroup = targetId;
+        const target = this.groupFor(targetId);
         for (const group of this.groups) {
             if (group === target) continue;
             group.masks = group.masks.filter((mask) => !moving.has(mask));

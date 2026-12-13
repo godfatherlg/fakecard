@@ -1,9 +1,18 @@
 import { type Editor, type EventRef, MarkdownView, Notice, TFile, TFolder, type WorkspaceLeaf, normalizePath } from 'obsidian';
 import type { CardRecord } from './card';
 import type FakeCardPlugin from '../main';
-import { clozeGroups, parseCloze, wrapBlockLines, wrapSelection } from './cloze';
+import {
+    clozeGroups,
+    moveHolesToGroup,
+    parseCloze,
+    wrapBlockLines,
+    wrapOrMoveSelectionToGroup,
+    wrapSelection,
+} from './cloze';
+import { confirmClozeGroupMove } from './clozeGroupPrompt';
 import { joinQa, splitQa } from './qaDoc';
 import { syncClozeGroup } from './sourceSync';
+import { parseTags } from './ui';
 import { formatStudyNotes, parseStudyNotes } from './studyNotesDoc';
 import { tt, ttf } from './i18n';
 
@@ -50,6 +59,15 @@ interface Session {
     missingSeparatorNotified: boolean;
     /** Same guard for the two study-note section headings. */
     missingStudyHeadingsNotified: boolean;
+    /** A new child card: text is handed back instead of written to a stored card. */
+    draft: DraftEditorCallbacks | null;
+    /** DOM listeners registered for the toolbar, removed with the session. */
+    cleanup: Array<() => void>;
+}
+
+export interface DraftEditorCallbacks {
+    /** Called while typing and once on close; only the final call should save. */
+    onText: (text: string, final: boolean) => void | Promise<void>;
 }
 
 /**
@@ -105,12 +123,32 @@ export class TempEditor {
         }
     }
 
+    /**
+     * Open a field for a card that does not exist in the store yet. The text
+     * comes back through `draft.onText`; the caller decides when to save.
+     */
+    async openDraft(
+        card: CardRecord,
+        field: 'qa' | 'clozeText',
+        draft: DraftEditorCallbacks,
+        onClosed?: (returningToPanel: boolean) => void,
+    ): Promise<void> {
+        try {
+            await this.openField(card, field, undefined, undefined, onClosed, draft);
+        } catch (error) {
+            console.error('[fakecard] could not open the draft editor', error);
+            new Notice(ttf('Could not open the editor: {message}', { message: `${error}` }));
+            onClosed?.(false);
+        }
+    }
+
     private async openField(
         card: CardRecord,
         field: EditableField,
         line?: number,
         returnToPanel?: () => void,
         onClosed?: (returningToPanel: boolean) => void,
+        draft?: DraftEditorCallbacks,
     ): Promise<void> {
         const folder = this.folderPath;
         if (!(this.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
@@ -165,6 +203,8 @@ export class TempEditor {
             onClosed: onClosed ?? null,
             missingSeparatorNotified: false,
             missingStudyHeadingsNotified: false,
+            draft: draft ?? null,
+            cleanup: [],
         };
         this.sessions.set(path, session);
 
@@ -238,7 +278,8 @@ export class TempEditor {
                         : session.field === 'front' ? tt('Question') : tt('Answer'),
         });
 
-        if (session.field === 'clozeText') this.addClozeTools(bar, view, path);
+        this.addMetaTools(bar, session);
+        if (session.field === 'clozeText') this.addClozeTools(bar, view, path, session);
         if (session.field === 'qa') {
             bar.createSpan({
                 cls: 'fakecard-editor-hint',
@@ -270,8 +311,88 @@ export class TempEditor {
         session.header = bar;
     }
 
-    /** Wrap / new group / remove, acting on the editor's current selection. */
-    private addClozeTools(bar: HTMLElement, view: MarkdownView, path: string): void {
+    /** Deck and tags, so editing a card does not need the old modal. */
+    private addMetaTools(bar: HTMLElement, session: Session): void {
+        const deck = bar.createEl('select', {
+            cls: 'dropdown fakecard-editor-deck',
+            attr: {
+                'aria-label': tt('Deck'),
+                title: tt('Deck'),
+            },
+        });
+        const tags = bar.createEl('input', {
+            cls: 'fakecard-editor-tags',
+            attr: {
+                type: 'text',
+                'aria-label': tt('Tags'),
+                placeholder: tt('Tags'),
+                title: tt('Tags'),
+            },
+        });
+        tags.value = (session.card.tags ?? []).join(', ');
+
+        const option = deck.createEl('option');
+        option.value = session.card.deck || 'default';
+        option.textContent = session.card.deck || 'default';
+        deck.value = session.card.deck || 'default';
+
+        void this.plugin.store.loadDecks().then((decks) => {
+            if (!deck.isConnected) return;
+            const current = session.card.deck || 'default';
+            const names = decks.includes(current) ? decks : [current, ...decks];
+            deck.empty();
+            for (const name of names) {
+                const entry = deck.createEl('option');
+                entry.value = name;
+                entry.textContent = name;
+            }
+            deck.value = current;
+        }).catch(() => {
+            // Keep the current deck; the toolbar still works offline.
+        });
+
+        deck.addEventListener('change', () => {
+            session.card.deck = deck.value || 'default';
+            void this.saveMeta(session);
+        });
+        const readTags = (): void => {
+            session.card.tags = parseTags(tags.value);
+        };
+        tags.addEventListener('input', readTags);
+        tags.addEventListener('change', () => {
+            readTags();
+            void this.saveMeta(session);
+        });
+    }
+
+    /** Persist only deck/tags; the text has its own debounced writer. */
+    private async saveMeta(session: Session): Promise<void> {
+        if (session.draft) return;
+        const card = (await this.plugin.store.list()).find((entry) => entry.id === session.card.id);
+        if (!card) return;
+        const deck = session.card.deck || 'default';
+        const tags = session.card.tags ?? [];
+        let changed = false;
+        if (card.deck !== deck) {
+            card.deck = deck;
+            changed = true;
+        }
+        if (JSON.stringify(card.tags ?? []) !== JSON.stringify(tags)) {
+            card.tags = tags;
+            changed = true;
+        }
+        if (!changed) return;
+        card.updated = new Date().toISOString();
+        await this.plugin.store.save(card);
+    }
+
+    /** Wrap / new group / remove / move, acting on the editor's selection. */
+    private addClozeTools(
+        bar: HTMLElement,
+        view: MarkdownView,
+        path: string,
+        session: Session,
+    ): void {
         const select = bar.createEl('select', { cls: 'dropdown' });
 
         const fill = (keep?: number): void => {
@@ -320,8 +441,42 @@ export class TempEditor {
             fill(wanted);
         };
 
+        const applyMove = (
+            target: Editor,
+            result: ReturnType<typeof moveHolesToGroup>,
+            group: number,
+        ): void => {
+            confirmClozeGroupMove(this.app, result, group, () => {
+                if (result.edits.length > 0) {
+                    target.transaction({
+                        changes: result.edits.map((edit) => ({
+                            from: target.offsetToPos(edit.from),
+                            to: target.offsetToPos(edit.to),
+                            text: edit.text,
+                        })),
+                    });
+                }
+                target.setCursor(target.offsetToPos(result.caret));
+                fill(group);
+            });
+        };
+
+        const move = (group: number): void => {
+            const target = editor();
+            if (!target) return;
+            const { from, to, value } = read(target);
+            const result = moveHolesToGroup(value, from, to, group);
+            if (result.changed === 0) {
+                new Notice(tt('Put the cursor inside a cloze hole.'));
+                return;
+            }
+            applyMove(target, result, group);
+        };
+
         bar.createEl('button', { text: tt('Wrap selection') })
             .addEventListener('click', () => wrap(Number.parseInt(select.value, 10) || 1));
+        bar.createEl('button', { text: tt('Move hole to group') })
+            .addEventListener('click', () => move(Number.parseInt(select.value, 10) || 1));
         bar.createEl('button', { text: tt('New group') })
             .addEventListener('click', () => wrap('new'));
         bar.createEl('button', { text: tt('Remove cloze') })
@@ -343,6 +498,41 @@ export class TempEditor {
                 });
                 fill();
             });
+
+        const syncGroup = (): void => {
+            const target = editor();
+            if (!target) return;
+            const at = target.posToOffset(target.getCursor('from'));
+            const hole = parseCloze(target.getValue()).find((entry) => at >= entry.from && at <= entry.to);
+            if (hole) select.value = String(hole.group);
+        };
+        const onKeyDown = (event: KeyboardEvent): void => {
+            if (!event.altKey || event.ctrlKey || event.metaKey) return;
+            const focus = event.target as HTMLElement | null;
+            if (!focus || !view.containerEl.contains(focus)) return;
+            // The same bar now holds deck/tags controls; their own keyboard
+            // use must not move a cloze behind them.
+            if (focus.closest('input, select, textarea')) return;
+            const match = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)
+                ?? /^([1-9])$/.exec(event.key);
+            if (!match) return;
+            const target = editor();
+            if (!target) return;
+            const { from, to, value } = read(target);
+            const group = Number(match[1]);
+            const result = wrapOrMoveSelectionToGroup(value, from, to, group);
+            if (result.changed === 0) return;
+            event.preventDefault();
+            applyMove(target, result, group);
+        };
+        view.containerEl.addEventListener('keyup', syncGroup);
+        view.containerEl.addEventListener('mouseup', syncGroup);
+        view.containerEl.addEventListener('keydown', onKeyDown, true);
+        session.cleanup.push(() => {
+            view.containerEl.removeEventListener('keyup', syncGroup);
+            view.containerEl.removeEventListener('mouseup', syncGroup);
+            view.containerEl.removeEventListener('keydown', onKeyDown, true);
+        });
     }
 
     /**
@@ -448,6 +638,21 @@ export class TempEditor {
         const text = raw.replace(/\r\n/g, '\n');
         const { field } = session;
 
+        // A child draft has no stored card to update: hand the text back and
+        // let the caller create the child only when the split closes.
+        if (session.draft) {
+            if (field === 'qa' && !splitQa(text)) {
+                if (!session.missingSeparatorNotified) {
+                    session.missingSeparatorNotified = true;
+                    new Notice(tt('The Q&A divider is missing; the answer was not saved.'));
+                }
+                return;
+            }
+            session.missingSeparatorNotified = false;
+            await session.draft.onText(text, final);
+            return;
+        }
+
         // The card may have moved on since the split opened (rated in another
         // pane, synced from elsewhere). Write into the stored copy, never into
         // the snapshot, or an old FSRS state would come back with the text.
@@ -538,6 +743,8 @@ export class TempEditor {
         this.app.vault.offref(session.deleteRef);
         this.app.vault.offref(session.renameRef);
         if (session.layoutRef) this.app.workspace.offref(session.layoutRef);
+        for (const dispose of session.cleanup) dispose();
+        session.cleanup.length = 0;
         session.header?.remove();
         const shell = session.shell;
         if (shell) {
@@ -562,6 +769,9 @@ export class TempEditor {
             }
         }
         if (text !== null) await this.apply(session, text.trim(), true);
+        // Tags are also committed on change; this catches the case where the
+        // split closes while the tags input still has focus.
+        await this.saveMeta(session);
         if (removeFile && live) {
             // Drop the view before the scratch file disappears. Obsidian's
             // delete handler still walks the view's parents; trashing a file

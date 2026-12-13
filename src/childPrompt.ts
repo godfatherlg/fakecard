@@ -22,6 +22,8 @@ export class ChildCardPromptModal extends Modal {
         private stats: { reviews: number; mixed: number } | null = null,
         /** Called when the dialog is dismissed without starting the child flow. */
         private onCancel?: () => void,
+        /** True when this rating just crossed the threshold. */
+        private qualified = false,
     ) {
         super(app);
     }
@@ -36,7 +38,9 @@ export class ChildCardPromptModal extends Modal {
             text: tt('A child card pauses this card and replaces it while you study a simpler version you write yourself - a smaller question, a shorter cloze. When every child card graduates, this card comes back on its normal schedule.'),
         });
         contentEl.createEl('p', {
-            text: tt('It is meant for cards that keep failing. This one has not reached the threshold yet, so the button is not highlighted.'),
+            text: this.qualified
+                ? tt('This card just crossed the failing threshold. Build a child card now while the miss is still fresh?')
+                : tt('It is meant for cards that keep failing. This one has not reached the threshold yet, so the button is not highlighted.'),
         });
         contentEl.createEl('p', {
             cls: 'fakecard-child-prompt-score',
@@ -60,7 +64,10 @@ export class ChildCardPromptModal extends Modal {
 
         const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
         buttons.createEl('button', { text: tt('Cancel') }).addEventListener('click', () => this.close());
-        const confirm = buttons.createEl('button', { cls: 'mod-cta', text: tt('Continue') });
+        const confirm = buttons.createEl('button', {
+            cls: 'mod-cta',
+            text: this.qualified ? tt('Build child card') : tt('Continue'),
+        });
         confirm.addEventListener('click', () => {
             this.confirmed = true;
             this.close();

@@ -2,7 +2,8 @@ import { App, Modal, Notice, Setting } from 'obsidian';
 import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import type { CardRecord } from './card';
 import type FakeCardPlugin from '../main';
-import { clozeGroups, holeAnswer, holeHint, renderClozeHtml, unwrapSelection, withHoleHint, wrapBlockLines, wrapSelection } from './cloze';
+import { clozeGroups, holeAnswer, holeHint, moveHolesToGroup, renderClozeHtml, unwrapSelection, withHoleHint, wrapBlockLines, wrapOrMoveSelectionToGroup, wrapSelection } from './cloze';
+import { confirmClozeGroupMove } from './clozeGroupPrompt';
 import { closeHintEditor, openHintEditor } from './hintEditor';
 import { openNewDeckModal } from './deckPrompt';
 import { FieldPreview } from './fieldPreview';
@@ -107,6 +108,23 @@ export class ClozePanelModal extends Modal {
             }, 300);
         });
         bindAutoSize(this.textarea);
+
+        // Alt+1..9 moves the hole under the cursor to that group; on a plain
+        // selection it wraps the selected text into that group instead. Only
+        // claim the key when there is something to change.
+        this.textarea.addEventListener('keydown', (event: KeyboardEvent) => {
+            if (!event.altKey || event.ctrlKey || event.metaKey) return;
+            const match = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)
+                ?? /^([1-9])$/.exec(event.key);
+            if (!match) return;
+            const from = this.textarea.selectionStart;
+            const to = this.textarea.selectionEnd;
+            const group = Number(match[1]);
+            const result = wrapOrMoveSelectionToGroup(this.textarea.value, from, to, group);
+            if (result.changed === 0) return;
+            event.preventDefault();
+            this.applyGroupMove(result, group);
+        });
 
         // Ctrl/Cmd+Z undoes the whole panel state (text + groups), Shift+Z redoes.
         this.contentEl.addEventListener('keydown', (event: KeyboardEvent) => {
@@ -241,6 +259,9 @@ export class ClozePanelModal extends Modal {
                 this.rebuildGroupOptions(next);
                 this.groupSelect.value = String(next);
             });
+
+        toolbar.createEl('button', { text: tt('Move hole to group') })
+            .addEventListener('click', () => this.moveCurrentHoleToGroup(this.currentGroup()));
 
         wrapButton = toolbar.createEl('button', { text: tt('Wrap selection') });
         wrapButton.addEventListener('click', () => this.wrapSelection());
@@ -522,6 +543,31 @@ export class ClozePanelModal extends Modal {
             this.history.push(this.text);
         });
     };
+
+    private moveCurrentHoleToGroup(group: number): void {
+        const result = moveHolesToGroup(
+            this.textarea.value,
+            this.textarea.selectionStart,
+            this.textarea.selectionEnd,
+            group,
+        );
+        if (result.changed === 0) {
+            new Notice(tt('Put the cursor inside a cloze hole.'));
+            return;
+        }
+        this.applyGroupMove(result, group);
+    }
+
+    private applyGroupMove(result: ReturnType<typeof moveHolesToGroup>, group: number): void {
+        confirmClozeGroupMove(this.app, result, group, () => {
+            this.textarea.value = result.text;
+            this.text = result.text;
+            this.textarea.setSelectionRange(result.caret, result.caret);
+            this.rebuildGroupOptions(group);
+            this.preview.show(this.text);
+            this.history.push(this.text);
+        });
+    }
 
     private wrapSelection(): void {
         const from = this.textarea.selectionStart;

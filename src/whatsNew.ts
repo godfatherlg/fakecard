@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.88';
+export const WHATS_NEW_VERSION = '1.0.89';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'List generation now defaults to one independent card per item. Grouped c1/c2/c3 texts and the one-card-per-group behavior remain available as explicit choices in menus and the new-card dialog. A successful answer-panel copy now closes the panel.',
-        zh: '列表生成默认每个列表项一张独立卡；需要时可在菜单和新建卡片里明确选择分组 c1/c2/c3，每组各一张复习卡。作答面板复制成功后会直接关闭。',
+        en: 'New Q&A and grouped cloze cards, including the New card entries, now open in a temporary Markdown editor with live preview. Close the split to save; the toolbar also carries the deck picker and tags field.',
+        zh: '新建 Q&A、分组填空以及“新建卡片”里的对应入口，现在都会打开带实时预览的临时 Markdown 编辑器；关闭分栏时保存，工具栏里还能选牌组和填标签。',
+    },
+    {
+        en: 'With plain text selected, Alt+1..9 wraps it into that cloze group. Existing holes and image masks still move between groups with the same keys, with a confirmation before a new or emptied group changes its review cards.',
+        zh: '选中普通文字后按 Alt+1..9 会直接包成对应挖空组；已有挖空和图片遮罩仍用同一组快捷键改组，新组或空组影响复习卡时会先确认。',
+    },
+    {
+        en: 'A card that just crossed the failing threshold after a rating now offers a child card immediately, instead of waiting for its next appearance. Child drafts inherit the parent tags and use the selected deck and tags.',
+        zh: '评分后刚跨过失败阈值的卡片会立即询问是否创建子卡，不用等下次出现；子卡草稿会继承父卡标签，并使用工具栏选定的牌组和标签。',
     },
 ];
 

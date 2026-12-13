@@ -3,11 +3,11 @@ import { App, Menu, Modal, Notice } from 'obsidian';
 import type { CardRecord } from './card';
 import { ChildCardPromptModal } from './childPrompt';
 import { childScore, isGraduatable } from './childStreak';
-import { ClozePanelModal } from './clozePanel';
+import { clozeGroups } from './cloze';
 import { ImagePanelModal } from './imagePanel';
+import { joinQa, splitQa } from './qaDoc';
 import { tt } from './i18n';
 import { setFakecardTooltip } from './ui';
-import { QaPanelModal } from './qaPanel';
 import type FakeCardPlugin from '../main';
 
 /**
@@ -61,6 +61,41 @@ export class ReviewChildCards {
 
         button.addClass('is-armed');
         setFakecardTooltip(button, tt('This card keeps failing - build a child card now'));
+    }
+
+    /** Failing score before a rating, used to detect a fresh threshold crossing. */
+    async score(card: CardRecord): Promise<number> {
+        return this.failingScore(card);
+    }
+
+    /**
+     * Offer a child card at the moment the rating pushes the card over the
+     * threshold. Showing it next time it comes up is a round too late.
+     */
+    async offerAfterRating(parent: CardRecord, beforeScore: number): Promise<void> {
+        if (!this.plugin.settings.childCardsEnabled || parent.childOf) return;
+        const target = Math.max(1, this.plugin.settings.childHardStreak);
+        const afterScore = await this.failingScore(parent);
+        if (beforeScore >= target || afterScore < target) return;
+
+        this.setBusy(true);
+        const logs = await this.plugin.reviews.recentForCard(parent.id, 100, 730);
+        const stats = {
+            reviews: logs.length,
+            mixed: logs.filter((log) => log.mixed).length,
+        };
+        new ChildCardPromptModal(
+            this.app,
+            afterScore,
+            target,
+            () => this.chooseType(parent, {
+                x: window.innerWidth / 2,
+                y: window.innerHeight / 2,
+            }),
+            stats,
+            () => this.finishBusy(),
+            true,
+        ).open();
     }
 
     /**
@@ -176,32 +211,68 @@ export class ReviewChildCards {
             return;
         }
 
-        if (type === 'cloze') {
-            const seed = parent.type === 'cloze' && parent.clozeText
-                ? parent.clozeText
-                : parent.back;
-            this.openBusyModal(new ClozePanelModal(
-                this.app,
-                this.plugin,
-                parent.source.path,
-                undefined,
-                seed,
-                onSaved,
-                parent.id,
-            ));
-            return;
-        }
+        const now = new Date().toISOString();
+        const id = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const base: CardRecord = {
+            id,
+            type,
+            deck: parent.deck,
+            front: parent.front,
+            back: parent.back,
+            source: { ...parent.source },
+            tags: [...(parent.tags ?? [])],
+            created: now,
+            updated: now,
+            childOf: parent.id,
+        };
+        const seed = type === 'cloze'
+            ? (parent.type === 'cloze' && parent.clozeText ? parent.clozeText : parent.back)
+            : joinQa(parent.front, parent.back);
+        const draft = type === 'cloze'
+            ? { ...base, clozeText: seed, front: '', back: seed } as CardRecord
+            : base;
+        new Notice(tt('Edit in Markdown; close the split to create the child card.'));
 
-        this.openBusyModal(new QaPanelModal(
-            this.app,
-            this.plugin,
-            parent.source.path,
-            undefined,
-            parent.back,
-            onSaved,
-            parent.front,
-            parent.id,
-        ));
+        void this.plugin.tempEdit.openDraft(
+            draft,
+            type === 'qa' ? 'qa' : 'clozeText',
+            {
+                onText: async (text, final) => {
+                    if (!final) return;
+                    if (text.trim() === seed.trim()) {
+                        new Notice(tt('No changes - child card was not created.'));
+                        return;
+                    }
+                    if (type === 'qa') {
+                        const parts = splitQa(text);
+                        if (!parts) return;
+                        draft.front = parts.front;
+                        draft.back = parts.back;
+                        if (await this.plugin.store.save(draft)) onSaved();
+                        return;
+                    }
+
+                    if (clozeGroups(text).length === 0) {
+                        new Notice(tt('No mask found - wrap some text in {{c1::...}} first.'));
+                        return;
+                    }
+                    const cards = this.plugin.createClozeCards(
+                        text,
+                        parent.source.path,
+                        undefined,
+                        draft.deck,
+                    );
+                    let saved = 0;
+                    for (const card of cards) {
+                        card.childOf = parent.id;
+                        card.tags = [...draft.tags];
+                        if (await this.plugin.store.save(card)) saved++;
+                    }
+                    if (saved > 0) onSaved();
+                },
+            },
+            () => this.finishBusy(),
+        );
     }
 
     /**

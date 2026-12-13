@@ -753,6 +753,12 @@ export class ReviewView extends ItemView {
             new Notice(tt('This card was reviewed in the last 24 hours; this session is practice only.'));
             return;
         }
+        const checkChildOffer = rating <= Rating.Hard
+            && !card.childOf
+            && !this.consolidation
+            && !this.ahead
+            && this.plugin.settings.childCardsEnabled;
+        const childScoreBefore = checkChildOffer ? await this.childCards.score(card) : 0;
         // A rating ends the card: stop a clip that is still playing and let its
         // final listening time reach the answer budget before scoring.
         if (this.audioStrip?.isPlaying()) {
@@ -849,6 +855,13 @@ export class ReviewView extends ItemView {
         }
 
         this.undoStack.push(entry);
+
+        // Offer the child card while the miss is still fresh, not only when the
+        // card comes up again. `offerAfterRating` ignores a score that was
+        // already over the threshold before this rating.
+        if (checkChildOffer) {
+            void this.childCards.offerAfterRating(card, childScoreBefore);
+        }
 
         // One consolidation card is enough per visit: return to the stats page
         // so the next choice can be made there without overwriting a normal

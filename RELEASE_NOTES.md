@@ -1,41 +1,41 @@
-# 1.0.88
+# 1.0.89
 
 ## 中文
 
-这一版统一了列表建卡逻辑，并让作答复制成功后直接关闭面板。
+这一版把新建文字卡统一到临时 Markdown，并补上牌组/标签控件和快捷键改组。
 
-- 列表自动生成默认每个列表项一张独立卡；
-- 每张独立卡只带自己的文本、自己的 ID 和独立调度；
-- 需要时可用明确的分组入口：一份填空文本 c1/c2/c3，每组一张复习卡；
-- 分组卡共享同一段文本和 `clozeGroupId`；
-- 右键、选中生成、整篇笔记生成、统计页新建都提供独立/分组两种入口；
-- 作答面板复制成功后自动关闭，不再弹“已复制到剪贴板”；
-- 图片或富文本复制失败时保留面板并提示。
+- 从选中文本新建 Q&A、分组填空，以及“新建卡片”里的对应入口，现在都会打开临时 Markdown 编辑器，带实时预览、链接、公式和嵌入；
+- 临时 Markdown 工具栏新增牌组下拉框和标签输入：已有卡可直接修改，新建草稿关闭时把选择带入卡片；
+- 选中普通文字按 `Alt+1` 到 `Alt+9` 会直接包成对应挖空组；已有挖空仍用同一组快捷键改组；
+- 图片遮罩也支持 `Alt+1` 到 `Alt+9` 改组；移动到新组或导致旧组变空时，会先说明对复习卡的影响再确认；
+- 评分后刚跨过失败阈值的卡片会立即询问是否创建子卡，不用等下次出现；
+- 子卡草稿继承父卡标签，并可使用工具栏选定的牌组和标签；
+- 新建卡类型提示更新为打开编辑器，不再指向旧的手动面板。
 
 **请测试**
 
-1. 右键选中三行高亮列表，使用“新建独立填空卡”，确认预览 3 张卡；
-2. 再使用“新建分组填空卡”，确认 c1/c2/c3 每组一张卡，共享同一段文本；
-3. 从整篇笔记和选中行分别试一次默认生成与分组生成；
-4. 统计页“新建卡片”里确认出现独立和分组两个填空入口；
-5. 点“完成并复制到剪贴板”，确认成功后面板关闭，失败时面板保留。
+1. 从选中文本新建 Q&A、分组填空，确认打开的是临时 Markdown 编辑器，关闭后正确落库；
+2. 在临时编辑器工具栏改牌组和标签，确认已有卡保存，新建卡带入；
+3. 选中普通文字按 `Alt+2`，确认变成 `{{c2::...}}`；再对已有挖空按 `Alt+1`，确认改组；
+4. 在图片卡里选中遮罩按 `Alt+3`，确认改组并出现新组提示；
+5. 让一张卡这次评分后跨过失败阈值，确认当场出现子卡提示。
 
 ## English
 
-This release unifies list card creation and closes the answer-copy panel after a successful copy.
+This release unifies text-card creation in temporary Markdown and adds deck/tag controls plus group shortcuts.
 
-- Automatic list generation now defaults to one independent card per list item;
-- Each independent card carries only its own text, ID and schedule;
-- Grouped generation remains available explicitly: one cloze text with c1/c2/c3, one review card per group;
-- Grouped cards share the same text and `clozeGroupId`;
-- Right-click, selection generation, whole-note generation and the stats "New card" dialog all expose independent/grouped entries;
-- The answer panel closes after a successful copy, with no "copied" notice;
-- If image or rich-text copying fails, the panel stays open and explains why.
+- New Q&A and grouped cloze cards, including the corresponding New card entries, now open in a temporary Markdown editor with live preview, links, math, and embeds;
+- The temporary Markdown toolbar now includes a deck picker and a tags field: existing cards can be changed there, and new drafts carry the selections into the card when the split closes;
+- With plain text selected, `Alt+1` to `Alt+9` wraps it into that cloze group; existing holes still move between groups with the same keys;
+- Image masks also support group moves with `Alt+1` to `Alt+9`; moving into a new group or emptying an old one explains the effect on review cards before applying;
+- A card that just crossed the failing threshold after a rating now offers a child card immediately, instead of waiting for its next appearance;
+- Child-card drafts inherit the parent tags and use the deck and tags selected in the toolbar;
+- The New card hint now points to the editor instead of the old manual panel.
 
 **Please test**
 
-1. Right-click a three-line highlighted list and choose independent cloze; confirm three preview cards;
-2. Then choose grouped cloze; confirm c1/c2/c3 produce one card each and share the text;
-3. Try default and grouped generation from both the whole note and a selection;
-4. Confirm both cloze entries appear in the stats "New card" dialog;
-5. Copy from the answer panel: it should close on success and stay open on failure.
+1. Create Q&A and grouped cloze cards from a selection; confirm the temporary Markdown editor opens and the cards are saved when it closes;
+2. Change deck and tags in the temporary editor toolbar; confirm existing cards save and new cards inherit them;
+3. Select plain text and press `Alt+2`; confirm it becomes `{{c2::...}}`, then press `Alt+1` on an existing hole and confirm it moves;
+4. Select masks in an image card and press `Alt+3`; confirm the group move and the new-group confirmation;
+5. Make a card cross the failing threshold on this rating; confirm the child-card prompt appears immediately.

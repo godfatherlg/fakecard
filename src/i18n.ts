@@ -773,10 +773,16 @@ const UI_ZH: Record<string, string> = {
 
     // Child card prompt.
     'Build a child card?': '新建一张子卡？',
+    'Edit in Markdown; close the split to create the child card.':
+        '在 Markdown 编辑器中修改；关闭分栏后会创建子卡。',
+    'No changes - child card was not created.': '没有修改，未创建子卡。',
     'A child card pauses this card and replaces it while you study a simpler version you write yourself - a smaller question, a shorter cloze. When every child card graduates, this card comes back on its normal schedule.':
         '子卡会暂停这张卡片，在你学习自己写的更简单版本（更小的问题、更短的填空）期间替代它。所有子卡毕业后，这张卡会按正常排程恢复。',
     'It is meant for cards that keep failing. This one has not reached the threshold yet, so the button is not highlighted.':
         '它用于反复出错的卡片。这张卡还没达到阈值，所以按钮没有高亮。',
+    'This card just crossed the failing threshold. Build a child card now while the miss is still fresh?':
+        '这张卡刚刚跨过失败阈值。趁这次错误还新鲜，现在要建一张子卡吗？',
+    'Build child card': '建立子卡',
     'Recent failing score: {score} / {target}': '最近的失败分：{score} / {target}',
     'Each Hard or Again raises the score, any Good or Easy resets it. You can lower the threshold in Settings.':
         '每次 Hard 或 Again 都会提高分数，任意 Good 或 Easy 会清零。可在设置中降低阈值。',
@@ -880,6 +886,15 @@ const UI_ZH: Record<string, string> = {
     'Anki cloze format: {{c1::answer}} hides "answer" in group 1. Append ::note to show a note while hidden, e.g. {{c1::answer::dose}}. Select text and press "Wrap" to create a mask; use "New group" to create c2, c3 ...':
         'Anki 填空格式：{{c1::答案}} 会把「答案」藏在第 1 组。在后面加 ::注释 可在挖空时显示提示，例如 {{c1::答案::剂量}}。选中文字后按「包裹」即可挖空；用「新建分组」可创建 c2、c3 ……',
     'Wrap selection': '包裹选中',
+    'Move hole to group': '移动到分组',
+    'Put the cursor inside a cloze hole.': '请把光标放到一个挖空里面。',
+    'Move': '移动',
+    'c{group} is a new group; a new review card will be created without learning history.':
+        'c{group} 是新分组，会新建一张没有学习历史的复习卡。',
+    'c{groups} will have no holes left; its review card will be removed and backed up.':
+        'c{groups} 会变成空组，它的复习卡会被移除并备份。',
+    'c{groups} will have no masks left; its review card will be removed on save.':
+        'c{groups} 会变成空组，保存时它的复习卡会被移除。',
     'Remove cloze': '移除挖空',
     'Select some text first.': '请先选中一些文字。',
     'No list with ==highlights== found.': '没有找到带 ==高亮== 的列表。',
@@ -955,12 +970,13 @@ const UI_ZH: Record<string, string> = {
         '剪贴板里没有图片 - 按 Ctrl/Cmd+V 或选择一个文件。',
     'Could not import that image.': '无法导入那张图片。',
     'Draw at least one rectangle first.': '请先画至少一个矩形。',
+    'Saved {count} card(s).': '已保存 {count} 张卡片。',
     'Saved {count} image card(s).': '已保存 {count} 张图片卡。',
     'Could not save the image cards. Nothing was saved - try again.': '图片卡保存失败，本次写入已回滚，请重试。',
     'Could not save the image cards. {count} card(s) from this attempt may still be there - check Browse before retrying.': '图片卡保存失败，本次有 {count} 张可能已经留下，重试前请先在浏览页确认。',
 
     // New card menus and generated-card preview.
-    'Pick a card type. The manual panel opens next.': '选择卡片类型，随后会打开手动编辑面板。',
+    'Pick a card type. The editor opens next.': '选择卡片类型，随后会打开编辑器。',
     'Question on the front, answer on the back.': '正面问题，背面答案。',
     'Anki {{c1::...}} masks, one or more groups.': 'Anki 风格的 {{c1::...}} 挖空，可有一个或多个分组。',
     'Cloze: independent list items': '填空：列表项独立成卡',

@@ -1,9 +1,9 @@
 import { App, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TAbstractFile, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
 import type { CardImage, CardRecord } from './src/card';
 import { clozeGroups, highlightToCloze, renderCloze, selectionToClozeText } from './src/cloze';
-import { ClozePanelModal } from './src/clozePanel';
 import { MapPanelModal } from './src/mapPanel';
 import { outlineGroups, parseOutline } from './src/outline';
+import { splitQa } from './src/qaDoc';
 import type { ExamPlanConfig } from './src/examPlan';
 import { buildExamPlan as buildExamPlanImpl, legacyExamPlan } from './src/examPlan';
 import { tt, ttf } from './src/i18n';
@@ -19,7 +19,6 @@ import {
     exportCards as exportCardsImpl,
     exportCardsCsv as exportCardsCsvImpl,
 } from './src/maintenance';
-import { QaPanelModal } from './src/qaPanel';
 import { buildQueueCounts } from './src/queue';
 import { ReviewView, REVIEW_VIEW_TYPE } from './src/reviewView';
 import { BrowseView, BROWSE_VIEW_TYPE } from './src/browseView';
@@ -935,9 +934,78 @@ export default class FakeCardPlugin extends Plugin {
         else this.openIndependentClozeFromSelection(selection, view.file.path);
     }
 
-    private openQaCardFromSelection(selection: string, sourcePath: string): void {
+    openQaCardFromSelection(selection: string, sourcePath: string): void {
         const { front, back } = splitHeadingSelection(selection);
-        new QaPanelModal(this.app, this, sourcePath, undefined, back, undefined, front).open();
+        this.openTextCardDraft('qa', sourcePath, front, back, '');
+    }
+
+    /**
+     * New text cards open in the same scratch Markdown split as an existing
+     * card, so links, math and live preview look like the review screen. The
+     * card is created when the split closes; until then there is no card.
+     */
+    private openTextCardDraft(
+        field: 'qa' | 'clozeText',
+        sourcePath: string,
+        front: string,
+        back: string,
+        clozeText: string,
+    ): void {
+        const now = new Date().toISOString();
+        const draft: CardRecord = {
+            id: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            type: field === 'qa' ? 'qa' : 'cloze',
+            deck: this.settings.defaultDeck || 'default',
+            front,
+            back,
+            clozeText,
+            source: { path: sourcePath },
+            tags: [],
+            created: now,
+            updated: now,
+        };
+        let saved = false;
+
+        void this.tempEdit.openDraft(draft, field, {
+            onText: async (text, final) => {
+                if (!final || saved) return;
+
+                if (field === 'qa') {
+                    const parts = splitQa(text);
+                    if (!parts || !parts.front || !parts.back) {
+                        new Notice(tt('Both the question and the answer are required.'));
+                        return;
+                    }
+                    const card = this.createQaCard(
+                        parts.front,
+                        parts.back,
+                        sourcePath,
+                        draft.deck,
+                    );
+                    card.tags = [...draft.tags];
+                    if (!await this.store.save(card)) return;
+                    saved = true;
+                    new Notice(tt('Card saved.'));
+                    return;
+                }
+
+                if (clozeGroups(text).length === 0) {
+                    new Notice(tt('No mask found - wrap some text in {{c1::...}} first.'));
+                    return;
+                }
+                const cards = this.createClozeCards(text, sourcePath, undefined, draft.deck);
+                let made = 0;
+                for (const card of cards) {
+                    card.tags = [...draft.tags];
+                    if (await this.store.save(card)) made++;
+                }
+                if (made === 0) return;
+                saved = true;
+                new Notice(made === 1
+                    ? tt('Card saved.')
+                    : ttf('Saved {count} card(s).', { count: made }));
+            },
+        });
     }
 
     /** One card per list item; the common generation path. */
@@ -956,13 +1024,13 @@ export default class FakeCardPlugin extends Plugin {
 
     /** One cloze text with c1/c2/c3 groups; each group becomes a card. */
     openGroupedClozeFromSelection(selection: string, sourcePath: string): void {
-        new ClozePanelModal(
-            this.app,
-            this,
+        this.openTextCardDraft(
+            'clozeText',
             sourcePath,
-            undefined,
+            '',
+            '',
             selectionToClozeText(selection),
-        ).open();
+        );
     }
 
     /**
@@ -1431,7 +1499,7 @@ class CardTypeModal extends Modal {
         const { contentEl } = this;
         contentEl.empty();
         contentEl.createEl('h2', { text: tt('New card') });
-        contentEl.createEl('p', { cls: 'fakecard-help', text: tt('Pick a card type. The manual panel opens next.') });
+        contentEl.createEl('p', { cls: 'fakecard-help', text: tt('Pick a card type. The editor opens next.') });
 
         const list = contentEl.createDiv({ cls: 'fakecard-preview' });
 
@@ -1445,8 +1513,7 @@ class CardTypeModal extends Modal {
 
         row(tt('Q&A'), tt('Question on the front, answer on the back.'), () => {
             this.close();
-            const { front, back } = splitHeadingSelection(this.selectionText);
-            new QaPanelModal(this.app, this.plugin, this.sourcePath, undefined, back, undefined, front).open();
+            this.plugin.openQaCardFromSelection(this.selectionText, this.sourcePath);
         });
 
         row(

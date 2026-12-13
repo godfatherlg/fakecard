@@ -2320,6 +2320,18 @@ body.theme-dark .fakecard-image-mask-label {
   font-size: 0.78em;
 }
 
+.fakecard-editor-toolbar .fakecard-editor-deck {
+  max-width: 10em;
+}
+
+.fakecard-editor-toolbar .fakecard-editor-tags {
+  height: 24px;
+  min-width: 7em;
+  max-width: 14em;
+  padding: 0 6px;
+  font-size: 0.78em;
+}
+
 .fakecard-card-view {
   background: var(--background-secondary);
   padding: 10px 12px;

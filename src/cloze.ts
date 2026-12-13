@@ -44,6 +44,148 @@ export function clozeGroups(text: string): number[] {
     return Array.from(groups).sort((a, b) => a - b);
 }
 
+export interface ClozeGroupMove {
+    text: string;
+    /** Caret after the move, in offsets. */
+    caret: number;
+    /** How many holes actually changed group. */
+    changed: number;
+    /** The target group did not exist before this move. */
+    newGroup: boolean;
+    /** Old groups whose last hole was moved away. */
+    emptiedGroups: number[];
+    /** Token replacements, for an editor that wants to preserve undo. */
+    edits: Array<{ from: number; to: number; text: string }>;
+}
+
+/**
+ * Move the hole(s) under the cursor/selection to another group.
+ *
+ * A cursor inside a hole selects that hole; a non-empty selection moves every
+ * hole it overlaps. Group numbers are not renumbered - other cards may still
+ * own them - but the caller is told which old groups became empty.
+ */
+export function moveHolesToGroup(
+    text: string,
+    from: number,
+    to: number,
+    group: number,
+): ClozeGroupMove {
+    const target = Math.max(1, Math.floor(group));
+    const holes = parseCloze(text);
+    const selected = from === to
+        ? holes.filter((hole) => from >= hole.from && from <= hole.to).slice(0, 1)
+        : holes.filter((hole) => hole.to > from && hole.from < to);
+    if (selected.length === 0) {
+        return {
+            text,
+            caret: to,
+            changed: 0,
+            newGroup: !clozeGroups(text).includes(target),
+            emptiedGroups: [],
+            edits: [],
+        };
+    }
+
+    const before = new Map<number, number>();
+    for (const hole of holes) before.set(hole.group, (before.get(hole.group) ?? 0) + 1);
+    const selectedByGroup = new Map<number, number>();
+    for (const hole of selected) {
+        selectedByGroup.set(hole.group, (selectedByGroup.get(hole.group) ?? 0) + 1);
+    }
+    const emptiedGroups = Array.from(selectedByGroup.entries())
+        .filter(([oldGroup, count]) => oldGroup !== target && before.get(oldGroup) === count)
+        .map(([oldGroup]) => oldGroup);
+
+    const edits: Array<{ from: number; to: number; text: string }> = [];
+    let changed = 0;
+    let caret = to;
+    let next = text;
+    for (const hole of [...selected].sort((a, b) => b.from - a.from)) {
+        if (hole.group === target) continue;
+        const token = text.slice(hole.from, hole.to);
+        const replacement = token.replace(/^\{\{c\d+::/, `{{c${target}::`);
+        edits.push({ from: hole.from, to: hole.to, text: replacement });
+        next = next.slice(0, hole.from) + replacement + next.slice(hole.to);
+        if (hole.from < to) caret += replacement.length - token.length;
+        changed++;
+    }
+    edits.sort((a, b) => a.from - b.from);
+    return {
+        text: next,
+        caret: Math.max(0, Math.min(next.length, caret)),
+        changed,
+        newGroup: !before.has(target),
+        emptiedGroups,
+        edits,
+    };
+}
+
+/**
+ * Alt+1..9 on a plain selection wraps it into that group; on an existing hole
+ * it moves the hole. A selection that overlaps a hole is never wrapped again,
+ * so repeatedly pressing a digit cannot nest `{{c1::{{c2::...}}}}`.
+ */
+export function wrapOrMoveSelectionToGroup(
+    text: string,
+    from: number,
+    to: number,
+    group: number,
+): ClozeGroupMove {
+    const target = Math.max(1, Math.floor(group));
+    const holes = parseCloze(text);
+    const overlapsHole = holes.some((hole) => (from === to
+        ? from >= hole.from && from <= hole.to
+        : hole.to > from && hole.from < to));
+    if (overlapsHole) return moveHolesToGroup(text, from, to, target);
+
+    const selected = text.slice(from, to);
+    const newGroup = !clozeGroups(text).includes(target);
+    if (from === to || selected.trim().length === 0) {
+        return {
+            text,
+            caret: to,
+            changed: 0,
+            newGroup,
+            emptiedGroups: [],
+            edits: [],
+        };
+    }
+
+    if (selected.includes('\n')) {
+        const block = wrapBlockLines(text, from, to, target);
+        const replacement = text.slice(block.from, block.to);
+        if (block.text === replacement) {
+            return {
+                text,
+                caret: to,
+                changed: 0,
+                newGroup,
+                emptiedGroups: [],
+                edits: [],
+            };
+        }
+        return {
+            text: block.text,
+            caret: block.from + block.text.length,
+            changed: 1,
+            newGroup,
+            emptiedGroups: [],
+            edits: [{ from: block.from, to: block.to, text: block.text }],
+        };
+    }
+
+    const wrapped = wrapSelection(text, from, to, target);
+    return {
+        text: wrapped.text,
+        caret: wrapped.caret,
+        changed: 1,
+        newGroup,
+        emptiedGroups: [],
+        edits: [{ from, to, text: wrapped.text.slice(from, wrapped.caret) }],
+    };
+}
+
 /**
  * Front side: holes in `hidden` become [___], every other hole shows its text
  * without the token. `'all'` hides every group.
