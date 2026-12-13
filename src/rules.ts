@@ -1,4 +1,4 @@
-import { highlightToCloze, renderCloze } from './cloze';
+import { clozeGroups, highlightToCloze, renderCloze, selectionToClozeText } from './cloze';
 
 /**
  * Card generation rules.
@@ -12,13 +12,13 @@ import { highlightToCloze, renderCloze } from './cloze';
  *   Back  = the heading + everything until the next heading of the same or a
  *           higher level.
  *
- * Cloze - one LIST BLOCK is one card:
+ * Cloze - one LIST ITEM is one card:
  *   - 解表剂：==麻黄==、桂枝
  *   - 主治：==外感风寒==
  *
- *   Every ==highlight== in the block becomes a hole in GROUP 1 - the whole
- *   list is one group by default, exactly how AI generation should behave.
- *   Re-grouping happens later in the manual panel.
+ *   Each item with a highlight becomes its own card, so one list entry is one
+ *   question. Holes inside that item share GROUP 1; grouping a single item
+ *   further happens later in the manual panel.
  */
 
 /**
@@ -45,6 +45,10 @@ export interface CardDraft {
     back: string;
     /** Anki-format cloze body ({{c1::...}}), only for cloze drafts. */
     clozeText?: string;
+    /** Grouped mode: the group this draft represents. */
+    clozeGroup?: number;
+    /** Grouped mode: shared by every group cut from the same text. */
+    clozeGroupId?: string;
     /** Heading the draft came from, when generated from a marked heading. */
     heading?: string;
     /** Original source text (for "sync back to the note"). */
@@ -52,6 +56,12 @@ export interface CardDraft {
     /** Human-readable origin, used in the preview list. */
     origin: string;
 }
+
+/**
+ * Item mode makes each list item independent; grouped mode keeps one cloze
+ * text and produces one draft (one review card) per c-group.
+ */
+export type ClozeSplitMode = 'items' | 'groups';
 
 /** Inclusive line range, for "generate from selection". */
 export interface LineRange {
@@ -118,20 +128,25 @@ export function extractMarkedHeadings(
 }
 
 /**
- * Cloze drafts from highlighted blocks.
+ * Cloze drafts from highlighted list items and paragraphs.
  *
- * A contiguous list block with at least one ==highlight== becomes one card;
- * every highlight in the block goes into group 1 (a single group). The manual
- * panel is where groups get split.
+ * Each list item with at least one ==highlight== becomes its own card. Every
+ * highlight inside that item goes into group 1 (a single group); the manual
+ * panel is where that item gets split further if needed.
  *
  * A list item may continue on indented lines. Those lines are part of the item
  * and must be read too, otherwise a multiline highlight that opens on one line
- * and closes on the next looks like it has no closing `==`.
+ * and closes on the next looks like it has no closing `==`. A nested list
+ * marker starts the next item/card instead of joining the parent.
  *
  * A highlighted paragraph that is not a list is accepted as well: "Generate
  * cloze cards from the whole note" should not silently ignore ordinary prose.
  */
-export function extractClozeLists(markdown: string, range?: LineRange): CardDraft[] {
+export function extractClozeLists(
+    markdown: string,
+    range?: LineRange,
+    mode: ClozeSplitMode = 'items',
+): CardDraft[] {
     const lines = markdown.split('\n');
     const from = Math.max(0, range?.from ?? 0);
     const to = Math.min(lines.length - 1, range?.to ?? lines.length - 1);
@@ -154,6 +169,30 @@ export function extractClozeLists(markdown: string, range?: LineRange): CardDraf
         };
     };
 
+    const makeGroupedDrafts = (
+        block: string[],
+        blockStart: number,
+        originLabel: string,
+    ): CardDraft[] => {
+        const sourceText = block.join('\n');
+        if (!/==[^=]+==/.test(sourceText)) return [];
+        const clozeText = selectionToClozeText(sourceText);
+        const groups = clozeGroups(clozeText);
+        if (groups.length === 0) return [];
+        const groupId = `g_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const origin = block[0].trim().slice(0, 40);
+        return groups.map((group) => ({
+            type: 'cloze' as const,
+            front: renderCloze(clozeText, new Set([group])),
+            back: renderCloze(clozeText, new Set<number>()),
+            clozeText,
+            clozeGroup: group,
+            clozeGroupId: groupId,
+            sourceText,
+            origin: `${originLabel} at line ${blockStart + 1}: ${origin}${origin.length >= 40 ? '…' : ''}`,
+        }));
+    };
+
     let inFence = false;
     let i = from;
     while (i <= to) {
@@ -169,15 +208,22 @@ export function extractClozeLists(markdown: string, range?: LineRange): CardDraf
         }
 
         const blockStart = i;
-        const block: string[] = [];
+        const block: string[] = [line];
+        consumed.add(i);
+        i++;
         while (i <= to) {
             const next = lines[i];
-            if (LIST_RE.test(next)) {
+            if (mode === 'groups' && LIST_RE.test(next)) {
+                // Grouped mode keeps the whole contiguous list in one text;
+                // each item becomes a c-group later.
                 block.push(next);
                 consumed.add(i);
                 i++;
                 continue;
             }
+            // Item mode: every bullet/number, including a nested one, starts
+            // its own card.
+            if (LIST_RE.test(next)) break;
             if (next.trim() === '' || /^[ \t]*(```|~~~)/.test(next)) break;
             // Indented continuation of this list item, including a multiline
             // highlight or its closing `==`.
@@ -190,8 +236,12 @@ export function extractClozeLists(markdown: string, range?: LineRange): CardDraf
             break;
         }
 
-        const draft = makeDraft(block, blockStart, 'List');
-        if (draft) drafts.push(draft);
+        if (mode === 'groups') {
+            drafts.push(...makeGroupedDrafts(block, blockStart, 'List'));
+        } else {
+            const draft = makeDraft(block, blockStart, 'List');
+            if (draft) drafts.push(draft);
+        }
     }
 
     // Non-list paragraphs with highlights. The list pass already owns list
@@ -220,8 +270,12 @@ export function extractClozeLists(markdown: string, range?: LineRange): CardDraf
             i++;
         }
 
-        const draft = makeDraft(block, blockStart, 'Paragraph');
-        if (draft) drafts.push(draft);
+        if (mode === 'groups') {
+            drafts.push(...makeGroupedDrafts(block, blockStart, 'Paragraph'));
+        } else {
+            const draft = makeDraft(block, blockStart, 'Paragraph');
+            if (draft) drafts.push(draft);
+        }
     }
 
     return drafts;

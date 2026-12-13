@@ -25,7 +25,7 @@ import { ReviewView, REVIEW_VIEW_TYPE } from './src/reviewView';
 import { BrowseView, BROWSE_VIEW_TYPE } from './src/browseView';
 import { StatsView, STATS_VIEW_TYPE } from './src/statsView';
 import { ReviewStore } from './src/reviews';
-import { CardDraft, extractClozeLists, extractMarkedHeadings, LineRange, splitHeadingSelection } from './src/rules';
+import { CardDraft, ClozeSplitMode, extractClozeLists, extractMarkedHeadings, LineRange, splitHeadingSelection } from './src/rules';
 import { DEFAULT_SETTINGS, FakeCardSettings, FakeCardSettingTab } from './src/settings';
 import { findSourceTarget } from './src/sourceLocate';
 import { syncClozeGroup as syncClozeGroupImpl } from './src/sourceSync';
@@ -121,7 +121,14 @@ export default class FakeCardPlugin extends Plugin {
             id: 'generate-cloze-from-note',
             name: tt('Generate cloze cards from the whole note'),
             callback: () => {
-                void this.generateFromNote('cloze');
+                void this.generateFromNote('cloze', 'items');
+            },
+        });
+        this.addCommand({
+            id: 'generate-grouped-cloze-from-note',
+            name: tt('Generate grouped cloze cards from the whole note'),
+            callback: () => {
+                void this.generateFromNote('cloze', 'groups');
             },
         });
 
@@ -157,7 +164,14 @@ export default class FakeCardPlugin extends Plugin {
             id: 'generate-from-selection',
             name: tt('Generate cards from the selected lines'),
             callback: () => {
-                void this.generateFromSelection();
+                void this.generateFromSelection('items');
+            },
+        });
+        this.addCommand({
+            id: 'generate-grouped-cloze-from-selection',
+            name: tt('Generate grouped cloze cards from the selected lines'),
+            callback: () => {
+                void this.generateFromSelection('groups');
             },
         });
 
@@ -172,9 +186,16 @@ export default class FakeCardPlugin extends Plugin {
         });
         this.addCommand({
             id: 'new-cloze-from-selection',
-            name: tt('New cloze card from selection'),
+            name: tt('New independent cloze cards from selection'),
             callback: () => {
-                this.newClozeCardFromSelection();
+                this.newClozeCardFromSelection('items');
+            },
+        });
+        this.addCommand({
+            id: 'new-grouped-cloze-from-selection',
+            name: tt('New grouped cloze card from selection'),
+            callback: () => {
+                this.newClozeCardFromSelection('groups');
             },
         });
 
@@ -376,10 +397,16 @@ export default class FakeCardPlugin extends Plugin {
                     this.openQaCardFromSelection(selection, file.path);
                 }));
             menu.addItem((item) => item
-                .setTitle(tt('fakecard: new cloze card from selection'))
+                .setTitle(tt('fakecard: new independent cloze cards from selection'))
                 .setIcon('layers')
                 .onClick(() => {
-                    this.openClozeCardFromSelection(selection, file.path);
+                    this.openIndependentClozeFromSelection(selection, file.path);
+                }));
+            menu.addItem((item) => item
+                .setTitle(tt('fakecard: new grouped cloze card from selection'))
+                .setIcon('layers')
+                .onClick(() => {
+                    this.openGroupedClozeFromSelection(selection, file.path);
                 }));
             menu.addItem((item) => item
                 .setTitle(tt('fakecard: new mind map from selection'))
@@ -428,7 +455,13 @@ export default class FakeCardPlugin extends Plugin {
                 .setTitle(tt('fakecard: generate cloze cards'))
                 .setIcon('layers')
                 .onClick(() => {
-                    void this.generateFromFile(file, 'cloze');
+                    void this.generateFromFile(file, 'cloze', 'items');
+                }));
+            menu.addItem((item) => item
+                .setTitle(tt('fakecard: generate grouped cloze cards'))
+                .setIcon('layers')
+                .onClick(() => {
+                    void this.generateFromFile(file, 'cloze', 'groups');
                 }));
             menu.addItem((item) => item
                 .setTitle(tt('fakecard: generate a mind map'))
@@ -799,21 +832,25 @@ export default class FakeCardPlugin extends Plugin {
         await this.generateMapFromFile(file);
     }
 
-    async generateFromNote(kind: 'qa' | 'cloze'): Promise<void> {
+    async generateFromNote(kind: 'qa' | 'cloze', clozeMode: ClozeSplitMode = 'items'): Promise<void> {
         const file = this.app.workspace.getActiveFile();
         if (!file) {
             new Notice(tt('Open a note first.'));
             return;
         }
-        await this.generateFromFile(file, kind);
+        await this.generateFromFile(file, kind, clozeMode);
     }
 
-    async generateFromFile(file: TFile, kind: 'qa' | 'cloze'): Promise<void> {
+    async generateFromFile(
+        file: TFile,
+        kind: 'qa' | 'cloze',
+        clozeMode: ClozeSplitMode = 'items',
+    ): Promise<void> {
         const markdown = await this.app.vault.read(file);
-        await this.generateFromMarkdown(markdown, file.path, kind);
+        await this.generateFromMarkdown(markdown, file.path, kind, undefined, clozeMode);
     }
 
-    async generateFromSelection(): Promise<void> {
+    async generateFromSelection(clozeMode: ClozeSplitMode = 'items'): Promise<void> {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         const editor = view?.editor;
         if (!view || !editor || !view.file) {
@@ -826,7 +863,7 @@ export default class FakeCardPlugin extends Plugin {
             from: Math.min(from, to),
             to: Math.max(from, to),
         };
-        await this.generateFromMarkdown(editor.getValue(), view.file.path, 'both', range);
+        await this.generateFromMarkdown(editor.getValue(), view.file.path, 'both', range, clozeMode);
     }
 
     private async generateFromMarkdown(
@@ -834,13 +871,14 @@ export default class FakeCardPlugin extends Plugin {
         path: string,
         kind: 'qa' | 'cloze' | 'both',
         range?: LineRange,
+        clozeMode: ClozeSplitMode = 'items',
     ): Promise<void> {
         const drafts: CardDraft[] = [];
         if (kind === 'qa' || kind === 'both') {
             drafts.push(...extractMarkedHeadings(markdown, this.settings.markerSymbol, range));
         }
         if (kind === 'cloze' || kind === 'both') {
-            drafts.push(...extractClozeLists(markdown, range));
+            drafts.push(...extractClozeLists(markdown, range, clozeMode));
         }
 
         if (drafts.length === 0) {
@@ -880,8 +918,8 @@ export default class FakeCardPlugin extends Plugin {
         this.openQaCardFromSelection(selection, view.file.path);
     }
 
-    /** Command: cloze panel from the selected text of the active note. */
-    newClozeCardFromSelection(): void {
+    /** Command: cloze cards from the selected text of the active note. */
+    newClozeCardFromSelection(mode: ClozeSplitMode = 'items'): void {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         const rawSelection = view?.editor?.getSelection();
         const selection = typeof rawSelection === 'string' ? rawSelection : '';
@@ -893,7 +931,8 @@ export default class FakeCardPlugin extends Plugin {
             new Notice(tt('Open a note first.'));
             return;
         }
-        this.openClozeCardFromSelection(selection, view.file.path);
+        if (mode === 'groups') this.openGroupedClozeFromSelection(selection, view.file.path);
+        else this.openIndependentClozeFromSelection(selection, view.file.path);
     }
 
     private openQaCardFromSelection(selection: string, sourcePath: string): void {
@@ -901,7 +940,22 @@ export default class FakeCardPlugin extends Plugin {
         new QaPanelModal(this.app, this, sourcePath, undefined, back, undefined, front).open();
     }
 
-    private openClozeCardFromSelection(selection: string, sourcePath: string): void {
+    /** One card per list item; the common generation path. */
+    openIndependentClozeFromSelection(selection: string, sourcePath: string): void {
+        if (!selection.trim()) {
+            this.openGroupedClozeFromSelection(selection, sourcePath);
+            return;
+        }
+        const drafts = extractClozeLists(selection, undefined, 'items');
+        if (drafts.length === 0) {
+            new Notice(tt('No list with ==highlights== found.'));
+            return;
+        }
+        new CardPreviewModal(this.app, drafts, sourcePath, this).open();
+    }
+
+    /** One cloze text with c1/c2/c3 groups; each group becomes a card. */
+    openGroupedClozeFromSelection(selection: string, sourcePath: string): void {
         new ClozePanelModal(
             this.app,
             this,
@@ -1324,9 +1378,36 @@ export default class FakeCardPlugin extends Plugin {
 
     createCards(draft: CardDraft, sourcePath: string): CardRecord[] {
         if (draft.type === 'cloze' && draft.clozeText) {
+            if (draft.clozeGroup !== undefined) {
+                return [this.createClozeGroupCard(draft, sourcePath)];
+            }
             return this.createClozeCards(draft.clozeText, sourcePath, draft.sourceText);
         }
         return [this.createQaCard(draft.front, draft.back, sourcePath, 'default', draft.heading)];
+    }
+
+    /** One group from a grouped cloze text; siblings share `clozeGroupId`. */
+    private createClozeGroupCard(draft: CardDraft, sourcePath: string): CardRecord {
+        const clozeText = draft.clozeText ?? '';
+        const group = draft.clozeGroup ?? 1;
+        const now = new Date().toISOString();
+        return {
+            id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            type: 'cloze',
+            deck: this.settings.defaultDeck || 'default',
+            front: renderCloze(clozeText, new Set([group])),
+            back: draft.back,
+            clozeText,
+            clozeGroupId: draft.clozeGroupId ?? `g_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            clozeGroup: group,
+            source: {
+                path: sourcePath,
+                snapshot: draft.sourceText ?? clozeText.slice(0, 80),
+            },
+            tags: [],
+            created: now,
+            updated: now,
+        };
     }
 
     async syncClozeGroup(card: CardRecord, clozeText: string): Promise<boolean> {
@@ -1368,16 +1449,23 @@ class CardTypeModal extends Modal {
             new QaPanelModal(this.app, this.plugin, this.sourcePath, undefined, back, undefined, front).open();
         });
 
-        row(tt('Cloze'), tt('Anki {{c1::...}} masks, one or more groups.'), () => {
-            this.close();
-            new ClozePanelModal(
-                this.app,
-                this.plugin,
-                this.sourcePath,
-                undefined,
-                selectionToClozeText(this.selectionText),
-            ).open();
-        });
+        row(
+            tt('Cloze: independent list items'),
+            tt('Each list item becomes its own card. This is the default when generating from a note.'),
+            () => {
+                this.close();
+                this.plugin.openIndependentClozeFromSelection(this.selectionText, this.sourcePath);
+            },
+        );
+
+        row(
+            tt('Cloze: one text with groups'),
+            tt('Keep c1/c2/c3 groups in one text; each group becomes its own review card.'),
+            () => {
+                this.close();
+                this.plugin.openGroupedClozeFromSelection(this.selectionText, this.sourcePath);
+            },
+        );
 
         row(tt('Mind map'), tt('Paste an outline - headings and list items become a map, {{c1::...}} the masks.'), () => {
             this.close();

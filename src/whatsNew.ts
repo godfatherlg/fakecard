@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.87';
+export const WHATS_NEW_VERSION = '1.0.88';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The review toolbar and finished page now show today\'s new-card usage. When the allowance runs out, "Study more new cards today" adds a session-only batch without changing the daily setting.',
-        zh: '复习工具栏和完成页现在显示今日新卡额度；额度用完后可以「再学 N 张新卡」，只对本次会话生效，不修改每日设置。',
+        en: 'List generation now defaults to one independent card per item. Grouped c1/c2/c3 texts and the one-card-per-group behavior remain available as explicit choices in menus and the new-card dialog. A successful answer-panel copy now closes the panel.',
+        zh: '列表生成默认每个列表项一张独立卡；需要时可在菜单和新建卡片里明确选择分组 c1/c2/c3，每组各一张复习卡。作答面板复制成功后会直接关闭。',
     },
 ];
 

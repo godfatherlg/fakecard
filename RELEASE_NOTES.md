@@ -1,43 +1,41 @@
-# 1.0.87
+# 1.0.88
 
 ## 中文
 
-这一版让每日新卡额度可见，并允许在额度用完后临时再学一批新卡。
+这一版统一了列表建卡逻辑，并让作答复制成功后直接关闭面板。
 
-- 复习页工具栏显示 `今日新卡 已学/上限`；
-- 悬停可看到今日剩余额度、当前牌组还有多少新卡；
-- 复习完成页显示今日新卡使用情况；
-- 额度用完且牌组里还有新卡时，完成页显示「再学 N 张新卡」；
-- 加量按当前牌组实际剩余新卡数和「今天多学一点」步长取较小值；
-- 加量只对本次会话有效，不修改每日设置；
-- 撤销一条新卡评分时，额度会归还；
-- 新卡额度仍是全局的，不按牌组分别计算。
+- 列表自动生成默认每个列表项一张独立卡；
+- 每张独立卡只带自己的文本、自己的 ID 和独立调度；
+- 需要时可用明确的分组入口：一份填空文本 c1/c2/c3，每组一张复习卡；
+- 分组卡共享同一段文本和 `clozeGroupId`；
+- 右键、选中生成、整篇笔记生成、统计页新建都提供独立/分组两种入口；
+- 作答面板复制成功后自动关闭，不再弹“已复制到剪贴板”；
+- 图片或富文本复制失败时保留面板并提示。
 
 **请测试**
 
-1. 复习页确认工具栏出现 `今日新卡 X/Y`；
-2. 把当天新卡额度用完，确认完成页显示今日新卡用量和「再学 N 张新卡」；
-3. 点击后确认队列重新出现新卡，工具栏额度增加；
-4. 撤销一条新卡评分，确认额度数字减少回退；
-5. 确认每日设置里的新卡上限没有被这个按钮修改。
+1. 右键选中三行高亮列表，使用“新建独立填空卡”，确认预览 3 张卡；
+2. 再使用“新建分组填空卡”，确认 c1/c2/c3 每组一张卡，共享同一段文本；
+3. 从整篇笔记和选中行分别试一次默认生成与分组生成；
+4. 统计页“新建卡片”里确认出现独立和分组两个填空入口；
+5. 点“完成并复制到剪贴板”，确认成功后面板关闭，失败时面板保留。
 
 ## English
 
-This release makes the daily new-card allowance visible and adds a temporary way to study another batch after it runs out.
+This release unifies list card creation and closes the answer-copy panel after a successful copy.
 
-- The review toolbar shows `New today used/limit`;
-- Hovering shows today's remaining allowance and how many new cards this deck holds;
-- The finished page shows today's new-card usage;
-- When the allowance is used up and the deck still has new cards, it offers "Study N more new cards today";
-- The batch is capped by the deck's actual remaining new cards and the "study more" step;
-- The boost lasts for this session only and does not change daily settings;
-- Undoing a new-card rating returns its slot;
-- The new-card allowance remains global, not per-deck.
+- Automatic list generation now defaults to one independent card per list item;
+- Each independent card carries only its own text, ID and schedule;
+- Grouped generation remains available explicitly: one cloze text with c1/c2/c3, one review card per group;
+- Grouped cards share the same text and `clozeGroupId`;
+- Right-click, selection generation, whole-note generation and the stats "New card" dialog all expose independent/grouped entries;
+- The answer panel closes after a successful copy, with no "copied" notice;
+- If image or rich-text copying fails, the panel stays open and explains why.
 
 **Please test**
 
-1. Confirm the review toolbar shows `New today X/Y`;
-2. Use up today's new cards and confirm the finished page shows the usage and the extra-batch button;
-3. Click it and confirm new cards return with the toolbar quota increased;
-4. Undo a new-card rating and confirm the count goes back;
-5. Confirm the daily new-card setting itself was not changed.
+1. Right-click a three-line highlighted list and choose independent cloze; confirm three preview cards;
+2. Then choose grouped cloze; confirm c1/c2/c3 produce one card each and share the text;
+3. Try default and grouped generation from both the whole note and a selection;
+4. Confirm both cloze entries appear in the stats "New card" dialog;
+5. Copy from the answer panel: it should close on success and stay open on failure.

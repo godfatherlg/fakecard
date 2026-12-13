@@ -300,7 +300,7 @@ export class CopyPanelModal extends Modal {
         // An image card with no additions is exactly "the masked picture".
         if (this.card.type === 'image' && !hasNotes && extras.length === 0 && this.maskedBlob) {
             if (await copyImage(this.maskedBlob)) {
-                new Notice(tt('Masked picture copied to the clipboard.'));
+                this.close();
                 return;
             }
             const fallback = await copyText(text);
@@ -316,7 +316,7 @@ export class CopyPanelModal extends Modal {
                 ...extras,
             ];
             if (await copyTextAndImages(text, blobs)) {
-                new Notice(tt('Text and pictures copied to the clipboard.'));
+                this.close();
                 return;
             }
             const fallback = await copyText(text);
@@ -326,10 +326,11 @@ export class CopyPanelModal extends Modal {
             return;
         }
 
-        const copied = await copyText(text);
-        new Notice(copied
-            ? tt('Content copied to the clipboard.')
-            : tt('Could not access the clipboard.'));
+        if (await copyText(text)) {
+            this.close();
+            return;
+        }
+        new Notice(tt('Could not access the clipboard.'));
     }
 
     private async attachmentBlobs(): Promise<Blob[]> {

@@ -103,6 +103,27 @@ describe('cloze', () => {
         expect(draft.clozeText).toBe('- 扥扥\n\t{{c1::line1}}\n\t{{c1::line2}}');
     });
 
+    it('makes each highlighted list item its own draft', () => {
+        const drafts = extractClozeLists('- ==one==\n- ==two==');
+        expect(drafts).toHaveLength(2);
+        expect(drafts[0].clozeText).toBe('- {{c1::one}}');
+        expect(drafts[1].clozeText).toBe('- {{c1::two}}');
+    });
+
+    it('starts a new draft at a nested list item', () => {
+        const drafts = extractClozeLists('- parent\n  - ==child==');
+        expect(drafts).toHaveLength(1);
+        expect(drafts[0].clozeText).toBe('  - {{c1::child}}');
+    });
+
+    it('can keep one grouped text and emit one draft per group', () => {
+        const drafts = extractClozeLists('- ==one==\n- ==two==', undefined, 'groups');
+        expect(drafts).toHaveLength(2);
+        expect(drafts.map((draft) => draft.clozeGroup)).toEqual([1, 2]);
+        expect(drafts[0].clozeGroupId).toBe(drafts[1].clozeGroupId);
+        expect(drafts[0].clozeText).toBe('- {{c1::one}}\n- {{c2::two}}');
+    });
+
     it('reads a highlighted paragraph that is not a list', () => {
         const [draft] = extractClozeLists('扥扥\n\t==line1\n\tline2==');
         expect(draft.clozeText).toBe('扥扥\n\t{{c1::line1}}\n\t{{c1::line2}}');
