@@ -15,7 +15,7 @@ import {
     wrapSelection,
 } from '../src/cloze';
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
-import { extractClozeLists } from '../src/rules';
+import { extractClozeLists, extractIndependentClozeDrafts } from '../src/rules';
 import { answerTimeBreakdown } from '../src/answerTime';
 import { childScore, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
@@ -168,6 +168,15 @@ describe('cloze', () => {
     it('reads a highlighted paragraph that is not a list', () => {
         const [draft] = extractClozeLists('扥扥\n\t==line1\n\tline2==');
         expect(draft.clozeText).toBe('扥扥\n\t{{c1::line1}}\n\t{{c1::line2}}');
+    });
+
+    it('turns temporary Markdown cloze text into independent list drafts', () => {
+        const drafts = extractIndependentClozeDrafts('- {{c1::one}}\n- {{c2::two}}');
+        expect(drafts).toHaveLength(2);
+        expect(drafts.map((draft) => draft.clozeText)).toEqual([
+            '- {{c1::one}}',
+            '- {{c1::two}}',
+        ]);
     });
 });
 

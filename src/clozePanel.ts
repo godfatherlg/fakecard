@@ -109,11 +109,11 @@ export class ClozePanelModal extends Modal {
         });
         bindAutoSize(this.textarea);
 
-        // Alt+1..9 moves the hole under the cursor to that group; on a plain
-        // selection it wraps the selected text into that group instead. Only
-        // claim the key when there is something to change.
+        // Ctrl+Alt+1..9 moves the hole under the cursor to that group; on a
+        // plain selection it wraps the selected text into that group instead.
+        // Only claim the key when there is something to change.
         this.textarea.addEventListener('keydown', (event: KeyboardEvent) => {
-            if (!event.altKey || event.ctrlKey || event.metaKey) return;
+            if (!event.ctrlKey || !event.altKey || event.metaKey) return;
             const match = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)
                 ?? /^([1-9])$/.exec(event.key);
             if (!match) return;

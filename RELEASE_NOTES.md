@@ -1,41 +1,41 @@
-# 1.0.89
+# 1.0.90
 
 ## 中文
 
-这一版把新建文字卡统一到临时 Markdown，并补上牌组/标签控件和快捷键改组。
+这一版完善临时 Markdown 的编辑流程：补齐独立填空和思维导图大纲，并把“关闭即保存”改成显式提交。
 
-- 从选中文本新建 Q&A、分组填空，以及“新建卡片”里的对应入口，现在都会打开临时 Markdown 编辑器，带实时预览、链接、公式和嵌入；
-- 临时 Markdown 工具栏新增牌组下拉框和标签输入：已有卡可直接修改，新建草稿关闭时把选择带入卡片；
-- 选中普通文字按 `Alt+1` 到 `Alt+9` 会直接包成对应挖空组；已有挖空仍用同一组快捷键改组；
-- 图片遮罩也支持 `Alt+1` 到 `Alt+9` 改组；移动到新组或导致旧组变空时，会先说明对复习卡的影响再确认；
-- 评分后刚跨过失败阈值的卡片会立即询问是否创建子卡，不用等下次出现；
-- 子卡草稿继承父卡标签，并可使用工具栏选定的牌组和标签；
-- 新建卡类型提示更新为打开编辑器，不再指向旧的手动面板。
+- 独立填空卡现在先在临时 Markdown 中编辑，点“完成”后进入原来的批量预览，再选择要创建的卡片；
+- 思维导图卡的“编辑大纲”也会打开临时 Markdown；编辑期间暂时关闭导图面板，完成后带回新大纲和同步后的 c1/c2 分组；
+- 临时 Markdown 工具栏新增“完成”按钮。只有“完成”或“返回面板”会写入卡片；
+- 直接关闭分栏的叉号现在表示取消：新草稿不会创建卡片，已有卡的文本、牌组和标签都保持原样；
+- 临时编辑器不再边输入边自动保存，所有修改都暂存到 scratch 文件，提交时一次写入；
+- 分组快捷键从 `Alt+1..9` 改为 `Ctrl+Alt+1..9`，临时编辑器、填空面板和图片遮罩统一使用新组合；
+- 子卡创建提示同步改为点“完成”后创建，避免误导为关闭即创建。
 
 **请测试**
 
-1. 从选中文本新建 Q&A、分组填空，确认打开的是临时 Markdown 编辑器，关闭后正确落库；
-2. 在临时编辑器工具栏改牌组和标签，确认已有卡保存，新建卡带入；
-3. 选中普通文字按 `Alt+2`，确认变成 `{{c2::...}}`；再对已有挖空按 `Alt+1`，确认改组；
-4. 在图片卡里选中遮罩按 `Alt+3`，确认改组并出现新组提示；
-5. 让一张卡这次评分后跨过失败阈值，确认当场出现子卡提示。
+1. 新建独立填空卡：点“完成”应进入批量预览并成功创建；点叉应不创建任何卡；
+2. 编辑已有卡的文本和标签：点叉后保持原值；点“完成”后正确保存；
+3. 在思维导图面板点“编辑大纲”：完成应带着新大纲返回；点叉应恢复旧大纲；
+4. 在临时编辑器、填空面板和图片遮罩中分别试 `Ctrl+Alt+2` 改组，同时确认 `Alt+2` 不再触发；
+5. 创建子卡时确认提示为点“完成”后创建。
 
 ## English
 
-This release unifies text-card creation in temporary Markdown and adds deck/tag controls plus group shortcuts.
+This release completes the temporary Markdown workflow for independent cloze and mind-map outlines, and changes closing a split from an implicit save into an explicit commit.
 
-- New Q&A and grouped cloze cards, including the corresponding New card entries, now open in a temporary Markdown editor with live preview, links, math, and embeds;
-- The temporary Markdown toolbar now includes a deck picker and a tags field: existing cards can be changed there, and new drafts carry the selections into the card when the split closes;
-- With plain text selected, `Alt+1` to `Alt+9` wraps it into that cloze group; existing holes still move between groups with the same keys;
-- Image masks also support group moves with `Alt+1` to `Alt+9`; moving into a new group or emptying an old one explains the effect on review cards before applying;
-- A card that just crossed the failing threshold after a rating now offers a child card immediately, instead of waiting for its next appearance;
-- Child-card drafts inherit the parent tags and use the deck and tags selected in the toolbar;
-- The New card hint now points to the editor instead of the old manual panel.
+- Independent cloze cards now open in temporary Markdown first; Done enters the usual batch preview where cards can still be selected;
+- A mind-map card's Edit outline also opens temporary Markdown. The map panel closes while editing and returns with the new outline and synced c1/c2 groups;
+- The temporary Markdown toolbar now has a Done button. Only Done or Back to panel writes to the card;
+- Closing the split with its X now cancels: a new draft creates nothing, and an existing card keeps its text, deck, and tags;
+- The temporary editor no longer auto-saves while typing. Changes stay in the scratch file and are written in one commit;
+- Group shortcuts move from `Alt+1..9` to `Ctrl+Alt+1..9` in the temporary editor, cloze panel, and image masks;
+- The child-card prompt now says to press Done, instead of implying that closing the split creates the child.
 
 **Please test**
 
-1. Create Q&A and grouped cloze cards from a selection; confirm the temporary Markdown editor opens and the cards are saved when it closes;
-2. Change deck and tags in the temporary editor toolbar; confirm existing cards save and new cards inherit them;
-3. Select plain text and press `Alt+2`; confirm it becomes `{{c2::...}}`, then press `Alt+1` on an existing hole and confirm it moves;
-4. Select masks in an image card and press `Alt+3`; confirm the group move and the new-group confirmation;
-5. Make a card cross the failing threshold on this rating; confirm the child-card prompt appears immediately.
+1. Create an independent cloze card: Done should open the batch preview and create cards; X should create nothing;
+2. Edit an existing card's text and tags: X should keep the old values; Done should save them;
+3. In the mind-map panel, choose Edit outline: Done should return with the new outline; X should restore the old one;
+4. Try `Ctrl+Alt+2` in the temporary editor, cloze panel, and image masks, and confirm `Alt+2` no longer changes groups;
+5. Create a child card and confirm the prompt says Done creates it.

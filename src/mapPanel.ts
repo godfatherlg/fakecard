@@ -35,6 +35,8 @@ export class MapPanelModal extends Modal {
         private card?: CardRecord,
         initialText = '',
         private onSaved?: () => void,
+        private initialDeck?: string,
+        private initialTags?: string[],
     ) {
         super(app);
         this.text = (card?.mapText ?? initialText) || '';
@@ -168,7 +170,7 @@ export class MapPanelModal extends Modal {
         modeButton.addEventListener('click', (event) => {
             event.preventDefault();
             if (this.stages.onView) {
-                this.stages.showEdit();
+                this.editOutlineInMarkdown();
                 return;
             }
             if (!this.text.trim()) {
@@ -178,8 +180,9 @@ export class MapPanelModal extends Modal {
             this.stages.showView();
         });
 
-        if (this.text.trim()) this.stages.showView();
-        else this.stages.showEdit();
+        // The map is the panel's main surface. The outline is edited in a real
+        // Markdown split, not in the old textarea.
+        this.stages.showView();
 
         new Setting(contentEl)
             .setName(tt('Deck'))
@@ -220,8 +223,9 @@ export class MapPanelModal extends Modal {
 
         this.selectionDoc = activeDocument;
         this.selectionDoc.addEventListener('mouseup', this.onSelectionUp);
-        this.deck = this.card?.deck ?? this.plugin.settings.defaultDeck ?? 'default';
-        this.tags = (this.card?.tags ?? []).join(', ');
+        this.deck = this.card?.deck ?? this.initialDeck
+            ?? this.plugin.settings.defaultDeck ?? 'default';
+        this.tags = (this.card?.tags ?? this.initialTags ?? []).join(', ');
         this.schedulePreview();
     }
 
@@ -485,6 +489,85 @@ export class MapPanelModal extends Modal {
         this.textarea.setSelectionRange(result.caret, result.caret);
         this.fillGroups();
         this.schedulePreview();
+    }
+
+    /**
+     * The modal blocks the workspace, so the outline split can only be used
+     * after closing it. Reopen the panel around the saved text when the split
+     * goes away; that also refreshes deck/tags and the map preview.
+     */
+    private editOutlineInMarkdown(): void {
+        const text = this.text;
+        const deck = this.deck;
+        const tags = parseTags(this.tags);
+        const onSaved = this.onSaved;
+        const sourcePath = this.sourcePath;
+        const plugin = this.plugin;
+        const app = this.app;
+
+        if (this.card) {
+            const card = this.card;
+            this.close();
+            window.setTimeout(() => {
+                void plugin.tempEdit.open(card, 'mapText', undefined, undefined, () => {
+                    void (async () => {
+                        const fresh = (await plugin.store.list())
+                            .find((entry) => entry.id === card.id);
+                        if (!fresh) return;
+                        new MapPanelModal(
+                            app,
+                            plugin,
+                            sourcePath,
+                            fresh,
+                            '',
+                            onSaved,
+                        ).open();
+                    })();
+                });
+            }, 100);
+            return;
+        }
+
+        const now = new Date().toISOString();
+        const draft: CardRecord = {
+            id: `draft_map_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            type: 'map',
+            deck,
+            front: '',
+            back: '',
+            mapText: text,
+            source: { path: sourcePath },
+            tags,
+            created: now,
+            updated: now,
+        };
+        this.close();
+        window.setTimeout(() => {
+            let reopened = false;
+            const reopen = (edited: string): void => {
+                if (reopened) return;
+                reopened = true;
+                new MapPanelModal(
+                    app,
+                    plugin,
+                    sourcePath,
+                    undefined,
+                    edited,
+                    onSaved,
+                    deck,
+                    tags,
+                ).open();
+            };
+            void plugin.tempEdit.openDraft(draft, 'mapText', {
+                onText: async (edited, final) => {
+                    if (final) reopen(edited);
+                },
+            }, () => {
+                // The draft editor failed to open; do not leave the user
+                // without the mind-map panel.
+                reopen(text);
+            });
+        }, 100);
     }
 
     private async save(): Promise<void> {

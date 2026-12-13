@@ -231,7 +231,7 @@ export class ReviewChildCards {
         const draft = type === 'cloze'
             ? { ...base, clozeText: seed, front: '', back: seed } as CardRecord
             : base;
-        new Notice(tt('Edit in Markdown; close the split to create the child card.'));
+        new Notice(tt('Edit in Markdown; press Done to create the child card.'));
 
         void this.plugin.tempEdit.openDraft(
             draft,

@@ -47,7 +47,7 @@ export class ImagePanelModal extends Modal {
     private pasteDoc: Document | null = null;
     /** Stops a recording in progress if the panel is closed. */
     private audio?: AudioEditorHandle;
-    /** Alt+1..9 handler, removed with the panel. */
+    /** Ctrl+Alt+1..9 handler, removed with the panel. */
     private keyHandler: ((event: KeyboardEvent) => void) | null = null;
 
     constructor(
@@ -101,10 +101,10 @@ export class ImagePanelModal extends Modal {
             this.renderMasks();
         });
 
-        // Alt+1..9 moves the selected masks to that group, matching the cloze
-        // editor. Only claim the key when there is a selection.
+        // Ctrl+Alt+1..9 moves the selected masks to that group, matching the
+        // cloze editor. Only claim the key when there is a selection.
         this.keyHandler = (event: KeyboardEvent): void => {
-            if (!event.altKey || event.ctrlKey || event.metaKey) return;
+            if (!event.ctrlKey || !event.altKey || event.metaKey) return;
             if (!this.imagePath || this.selection.length === 0) return;
             const match = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)
                 ?? /^([1-9])$/.exec(event.key);

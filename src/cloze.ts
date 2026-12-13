@@ -122,8 +122,8 @@ export function moveHolesToGroup(
 }
 
 /**
- * Alt+1..9 on a plain selection wraps it into that group; on an existing hole
- * it moves the hole. A selection that overlaps a hole is never wrapped again,
+ * Ctrl+Alt+1..9 on a plain selection wraps it into that group; on an existing
+ * hole it moves the hole. A selection that overlaps a hole is never wrapped again,
  * so repeatedly pressing a digit cannot nest `{{c1::{{c2::...}}}}`.
  */
 export function wrapOrMoveSelectionToGroup(

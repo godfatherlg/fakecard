@@ -773,8 +773,8 @@ const UI_ZH: Record<string, string> = {
 
     // Child card prompt.
     'Build a child card?': '新建一张子卡？',
-    'Edit in Markdown; close the split to create the child card.':
-        '在 Markdown 编辑器中修改；关闭分栏后会创建子卡。',
+    'Edit in Markdown; press Done to create the child card.':
+        '在 Markdown 编辑器中修改；点“完成”后会创建子卡。',
     'No changes - child card was not created.': '没有修改，未创建子卡。',
     'A child card pauses this card and replaces it while you study a simpler version you write yourself - a smaller question, a shorter cloze. When every child card graduates, this card comes back on its normal schedule.':
         '子卡会暂停这张卡片，在你学习自己写的更简单版本（更小的问题、更短的填空）期间替代它。所有子卡毕业后，这张卡会按正常排程恢复。',

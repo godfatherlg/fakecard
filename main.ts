@@ -1,6 +1,6 @@
 import { App, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TAbstractFile, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
 import type { CardImage, CardRecord } from './src/card';
-import { clozeGroups, highlightToCloze, renderCloze, selectionToClozeText } from './src/cloze';
+import { clozeGroups, clozeToHighlight, highlightToCloze, renderCloze, selectionToClozeText } from './src/cloze';
 import { MapPanelModal } from './src/mapPanel';
 import { outlineGroups, parseOutline } from './src/outline';
 import { splitQa } from './src/qaDoc';
@@ -24,7 +24,7 @@ import { ReviewView, REVIEW_VIEW_TYPE } from './src/reviewView';
 import { BrowseView, BROWSE_VIEW_TYPE } from './src/browseView';
 import { StatsView, STATS_VIEW_TYPE } from './src/statsView';
 import { ReviewStore } from './src/reviews';
-import { CardDraft, ClozeSplitMode, extractClozeLists, extractMarkedHeadings, LineRange, splitHeadingSelection } from './src/rules';
+import { CardDraft, ClozeSplitMode, extractClozeLists, extractIndependentClozeDrafts, extractMarkedHeadings, LineRange, splitHeadingSelection } from './src/rules';
 import { DEFAULT_SETTINGS, FakeCardSettings, FakeCardSettingTab } from './src/settings';
 import { findSourceTarget } from './src/sourceLocate';
 import { syncClozeGroup as syncClozeGroupImpl } from './src/sourceSync';
@@ -511,7 +511,7 @@ export default class FakeCardPlugin extends Plugin {
         if (this.refreshTimer !== null) window.clearTimeout(this.refreshTimer);
         if (this.statusTimer !== null) window.clearTimeout(this.statusTimer);
         if (this.cardRefreshTimer !== null) window.clearTimeout(this.cardRefreshTimer);
-        // Persist any open editor draft and drop its scratch file.
+        // Discard any open editor draft and drop its scratch file.
         void this.tempEdit?.flushAll();
         // A pending paint must not write into the old element after a reload.
         this.statusEl = null;
@@ -942,7 +942,8 @@ export default class FakeCardPlugin extends Plugin {
     /**
      * New text cards open in the same scratch Markdown split as an existing
      * card, so links, math and live preview look like the review screen. The
-     * card is created when the split closes; until then there is no card.
+     * card is created when Done (or Back to panel) commits the split; closing
+     * the split with its X discards the draft.
      */
     private openTextCardDraft(
         field: 'qa' | 'clozeText',
@@ -950,6 +951,7 @@ export default class FakeCardPlugin extends Plugin {
         front: string,
         back: string,
         clozeText: string,
+        clozeMode: 'groups' | 'items' = 'groups',
     ): void {
         const now = new Date().toISOString();
         const draft: CardRecord = {
@@ -965,6 +967,7 @@ export default class FakeCardPlugin extends Plugin {
             updated: now,
         };
         let saved = false;
+        let previewed = false;
 
         void this.tempEdit.openDraft(draft, field, {
             onText: async (text, final) => {
@@ -989,6 +992,25 @@ export default class FakeCardPlugin extends Plugin {
                     return;
                 }
 
+                if (clozeMode === 'items') {
+                    if (previewed) return;
+                    const drafts = extractIndependentClozeDrafts(text);
+                    if (drafts.length === 0) {
+                        new Notice(tt('No list with ==highlights== found.'));
+                        return;
+                    }
+                    previewed = true;
+                    new CardPreviewModal(
+                        this.app,
+                        drafts,
+                        sourcePath,
+                        this,
+                        draft.deck,
+                        draft.tags,
+                    ).open();
+                    return;
+                }
+
                 if (clozeGroups(text).length === 0) {
                     new Notice(tt('No mask found - wrap some text in {{c1::...}} first.'));
                     return;
@@ -1008,18 +1030,19 @@ export default class FakeCardPlugin extends Plugin {
         });
     }
 
-    /** One card per list item; the common generation path. */
+    /**
+     * One card per list item. The list is edited in temporary Markdown first;
+     * Done opens the usual preview so items can still be picked.
+     */
     openIndependentClozeFromSelection(selection: string, sourcePath: string): void {
-        if (!selection.trim()) {
-            this.openGroupedClozeFromSelection(selection, sourcePath);
-            return;
-        }
-        const drafts = extractClozeLists(selection, undefined, 'items');
-        if (drafts.length === 0) {
-            new Notice(tt('No list with ==highlights== found.'));
-            return;
-        }
-        new CardPreviewModal(this.app, drafts, sourcePath, this).open();
+        this.openTextCardDraft(
+            'clozeText',
+            sourcePath,
+            '',
+            '',
+            clozeToHighlight(selection),
+            'items',
+        );
     }
 
     /** One cloze text with c1/c2/c3 groups; each group becomes a card. */
@@ -1564,6 +1587,8 @@ class CardPreviewModal extends Modal {
         private drafts: CardDraft[],
         private sourcePath: string,
         private plugin: FakeCardPlugin,
+        private deck?: string,
+        private tags?: string[],
     ) {
         super(app);
     }
@@ -1604,7 +1629,11 @@ class CardPreviewModal extends Modal {
                 for (const index of selected) {
                     const draft = this.drafts[index];
                     const cards = this.plugin.createCards(draft, this.sourcePath);
-                    for (const card of cards) await this.plugin.store.save(card);
+                    for (const card of cards) {
+                        if (this.deck) card.deck = this.deck;
+                        if (this.tags) card.tags = [...this.tags];
+                        await this.plugin.store.save(card);
+                    }
                     created += cards.length;
                 }
                 new Notice(ttf('Created {count} card(s).', { count: created }));

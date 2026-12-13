@@ -1,4 +1,4 @@
-import { clozeGroups, highlightToCloze, renderCloze, selectionToClozeText } from './cloze';
+import { clozeGroups, clozeToHighlight, highlightToCloze, renderCloze, selectionToClozeText } from './cloze';
 
 /**
  * Card generation rules.
@@ -125,6 +125,15 @@ export function extractMarkedHeadings(
     }
 
     return drafts;
+}
+
+/**
+ * Independent list cards from text that was edited in Markdown. Both
+ * `==highlight==` and `{{cN::...}}` input are accepted; the normal per-item
+ * splitter runs after normalising the latter back to highlights.
+ */
+export function extractIndependentClozeDrafts(text: string): CardDraft[] {
+    return extractClozeLists(clozeToHighlight(text), undefined, 'items');
 }
 
 /**

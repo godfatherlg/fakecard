@@ -17,19 +17,17 @@ import { formatStudyNotes, parseStudyNotes } from './studyNotesDoc';
 import { tt, ttf } from './i18n';
 
 /** The card fields an editor split can hold. `qa` is both sides at once. */
-export type EditableField = 'front' | 'back' | 'clozeText' | 'qa' | 'studyNotes';
+export type EditableField = 'front' | 'back' | 'clozeText' | 'mapText' | 'qa' | 'studyNotes';
 
 /** File name suffix per field: `<card id>-<suffix>.md`. */
 const SUFFIX: Record<EditableField, string> = {
     front: 'front',
     back: 'back',
     clozeText: 'cloze',
+    mapText: 'map',
     qa: 'qa',
     studyNotes: 'notes',
 };
-
-/** Pause after the last keystroke before the text is written into the card. */
-const WRITE_DELAY_MS = 600;
 
 /**
  * Leftovers younger than this may be another window's live draft: every
@@ -41,12 +39,10 @@ interface Session {
     card: CardRecord;
     field: EditableField;
     file: TFile;
-    timer: number | null;
     /** Our bar in the view header: the field name and the cloze tools. */
     header: HTMLElement | null;
     /** The view container carrying the "hide the card id" class. */
     shell: HTMLElement | null;
-    modifyRef: EventRef;
     deleteRef: EventRef;
     renameRef: EventRef;
     /** Registered once the file is actually open; null before that. */
@@ -66,7 +62,7 @@ interface Session {
 }
 
 export interface DraftEditorCallbacks {
-    /** Called while typing and once on close; only the final call should save. */
+    /** Called once when the draft is explicitly committed with Done or Back. */
     onText: (text: string, final: boolean) => void | Promise<void>;
 }
 
@@ -76,8 +72,8 @@ export interface DraftEditorCallbacks {
  * The field is written to a scratch note inside the plugin's own folder and
  * opened in a split, so the editor is Obsidian's own: live preview, wiki links,
  * math, embeds, other plugins - everything a note gets, which a textarea in a
- * modal can never have. Keystrokes flow back into the JSON card a moment later,
- * and the note is deleted when the split closes.
+ * modal can never have. Changes are staged in the scratch note and only written
+ * on Done or Back to panel; closing the split with its X discards them.
  *
  * The card stays the source of truth: the note is scratch space, never part of
  * the library, and everything left behind by a crash is swept on startup.
@@ -129,7 +125,7 @@ export class TempEditor {
      */
     async openDraft(
         card: CardRecord,
-        field: 'qa' | 'clozeText',
+        field: 'qa' | 'clozeText' | 'mapText',
         draft: DraftEditorCallbacks,
         onClosed?: (returningToPanel: boolean) => void,
     ): Promise<void> {
@@ -180,23 +176,22 @@ export class TempEditor {
         }
 
         const session: Session = {
-            card,
+            // Existing cards are snapshots: deck/tag edits must not mutate the
+            // store's cached object before the user presses Done. A draft keeps
+            // its reference because the caller reads the chosen metadata back.
+            card: draft ? card : { ...card, tags: [...(card.tags ?? [])] },
             field,
             file: opened,
-            timer: null,
             header: null,
             shell: null,
-            modifyRef: this.app.vault.on('modify', (changed) => {
-                if (changed.path === path) this.schedule(session);
-            }),
             deleteRef: this.app.vault.on('delete', (gone) => {
-                if (gone.path === path) void this.finish(path, false);
+                if (gone.path === path) void this.finish(path, false, undefined, false, false);
             }),
             renameRef: this.app.vault.on('rename', (file, oldPath) => {
                 if (oldPath !== path) return;
-                // The name is ours; a rename means the session is over. Save
-                // what is in the file, then drop it under its new name.
-                void this.finish(path, true, file.path);
+                // The name is ours; a rename means the session is over. Closing
+                // the scratch file is not an explicit save, so keep the card.
+                void this.finish(path, true, file.path, false, false);
             }),
             layoutRef: null,
             returnToPanel: returnToPanel ?? null,
@@ -221,7 +216,8 @@ export class TempEditor {
         // Watch for the split going away only now: the layout-changing events
         // that opening it fires would otherwise look like a close.
         session.layoutRef = this.app.workspace.on('layout-change', () => {
-            if (!this.findLeaf(path)) void this.finish(path, true);
+            // The X button is a cancel. Only Done / Back to panel commit.
+            if (!this.findLeaf(path)) void this.finish(path, true, undefined, false, false);
         });
     }
 
@@ -237,7 +233,7 @@ export class TempEditor {
         for (const child of [...folder.children]) {
             if (!(child instanceof TFile)) continue;
             // Only our own naming; anything else in there is the user's.
-            if (!/-(front|back|cloze|qa|notes)\.md$/.test(child.name)) continue;
+            if (!/-(front|back|cloze|map|qa|notes)\.md$/.test(child.name)) continue;
             if (this.sessions.has(child.path)) continue;
             if (child.stat.mtime > cutoff) continue;
             try {
@@ -273,13 +269,17 @@ export class TempEditor {
                 ? tt('Study notes')
                 : session.field === 'clozeText'
                     ? tt('Cloze text')
-                    : session.field === 'qa'
-                        ? tt('Q&A')
-                        : session.field === 'front' ? tt('Question') : tt('Answer'),
+                    : session.field === 'mapText'
+                        ? tt('Mind map')
+                        : session.field === 'qa'
+                            ? tt('Q&A')
+                            : session.field === 'front' ? tt('Question') : tt('Answer'),
         });
 
         this.addMetaTools(bar, session);
-        if (session.field === 'clozeText') this.addClozeTools(bar, view, path, session);
+        if (session.field === 'clozeText' || session.field === 'mapText') {
+            this.addClozeTools(bar, view, path, session);
+        }
         if (session.field === 'qa') {
             bar.createSpan({
                 cls: 'fakecard-editor-hint',
@@ -292,8 +292,9 @@ export class TempEditor {
                 text: tt('Recall path above the second heading, differentiation point below it. Keep both headings.'),
             });
         }
+        const actions = bar.createDiv({ cls: 'fakecard-editor-actions' });
         if (session.returnToPanel) {
-            const back = bar.createEl('button', {
+            const back = actions.createEl('button', {
                 cls: 'fakecard-editor-back',
                 text: tt('Back to panel'),
                 attr: { type: 'button' },
@@ -302,6 +303,14 @@ export class TempEditor {
                 void this.returnToPanel(session, path);
             });
         }
+        const done = actions.createEl('button', {
+            cls: 'mod-cta fakecard-editor-done',
+            text: tt('Done'),
+            attr: { type: 'button' },
+        });
+        done.addEventListener('click', () => {
+            void this.complete(path);
+        });
 
         // A row of its own, right under the view header: part of the layout, so
         // it never floats over the text or hides behind anything.
@@ -313,6 +322,9 @@ export class TempEditor {
 
     /** Deck and tags, so editing a card does not need the old modal. */
     private addMetaTools(bar: HTMLElement, session: Session): void {
+        // The map panel already owns deck/tags; a second control here would
+        // compete with it while the outline is open beside the panel.
+        if (session.field === 'mapText') return;
         const deck = bar.createEl('select', {
             cls: 'dropdown fakecard-editor-deck',
             attr: {
@@ -353,19 +365,15 @@ export class TempEditor {
 
         deck.addEventListener('change', () => {
             session.card.deck = deck.value || 'default';
-            void this.saveMeta(session);
         });
         const readTags = (): void => {
             session.card.tags = parseTags(tags.value);
         };
         tags.addEventListener('input', readTags);
-        tags.addEventListener('change', () => {
-            readTags();
-            void this.saveMeta(session);
-        });
+        tags.addEventListener('change', readTags);
     }
 
-    /** Persist only deck/tags; the text has its own debounced writer. */
+    /** Persist only deck/tags, on the explicit commit path. */
     private async saveMeta(session: Session): Promise<void> {
         if (session.draft) return;
         const card = (await this.plugin.store.list()).find((entry) => entry.id === session.card.id);
@@ -507,7 +515,7 @@ export class TempEditor {
             if (hole) select.value = String(hole.group);
         };
         const onKeyDown = (event: KeyboardEvent): void => {
-            if (!event.altKey || event.ctrlKey || event.metaKey) return;
+            if (!event.ctrlKey || !event.altKey || event.metaKey) return;
             const focus = event.target as HTMLElement | null;
             if (!focus || !view.containerEl.contains(focus)) return;
             // The same bar now holds deck/tags controls; their own keyboard
@@ -546,7 +554,7 @@ export class TempEditor {
         let removed = 0;
         for (const child of [...folder.children]) {
             if (!(child instanceof TFile)) continue;
-            if (!/-(front|back|cloze|qa|notes)\.md$/.test(child.name)) continue;
+            if (!/-(front|back|cloze|map|qa|notes)\.md$/.test(child.name)) continue;
             if (this.sessions.has(child.path)) continue;
             try {
                 await this.app.fileManager.trashFile(child);
@@ -558,9 +566,17 @@ export class TempEditor {
         return removed;
     }
 
-    /** Plugin unload: persist every draft, then drop the scratch files. */
+    /** Plugin unload: discard open edits, then drop the scratch files. */
     async flushAll(): Promise<void> {
-        for (const path of [...this.sessions.keys()]) await this.finish(path, true);
+        for (const path of [...this.sessions.keys()]) {
+            await this.finish(path, true, undefined, false, false);
+        }
+    }
+
+    /** Explicit toolbar finish: save/finalize, then close the scratch split. */
+    async complete(path: string): Promise<void> {
+        if (!this.sessions.has(path)) return;
+        await this.finish(path, true, undefined, false, true);
     }
 
     /** Save, close the split, then let the caller reopen the card panel. */
@@ -568,7 +584,7 @@ export class TempEditor {
         const callback = session.returnToPanel;
         if (!callback) return;
         session.returnToPanel = null;
-        await this.finish(path, true, undefined, true);
+        await this.finish(path, true, undefined, true, true);
         callback();
     }
 
@@ -580,6 +596,7 @@ export class TempEditor {
             );
         }
         if (field === 'studyNotes') return formatStudyNotes(card);
+        if (field === 'mapText') return typeof card.mapText === 'string' ? card.mapText : '';
         const value = card[field];
         return typeof value === 'string' ? value : '';
     }
@@ -610,36 +627,18 @@ export class TempEditor {
         return leaf;
     }
 
-    private schedule(session: Session): void {
-        if (session.timer !== null) window.clearTimeout(session.timer);
-        session.timer = window.setTimeout(() => {
-            session.timer = null;
-            void this.write(session);
-        }, WRITE_DELAY_MS);
-    }
-
-    private async write(session: Session): Promise<void> {
-        const file = this.app.vault.getAbstractFileByPath(session.file.path);
-        if (!(file instanceof TFile)) return;
-        const text = await this.app.vault.read(file);
-        await this.apply(session, text, false);
-        this.plugin.notifyCardEdited();
-    }
-
     /**
      * Put the editor's text into the card - the only place data is stored.
      *
-     * `final` is false while typing: a cloze body is then only copied over,
-     * because half-typed braces are not a cloze body and building group cards
-     * from them would create and delete siblings on every keystroke. The full
-     * sync runs once editing stops.
+     * The full sync runs only for the explicit commit; a closed split never
+     * reaches this method.
      */
     private async apply(session: Session, raw: string, final: boolean): Promise<void> {
         const text = raw.replace(/\r\n/g, '\n');
         const { field } = session;
 
         // A child draft has no stored card to update: hand the text back and
-        // let the caller create the child only when the split closes.
+        // let the caller create the child only on the explicit commit.
         if (session.draft) {
             if (field === 'qa' && !splitQa(text)) {
                 if (!session.missingSeparatorNotified) {
@@ -689,6 +688,18 @@ export class TempEditor {
             return;
         }
 
+        if (field === 'mapText') {
+            if (final) {
+                await this.plugin.syncMapGroup(card, text);
+                return;
+            }
+            if (card.mapText === text) return;
+            card.mapText = text;
+            card.updated = new Date().toISOString();
+            await this.plugin.store.save(card);
+            return;
+        }
+
         if (field === 'studyNotes') {
             const parts = parseStudyNotes(text);
             if (!parts) {
@@ -724,22 +735,22 @@ export class TempEditor {
     /**
      * End a session. `at` is the file's current path when it no longer matches
      * the session key - a renamed scratch note is still the same draft.
+     *
+     * `commit` is false when the split is closed with its X: the scratch file
+     * is cleaned up but the card and its metadata are left exactly as they
+     * were. Only Done and Back to panel pass true.
      */
     private async finish(
         path: string,
         removeFile: boolean,
         at?: string,
         returningToPanel = false,
+        commit = true,
     ): Promise<void> {
         const session = this.sessions.get(path);
         if (!session) return;
         this.sessions.delete(path);
 
-        if (session.timer !== null) {
-            window.clearTimeout(session.timer);
-            session.timer = null;
-        }
-        this.app.vault.offref(session.modifyRef);
         this.app.vault.offref(session.deleteRef);
         this.app.vault.offref(session.renameRef);
         if (session.layoutRef) this.app.workspace.offref(session.layoutRef);
@@ -756,22 +767,23 @@ export class TempEditor {
 
         const file = this.app.vault.getAbstractFileByPath(at ?? path);
         const live = this.findLeaf(at ?? path);
-        let text: string | null = null;
-        if (live?.view instanceof MarkdownView && live.view.file?.path === (at ?? path)) {
-            // The editor buffer is newer than the file while a keystroke is
-            // still waiting for Obsidian's own save - closing must not drop it.
-            text = live.view.editor.getValue();
-        } else if (file instanceof TFile) {
-            try {
-                text = await this.app.vault.read(file);
-            } catch {
-                // Already gone; the last debounced write is the newest we have.
+        if (commit) {
+            let text: string | null = null;
+            if (live?.view instanceof MarkdownView && live.view.file?.path === (at ?? path)) {
+                // The editor buffer is newer than the file while a keystroke
+                // is still waiting for Obsidian's own save.
+                text = live.view.editor.getValue();
+            } else if (file instanceof TFile) {
+                try {
+                    text = await this.app.vault.read(file);
+                } catch {
+                    // Already gone; the last committed text is the newest.
+                }
             }
+            if (text !== null) await this.apply(session, text.trim(), true);
+            await this.saveMeta(session);
+            this.plugin.notifyCardEdited();
         }
-        if (text !== null) await this.apply(session, text.trim(), true);
-        // Tags are also committed on change; this catches the case where the
-        // split closes while the tags input still has focus.
-        await this.saveMeta(session);
         if (removeFile && live) {
             // Drop the view before the scratch file disappears. Obsidian's
             // delete handler still walks the view's parents; trashing a file
@@ -792,7 +804,6 @@ export class TempEditor {
                 // The startup sweep owns it now.
             }
         }
-        this.plugin.notifyCardEdited();
         const onClosed = session.onClosed;
         session.onClosed = null;
         onClosed?.(returningToPanel);

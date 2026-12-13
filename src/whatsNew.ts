@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.89';
+export const WHATS_NEW_VERSION = '1.0.90';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'New Q&A and grouped cloze cards, including the New card entries, now open in a temporary Markdown editor with live preview. Close the split to save; the toolbar also carries the deck picker and tags field.',
-        zh: '新建 Q&A、分组填空以及“新建卡片”里的对应入口，现在都会打开带实时预览的临时 Markdown 编辑器；关闭分栏时保存，工具栏里还能选牌组和填标签。',
+        en: 'Temporary Markdown now also covers independent cloze cards and mind-map outlines. Done or Back to panel commits; closing the split with its X discards the draft, and existing cards keep their text, deck, and tags.',
+        zh: '临时 Markdown 现在也用于独立填空卡和思维导图大纲。点“完成”或“返回面板”才提交；直接点叉会放弃修改，已有卡的文本、牌组和标签保持原样。',
     },
     {
-        en: 'With plain text selected, Alt+1..9 wraps it into that cloze group. Existing holes and image masks still move between groups with the same keys, with a confirmation before a new or emptied group changes its review cards.',
-        zh: '选中普通文字后按 Alt+1..9 会直接包成对应挖空组；已有挖空和图片遮罩仍用同一组快捷键改组，新组或空组影响复习卡时会先确认。',
+        en: 'Independent cloze opens in Markdown first and then enters the usual card preview. A mind-map outline closes the panel while editing and returns with c1/c2 groups synced.',
+        zh: '独立填空先在 Markdown 里编辑，完成后进入原来的批量预览；思维导图编辑大纲时会暂时收起面板，完成后带着同步好的 c1/c2 分组返回。',
     },
     {
-        en: 'A card that just crossed the failing threshold after a rating now offers a child card immediately, instead of waiting for its next appearance. Child drafts inherit the parent tags and use the selected deck and tags.',
-        zh: '评分后刚跨过失败阈值的卡片会立即询问是否创建子卡，不用等下次出现；子卡草稿会继承父卡标签，并使用工具栏选定的牌组和标签。',
+        en: 'Group shortcuts are now Ctrl+Alt+1..9 in the temporary editor, cloze panel, and image masks. Plain Alt+digit no longer changes groups.',
+        zh: '临时编辑器、填空面板和图片遮罩的分组快捷键统一改为 Ctrl+Alt+1..9；单独按 Alt+数字不再改组。',
     },
 ];
 

@@ -2291,9 +2291,24 @@ body.theme-dark .fakecard-image-mask-label {
   color: var(--text-muted);
 }
 
-/* The way back sits on the right; the field tools stay together on the left. */
-.fakecard-editor-back {
+/* The final actions sit on the right; the field tools stay on the left. */
+.fakecard-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+}
+
+.fakecard-editor-toolbar .fakecard-editor-done {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.fakecard-editor-toolbar .fakecard-editor-done:hover {
+  background: var(--interactive-accent-hover);
+  border-color: var(--interactive-accent-hover);
+  color: var(--text-on-accent);
 }
 
 .fakecard-editor-toolbar button {
