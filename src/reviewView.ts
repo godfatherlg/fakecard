@@ -79,6 +79,13 @@ export class ReviewView extends ItemView {
     private backlog = 0;
     /** Cards hidden until tomorrow by a bury. */
     private buried = 0;
+    /** New-card allowance shown in the toolbar; false for extra sessions. */
+    private quotaKnown = false;
+    private newSeenToday = 0;
+    private newLimitToday = 0;
+    private newRemaining = 0;
+    private newAvailable = 0;
+    private newPaused = false;
     /** Renders the card body (text, map, picture) and owns the zoom write. */
     private readonly cardRenderer: ReviewCardRenderer;
     /** Builds child cards and brings the parent back once they graduate. */
@@ -277,6 +284,12 @@ export class ReviewView extends ItemView {
             this.cards = queue.cards;
             this.backlog = queue.backlog;
             this.buried = queue.buried;
+            this.quotaKnown = true;
+            this.newSeenToday = queue.newSeen;
+            this.newLimitToday = queue.newLimit;
+            this.newRemaining = queue.newRemaining;
+            this.newAvailable = queue.newAvailable;
+            this.newPaused = queue.newPaused;
             this.recovery = queue.recovery;
             // A new session has a new list; an entry from the old one would point
             // at a card that may no longer be in it.
@@ -397,6 +410,19 @@ export class ReviewView extends ItemView {
 
         // The counter is the only number in the bar, so it carries the weight:
         // the card being reviewed is large and dark, the total sits behind it.
+        if (this.quotaKnown && !this.consolidation && !this.ahead && this.newLimitToday > 0) {
+            const quota = meta.createSpan({
+                cls: 'fakecard-review-new-quota',
+                text: ttf('New today {used}/{limit}', {
+                    used: this.newSeenToday,
+                    limit: this.newLimitToday,
+                }),
+            });
+            setFakecardTooltip(quota, ttf(
+                'New-card quota left: {left}. This deck has {count} new card(s).',
+                { left: this.newRemaining, count: this.newAvailable },
+            ));
+        }
         const progress = meta.createDiv({
             cls: 'fakecard-review-progress',
             attr: { 'aria-label': ttf('Card {n} of {total}', { n: this.index + 1, total: this.cards.length }) },
@@ -776,6 +802,7 @@ export class ReviewView extends ItemView {
         }
 
         const wasNew = !card.fsrs;
+        entry.wasNew = wasNew;
         card.fsrs = scheduling.card;
         if (stepped?.lstep !== undefined) card.lstep = stepped.lstep;
         else delete card.lstep;
@@ -808,6 +835,10 @@ export class ReviewView extends ItemView {
             ahead: new Date(fsrsCard.due).getTime() > now.getTime() || undefined,
         });
         entry.reviewLog = { cardId: card.id, at: card.updated };
+        if (wasNew && this.quotaKnown) {
+            this.newSeenToday++;
+            this.newRemaining = Math.max(0, this.newLimitToday - this.newSeenToday);
+        }
         this.mixedMarked = false;
         this.mixedCount = null;
         this.mixedCountCardId = '';
@@ -861,6 +892,10 @@ export class ReviewView extends ItemView {
 
         if (entry.reviewLog) {
             await this.plugin.reviews.remove(entry.reviewLog.cardId, entry.reviewLog.at);
+        }
+        if (entry.wasNew && this.quotaKnown) {
+            this.newSeenToday = Math.max(0, this.newSeenToday - 1);
+            this.newRemaining = Math.max(0, this.newLimitToday - this.newSeenToday);
         }
 
         // By id, not by the old index: a deck filter or a reload may have
@@ -1017,6 +1052,11 @@ export class ReviewView extends ItemView {
             total: this.total,
             backlog: this.backlog,
             buried: this.buried,
+            newSeen: this.quotaKnown ? this.newSeenToday : 0,
+            newLimit: this.quotaKnown ? this.newLimitToday : 0,
+            newRemaining: this.quotaKnown ? this.newRemaining : 0,
+            newAvailable: this.quotaKnown ? this.newAvailable : 0,
+            newPaused: this.quotaKnown && this.newPaused,
         });
     }
 
@@ -1036,6 +1076,7 @@ export class ReviewView extends ItemView {
         this.revealed = false;
         this.ahead = false;
         this.consolidation = consolidation;
+        this.quotaKnown = false;
         this.mixedMarked = false;
         this.loading = false;
         this.cardShownAt = Date.now();
@@ -1078,6 +1119,7 @@ export class ReviewView extends ItemView {
         this.revealed = false;
         this.ahead = true;
         this.consolidation = false;
+        this.quotaKnown = false;
         this.mixedMarked = false;
         this.cardShownAt = Date.now();
         this.render();

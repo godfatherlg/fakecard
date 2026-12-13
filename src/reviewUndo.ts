@@ -5,6 +5,8 @@ export interface UndoEntry {
     index: number;
     /** Every card the rating touched, as JSON taken before the change. */
     snapshots: Array<{ id: string; json: string }>;
+    /** Whether this rating was the card's first (it used a new-card slot). */
+    wasNew?: boolean;
     /** The review-log row to drop when the rating is undone. */
     reviewLog?: { cardId: string; at: string };
 }

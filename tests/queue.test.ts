@@ -31,6 +31,7 @@ function plugin(cards: CardRecord[], settings: Partial<Record<string, unknown>> 
             ...settings,
         },
         reviewLimitBoost: 0,
+        newLimitBoost: 0,
         store: { list: async () => cards },
         reviews: { forDay: async () => todayLogs },
     } as never;
@@ -101,6 +102,7 @@ function reviewPlugin(cards: CardRecord[], settings: Partial<Record<string, unkn
             ...settings,
         },
         reviewLimitBoost: 0,
+        newLimitBoost: 0,
         store: { list: async () => cards, loadDecks: async () => ['default'] },
         reviews: { forDay: async () => [] },
     } as never;
@@ -130,5 +132,21 @@ describe('review queue', () => {
         const queue = await buildReviewQueue(reviewPlugin(woke), 'all', { prune: false });
         expect(queue.buried).toBe(0);
         expect(queue.cards.map((entry) => entry.id)).toEqual(['due', 'buried', 'fresh', 'buriedNew']);
+    });
+
+    it('reports the new-card quota and lets a boost add to it', async () => {
+        const plugin = reviewPlugin([card('fresh', undefined)], { newCardsPerDay: 2 }) as {
+            newLimitBoost: number;
+        };
+        const before = await buildReviewQueue(plugin as never, 'all', { prune: false });
+        expect(before.newSeen).toBe(0);
+        expect(before.newLimit).toBe(2);
+        expect(before.newRemaining).toBe(2);
+        expect(before.newAvailable).toBe(1);
+
+        plugin.newLimitBoost = 3;
+        const after = await buildReviewQueue(plugin as never, 'all', { prune: false });
+        expect(after.newLimit).toBe(5);
+        expect(after.newRemaining).toBe(5);
     });
 });

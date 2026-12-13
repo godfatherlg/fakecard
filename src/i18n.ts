@@ -627,6 +627,17 @@ const UI_ZH: Record<string, string> = {
     'Mask at least one word or node with {{c1::...}} first.': '先用 {{c1::...}} 挖空至少一个词或节点。',
     'Saved {count} map card(s).': '已保存 {count} 张导图卡。',
     'Nothing else is due today.': '今天没有更多到期卡片了。',
+    'New today {used}/{limit}': '今日新卡 {used}/{limit}',
+    'New-card quota left: {left}. This deck has {count} new card(s).':
+        '今日新卡额度还剩 {left}；这个牌组还有 {count} 张新卡。',
+    'New cards today: {used}/{limit}.': '今日新卡：{used}/{limit}。',
+    'Today\'s new-card allowance is used up; {count} new card(s) remain in this deck.':
+        '今天的新卡额度已用完；这个牌组还有 {count} 张新卡。',
+    'Study {count} more new cards today': '再学 {count} 张新卡',
+    'Adds {step} new cards for this session only; the daily setting is unchanged.':
+        '仅本次会话增加 {step} 张新卡额度，不修改每日设置。',
+    'New cards are paused while due cards are over the daily limit.':
+        '到期卡超过每日上限时，新卡会暂时暂停。',
     'Refreshed - {count} due card(s) are waiting.': '已刷新 · 还有 {count} 张待复习',
     'Refreshed - nothing else is due today.': '已刷新 · 今天已清空',
     'Pause': '暂停',

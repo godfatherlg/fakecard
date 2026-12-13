@@ -45,6 +45,11 @@ export default class FakeCardPlugin extends Plugin {
      * today" on the review-finished page. Memory only: it means "today".
      */
     reviewLimitBoost = 0;
+    /**
+     * Extra new cards allowed by "study more new cards today". Like the review
+     * boost, it is memory only and lasts for this session.
+     */
+    newLimitBoost = 0;
 
 
     /** Debounce handle for refreshing views after a settings change. */
@@ -708,6 +713,11 @@ export default class FakeCardPlugin extends Plugin {
      */
     boostReviewLimit(): void {
         this.reviewLimitBoost += this.boostStepSize();
+    }
+
+    /** "Study more new cards today": one extra batch for this session. */
+    boostNewLimit(count = this.boostStepSize()): void {
+        this.newLimitBoost += Math.max(1, count);
     }
 
     /** Extra cards one "study more today" adds: set, or a tenth of the limit. */

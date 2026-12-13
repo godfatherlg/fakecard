@@ -53,12 +53,12 @@ export async function buildQueueCounts(
     const due = Math.min(waiting.length, remaining);
     const learning = Math.min(due, waiting.filter((card) => card.fsrs
         && (card.fsrs.state === State.Learning || card.fsrs.state === State.Relearning)).length);
+    const newLimit = Math.max(0, plugin.settings.newCardsPerDay + plugin.newLimitBoost);
     const fresh = all
         .filter((card) => (!card.fsrs || card.fsrs.state === State.New) && !isBuried(card, now))
         .slice(0, plugin.settings.pauseNewWhenBacklogged && waiting.length > limit
             ? 0
-            : Math.max(0, plugin.settings.newCardsPerDay
-                - todayLogs.filter((log) => log.wasNew).length))
+            : Math.max(0, newLimit - todayLogs.filter((log) => log.wasNew).length))
         .length;
 
     return {
@@ -96,6 +96,16 @@ export interface ReviewQueue {
     learning: number;
     /** Never-seen cards, capped by the daily limit. */
     fresh: number;
+    /** New cards already introduced today, across all decks. */
+    newSeen: number;
+    /** Today's new-card allowance, including the temporary boost. */
+    newLimit: number;
+    /** New-card allowance still unused today. */
+    newRemaining: number;
+    /** New cards available in this deck filter, before the daily cap. */
+    newAvailable: number;
+    /** New cards are held back because due work is over the review limit. */
+    newPaused: boolean;
     /** Due cards the daily limit kept out of today's session. */
     backlog: number;
     /** Cards hidden until tomorrow by a bury - not rescheduled, just held back. */
@@ -141,8 +151,9 @@ export async function buildReviewQueue(
     // allowance that today's due cards still need.
     const spentToday = todayLogs.filter((log) => !log.ahead).length;
     const remainingReviews = Math.max(0, limit - spentToday);
-    const remainingNew = Math.max(0, plugin.settings.newCardsPerDay
-        - todayLogs.filter((log) => log.wasNew).length);
+    const newSeen = todayLogs.filter((log) => log.wasNew).length;
+    const newLimit = Math.max(0, plugin.settings.newCardsPerDay + plugin.newLimitBoost);
+    const remainingNew = Math.max(0, newLimit - newSeen);
 
     const now = Date.now();
     // Buried cards stay in the library with their schedule untouched; the view
@@ -191,14 +202,15 @@ export async function buildReviewQueue(
     // day costs several passes of its own. Hold them until the queue fits again.
     // Nothing is rescheduled: a new card has no FSRS state to change yet.
     const behind = waiting.length > limit;
-    const newAllowance = plugin.settings.pauseNewWhenBacklogged && behind ? 0 : remainingNew;
+    const newPaused = plugin.settings.pauseNewWhenBacklogged && behind;
+    const newAllowance = newPaused ? 0 : remainingNew;
 
-    const fresh = all
+    const availableNew = all
         // A bury works for new cards too: they are hidden until tomorrow like
         // any other card the user put away for the day.
         .filter((card) => (!card.fsrs || card.fsrs.state === State.New) && !isBuried(card, now))
-        .sort((a, b) => a.created.localeCompare(b.created))
-        .slice(0, newAllowance);
+        .sort((a, b) => a.created.localeCompare(b.created));
+    const fresh = availableNew.slice(0, newAllowance);
 
     const learning = due.filter((card) => card.fsrs
         && (card.fsrs.state === State.Learning || card.fsrs.state === State.Relearning)).length;
@@ -210,6 +222,11 @@ export async function buildReviewQueue(
         due: due.length - learning,
         learning,
         fresh: fresh.length,
+        newSeen,
+        newLimit,
+        newRemaining: remainingNew,
+        newAvailable: availableNew.length,
+        newPaused,
         // Due cards the daily limit kept out of the session: they are today's
         // work, just not reached yet.
         backlog: waiting.length - due.length,

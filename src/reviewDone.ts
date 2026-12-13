@@ -12,6 +12,16 @@ export interface DonePageState {
     backlog: number;
     /** Cards hidden until tomorrow by a bury. */
     buried: number;
+    /** New cards already introduced today. */
+    newSeen: number;
+    /** Today's new-card allowance, including a temporary boost. */
+    newLimit: number;
+    /** New-card allowance still unused. */
+    newRemaining: number;
+    /** New cards left in the selected deck. */
+    newAvailable: number;
+    /** New cards are held back while due work is over the review limit. */
+    newPaused: boolean;
 }
 
 /**
@@ -68,6 +78,16 @@ export class ReviewDonePage {
             });
         }
 
+        if (state.newLimit > 0) {
+            container.createEl('p', {
+                cls: 'fakecard-review-done-note',
+                text: ttf('New cards today: {used}/{limit}.', {
+                    used: state.newSeen,
+                    limit: state.newLimit,
+                }),
+            });
+        }
+
         const actions = container.createDiv({ cls: 'fakecard-review-done' });
 
         if (state.backlog > 0) {
@@ -103,6 +123,34 @@ export class ReviewDonePage {
             setFakecardTooltip(ahead, tt('Today is clear. These cards are not due yet; because they are early, a rating shortens the new interval by the days you gained early.'));
             ahead.addEventListener('click', () => {
                 this.hooks.startAhead();
+            });
+        }
+
+        if (state.newAvailable > 0 && state.newRemaining === 0 && !state.newPaused) {
+            const step = Math.min(Math.max(1, this.plugin.boostStepSize()), state.newAvailable);
+            container.createEl('p', {
+                cls: 'fakecard-review-done-note',
+                text: ttf('Today\'s new-card allowance is used up; {count} new card(s) remain in this deck.', {
+                    count: state.newAvailable,
+                }),
+            });
+            const moreNew = actions.createEl('button', {
+                cls: 'mod-cta fakecard-review-done-new',
+                text: ttf('Study {count} more new cards today', { count: step }),
+            });
+            setFakecardTooltip(moreNew, ttf(
+                'Adds {step} new cards for this session only; the daily setting is unchanged.',
+                { step },
+            ));
+            moreNew.addEventListener('click', () => {
+                this.plugin.boostNewLimit(step);
+                this.plugin.refreshStatusBar();
+                this.hooks.reload();
+            });
+        } else if (state.newPaused && state.newAvailable > 0) {
+            container.createEl('p', {
+                cls: 'fakecard-review-done-note',
+                text: tt('New cards are paused while due cards are over the daily limit.'),
             });
         }
 

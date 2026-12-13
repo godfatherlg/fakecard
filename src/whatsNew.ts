@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.86';
+export const WHATS_NEW_VERSION = '1.0.87';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Decks can now be created beside the deck dropdown in Q&A, cloze and Browse. Per-line cloze holes keep their line breaks and indentation on both card sides.',
-        zh: '问答、填空和浏览页的牌组下拉框旁可以直接新建牌组；逐行挖空在问题面和答案面都会保留换行与缩进。',
+        en: 'The review toolbar and finished page now show today\'s new-card usage. When the allowance runs out, "Study more new cards today" adds a session-only batch without changing the daily setting.',
+        zh: '复习工具栏和完成页现在显示今日新卡额度；额度用完后可以「再学 N 张新卡」，只对本次会话生效，不修改每日设置。',
     },
 ];
 
