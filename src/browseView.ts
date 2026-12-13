@@ -2,6 +2,7 @@ import { App, ItemView, MarkdownRenderer, Menu, Modal, Notice, WorkspaceLeaf } f
 import { isBuried, type CardRecord } from './card';
 import { clozeGroups, renderClozeHtml } from './cloze';
 import { ConfirmDialog } from './confirm';
+import { openNewDeckModal } from './deckPrompt';
 import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
 import { renderMindmap } from './mapView';
 import { parseOutline } from './outline';
@@ -1029,6 +1030,21 @@ export class BrowseView extends ItemView {
         cardDeck.value = selected.deck ?? 'default';
         cardDeck.addEventListener('change', () => {
             void this.saveMeta(selected, { deck: cardDeck.value });
+        });
+        deckField.createEl('button', {
+            cls: 'fakecard-deck-new',
+            text: tt('New deck'),
+        }).addEventListener('click', () => {
+            openNewDeckModal(this.app, this.plugin, (deck) => {
+                if (!this.decks.includes(deck)) this.decks.push(deck);
+                if (!Array.from(cardDeck.options).some((option) => option.value === deck)) {
+                    const option = cardDeck.createEl('option');
+                    option.value = deck;
+                    option.textContent = deck;
+                }
+                cardDeck.value = deck;
+                void this.saveMeta(selected, { deck });
+            });
         });
 
         const tagField = meta.createDiv({ cls: 'fakecard-meta-field' });

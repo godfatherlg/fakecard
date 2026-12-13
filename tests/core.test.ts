@@ -78,6 +78,11 @@ describe('cloze', () => {
         expect(html).not.toContain('fakecard-cloze-mask');
     });
 
+    it('keeps the line break and indent before a per-line hole', () => {
+        const html = renderClozeHtml('{{c1::one}}\n  {{c1::two}}', new Set([1]), 1);
+        expect(html).toContain('<br>&nbsp;&nbsp;<span');
+    });
+
     it('splits one highlight spanning lines into one highlight per line', () => {
         expect(splitMultilineHighlights('==one\n    two=='))
             .toBe('==one==\n    ==two==');

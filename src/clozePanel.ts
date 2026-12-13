@@ -4,6 +4,7 @@ import type { CardRecord } from './card';
 import type FakeCardPlugin from '../main';
 import { clozeGroups, holeAnswer, holeHint, renderClozeHtml, unwrapSelection, withHoleHint, wrapBlockLines, wrapSelection } from './cloze';
 import { closeHintEditor, openHintEditor } from './hintEditor';
+import { openNewDeckModal } from './deckPrompt';
 import { FieldPreview } from './fieldPreview';
 import { HistoryStack } from './history';
 import { tt, ttf } from './i18n';
@@ -265,7 +266,21 @@ export class ClozePanelModal extends Modal {
         }
 
         contentEl.createEl('label', { cls: 'fakecard-field-label', text: tt('Deck') });
-        this.deckEl = contentEl.createEl('select', { cls: 'dropdown' });
+        const deckRow = contentEl.createDiv({ cls: 'fakecard-deck-row' });
+        this.deckEl = deckRow.createEl('select', { cls: 'dropdown' });
+        deckRow.createEl('button', {
+            cls: 'fakecard-deck-new',
+            text: tt('New deck'),
+        }).addEventListener('click', () => {
+            openNewDeckModal(this.app, this.plugin, (deck) => {
+                if (!Array.from(this.deckEl.options).some((option) => option.value === deck)) {
+                    const option = this.deckEl.createEl('option');
+                    option.value = deck;
+                    option.textContent = deck;
+                }
+                this.deckEl.value = deck;
+            });
+        });
         void this.fillDeckOptions(this.card?.deck ?? this.plugin.settings.defaultDeck ?? 'default');
 
         contentEl.createEl('label', { cls: 'fakecard-field-label', text: tt('Tags') });

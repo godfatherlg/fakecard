@@ -425,6 +425,13 @@ const UI_ZH: Record<string, string> = {
     'Save changes': '保存修改',
     'New card': '新建卡片',
     'Deck': '牌组',
+    'New deck': '新建牌组',
+    'Deck name': '牌组名称',
+    'Create': '创建',
+    'Create a deck now; it will be selected in the card panel.':
+        '现在创建牌组，创建后会自动在卡片面板中选中它。',
+    'Deck name cannot be empty.': '牌组名称不能为空。',
+    'Could not create the deck.': '无法创建牌组。',
     'Tags': '标签',
     'Front': '正面',
     'Back': '背面',

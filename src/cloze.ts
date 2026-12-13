@@ -88,12 +88,16 @@ export function renderClozeHtml(
     hidden: ReadonlySet<number> | 'all',
     askedGroup?: number,
 ): string {
-    // A newline right before a hole comes from a hard-wrapped source line, not
-    // from the card: Obsidian renders a single newline as a line break, which
-    // put the hole alone on its own line. Only the newline before the marker is
-    // normalised. The newline after the marker belongs to the following source
-    // line (often an indented option), so it must stay.
-    const flow = text.replace(/[ \t]*\n[ \t]*(?=\{\{c\d+::)/g, ' ');
+    // A hole at the start of a source line is a real line boundary, not a
+    // continuation of the previous one: "wrap selection" puts one hole on each
+    // selected line. Replacing that newline with a space collapsed the whole
+    // selection into one paragraph, so keep an explicit break and preserve the
+    // line's leading indent (Markdown drops it after inline HTML otherwise).
+    const flow = text.replace(
+        /([^\n])[ \t]*\n([ \t]*)(?=\{\{c\d+::)/g,
+        (_match: string, before: string, indent: string) =>
+            `${before}<br>${indent.replace(/\t/g, '    ').replace(/ /g, '&nbsp;')}`,
+    );
     return flow.replace(CLOZE_RE, (match, groupStr: string, inner: string, hint: string | undefined, offset: number) => {
         const group = Number(groupStr);
         const isHidden = hidden === 'all' || hidden.has(group);

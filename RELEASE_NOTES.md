@@ -1,43 +1,43 @@
-# 1.0.85
+# 1.0.86
 
 ## 中文
 
-这一版把巩固从正常复习页里拆出来，避免打开巩固时覆盖正在进行的复习。
+这一版补上了新建牌组入口，并修复逐行挖空被渲染成一行的问题。
 
-- 巩固使用独立标签页，顶部显示「巩固」；
-- 正常复习标签页保持不变，可以来回切换；
-- 巩固评分后立即写入日志、关闭巩固页，并回到刷新后的统计页；
-- 巩固页跳过或退出也会回到统计页；
-- 退出巩固不会写日志、不改调度，并带确认；
-- 24 小时内复习过的困难卡在统计页变灰、显示「今日复习」、不可再点；
-- 巩固困难/路径/鉴别/混淆按钮排除这些刚复习过的卡；
-- 24 小时后自动恢复。
+- 问答卡、填空卡的牌组下拉框旁新增「新建牌组」；
+- 浏览页卡片的牌组栏也新增「新建牌组」；
+- 输入名称后创建，立即写入 `decks.json` 并自动选中；
+- 已存在的牌组不会重复创建，直接选中；
+- 逐行包裹的挖空不再被拼成一段；
+- 每行保留原来的换行和缩进；
+- 问题面、答案面以及填空预览使用同一套修复；
+- 普通单行挖空不受影响。
 
 **请测试**
 
-1. 打开正常复习，再打开一张巩固卡，确认出现两个独立标签页；
-2. 给巩固卡评分，确认巩固页关闭并回到统计页；
-3. 确认正常复习页仍在，当前卡没有被替换；
-4. 回到统计页，确认刚巩固的卡变灰、点击无反应，并从未巩固按钮中排除；
-5. 在巩固页点退出，确认可选择「继续巩固」或「退出且不记录」。
+1. 在问答卡面板点「新建牌组」，创建后确认下拉框自动选中；
+2. 在填空卡和浏览页重复一次；
+3. 用「包裹选中」包裹多行文字，确认渲染按行分开且缩进保留；
+4. 翻到答案面，确认同样分行显示；
+5. 检查普通单行挖空仍正常。
 
 ## English
 
-This release separates consolidation from the normal review page so opening consolidation no longer replaces a review session in progress.
+This release adds a deck-creation entry point and fixes per-line cloze holes being rendered as one line.
 
-- Consolidation opens in its own tab labelled "Consolidation";
-- The normal review tab is left untouched and can be switched back to;
-- Rating a consolidation card writes the log, closes the consolidation tab, and returns to the refreshed stats page;
-- Skipping or exiting consolidation also returns to stats;
-- Exiting consolidation writes no log and does not change the schedule, with a confirmation;
-- Hard cards reviewed in the last 24 hours are greyed out, show "Reviewed today", and cannot be clicked;
-- The hard/path/differentiation/mixed consolidation buttons exclude those cards;
-- They return automatically after 24 hours.
+- "New deck" beside the deck dropdown in Q&A and cloze panels;
+- "New deck" in the Browse card deck field;
+- A created name is written to `decks.json` and selected immediately;
+- Existing names are selected instead of duplicated;
+- Per-line wrapped holes no longer collapse into one paragraph;
+- Each line keeps its original break and indentation;
+- The question side, answer side and cloze preview share the fix;
+- Ordinary single-line holes are unchanged.
 
 **Please test**
 
-1. Open normal review, then open a consolidation card and confirm two separate tabs;
-2. Rate the consolidation card and confirm its tab closes and stats returns;
-3. Confirm the normal review tab still shows the same card;
-4. Check stats: the just-consolidated card is greyed out, unclickable, and excluded from the buttons;
-5. On the consolidation page, exit and confirm "Keep consolidating" / "Exit without rating".
+1. Create a deck in the Q&A panel and confirm it is selected;
+2. Repeat in the cloze panel and Browse;
+3. Wrap several lines with "Wrap selection" and confirm each line renders separately with its indent;
+4. Reveal the answer and confirm the same line breaks;
+5. Check an ordinary single-line hole still renders correctly.

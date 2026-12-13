@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.85';
+export const WHATS_NEW_VERSION = '1.0.86';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Consolidation now opens in its own tab and never replaces a normal review session. Rating one card closes the consolidation tab and returns to stats. Cards reviewed in the last 24 hours are greyed out and excluded from consolidation.',
-        zh: '巩固改为独立标签页，不再覆盖正在进行的正常复习；评分后自动关闭巩固页并回到统计页。24 小时内复习过的困难卡会变灰并从巩固按钮中排除。',
+        en: 'Decks can now be created beside the deck dropdown in Q&A, cloze and Browse. Per-line cloze holes keep their line breaks and indentation on both card sides.',
+        zh: '问答、填空和浏览页的牌组下拉框旁可以直接新建牌组；逐行挖空在问题面和答案面都会保留换行与缩进。',
     },
 ];
 
