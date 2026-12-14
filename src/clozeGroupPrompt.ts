@@ -23,7 +23,7 @@ export function confirmClozeGroupMove(
     }
     if (result.emptiedGroups.length > 0) {
         notes.push(ttf(
-            'c{groups} will have no holes left; its review card will be removed and backed up.',
+            '{groups} will have no holes left; its review card will be removed and backed up.',
             { groups: result.emptiedGroups.map((group) => `c${group}`).join(', ') },
         ));
     }

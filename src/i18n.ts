@@ -612,6 +612,11 @@ const UI_ZH: Record<string, string> = {
     'Mask selection': '挖空选中',
     'New mind map from the selection': '用选中的笔记内容新建思维导图',
     'fakecard: new mind map from selection': 'fakecard: 用选中内容新建思维导图',
+    'fakecard: new Q&A card from file': 'fakecard：用这篇笔记新建问答卡',
+    'fakecard: new independent cloze cards from file': 'fakecard：用这篇笔记新建独立填空卡',
+    'fakecard: new grouped cloze card from file': 'fakecard：用这篇笔记新建分组填空卡',
+    'fakecard: new mind map from file': 'fakecard：用这篇笔记新建思维导图',
+    'Note': '笔记',
     'fakecard: generate a mind map': 'fakecard: 生成思维导图',
     'New mind map from this note': '用这篇笔记新建思维导图',
     'Generate a mind map from this note': '从整篇笔记生成思维导图',
@@ -891,10 +896,10 @@ const UI_ZH: Record<string, string> = {
     'Move': '移动',
     'c{group} is a new group; a new review card will be created without learning history.':
         'c{group} 是新分组，会新建一张没有学习历史的复习卡。',
-    'c{groups} will have no holes left; its review card will be removed and backed up.':
-        'c{groups} 会变成空组，它的复习卡会被移除并备份。',
-    'c{groups} will have no masks left; its review card will be removed on save.':
-        'c{groups} 会变成空组，保存时它的复习卡会被移除。',
+    '{groups} will have no holes left; its review card will be removed and backed up.':
+        '{groups} 会变成空组，它的复习卡会被移除并备份。',
+    '{groups} will have no masks left; its review card will be removed on save.':
+        '{groups} 会变成空组，保存时它的复习卡会被移除。',
     'Remove cloze': '移除挖空',
     'Select some text first.': '请先选中一些文字。',
     'No list with ==highlights== found.': '没有找到带 ==高亮== 的列表。',

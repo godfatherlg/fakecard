@@ -71,10 +71,241 @@ export interface LineRange {
 
 const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const LIST_RE = /^\s*(?:[-*+]|\d+\.)\s+/;
+const HOLE_RE = /==[^=]+==|\{\{c\d+::/;
 
 /** ==text== -> {{c1::text}} (one group for the whole block). */
 function toAnkiHoles(text: string): string {
     return highlightToCloze(text, 1);
+}
+
+function hasClozeHole(text: string): boolean {
+    return HOLE_RE.test(text);
+}
+
+function indentWidth(line: string): number {
+    const match = /^[ \t]*/.exec(line);
+    return match ? match[0].replace(/\t/g, '    ').length : 0;
+}
+
+function fencedLineMask(lines: string[]): boolean[] {
+    const fenced = new Array<boolean>(lines.length).fill(false);
+    let inFence = false;
+    for (let i = 0; i < lines.length; i++) {
+        if (/^\s*(```|~~~)/.test(lines[i])) {
+            fenced[i] = true;
+            inFence = !inFence;
+            continue;
+        }
+        fenced[i] = inFence;
+    }
+    return fenced;
+}
+
+interface ScopedBlock {
+    line: number;
+    endLine: number;
+    text: string;
+}
+
+/**
+ * The smallest useful block for each highlighted area of a whole note.
+ *
+ * Lists take precedence: a highlight inside a list belongs to its top-level
+ * list item (including nested children), with no heading prefix. A highlight
+ * outside lists belongs to the section of the lowest heading above it.
+ * File-level "new card" uses these scopes before opening temporary Markdown.
+ */
+function extractClozeScopeBlocks(markdown: string): ScopedBlock[] {
+    const lines = markdown.split('\n');
+    const fenced = fencedLineMask(lines);
+    const consumed = new Set<number>();
+    const scopes: ScopedBlock[] = [];
+
+    // Lists: one scope per top-level list item, including nested children and
+    // indented continuations. Flat sibling items stay separate cards.
+    let i = 0;
+    while (i < lines.length) {
+        if (fenced[i] || !LIST_RE.test(lines[i])) {
+            i++;
+            continue;
+        }
+        const baseIndent = indentWidth(lines[i]);
+        const start = i;
+        const block: string[] = [lines[i]];
+        consumed.add(i);
+        i++;
+        while (i < lines.length) {
+            const line = lines[i];
+            if (fenced[i]) break;
+            if (line.trim() === '') {
+                let next = i + 1;
+                while (next < lines.length && lines[next].trim() === '') next++;
+                if (next < lines.length && !fenced[next] && indentWidth(lines[next]) > baseIndent) {
+                    block.push(line);
+                    consumed.add(i);
+                    i++;
+                    continue;
+                }
+                break;
+            }
+            if (LIST_RE.test(line)) {
+                if (indentWidth(line) <= baseIndent) break;
+                block.push(line);
+                consumed.add(i);
+                i++;
+                continue;
+            }
+            if (indentWidth(line) > baseIndent) {
+                block.push(line);
+                consumed.add(i);
+                i++;
+                continue;
+            }
+            break;
+        }
+        const text = block.join('\n').trimEnd();
+        if (hasClozeHole(text)) {
+            scopes.push({ line: start, endLine: start + block.length - 1, text });
+        }
+    }
+
+    // Non-list blocks: group them under their nearest heading. Blocks under no
+    // heading stay standalone highlighted paragraphs.
+    const headingBlocks = new Map<number, { blocks: string[]; hole: boolean; lastLine: number }>();
+    let headingIndex: number | null = null;
+    i = 0;
+    while (i < lines.length) {
+        if (fenced[i]) {
+            i++;
+            continue;
+        }
+        const heading = HEADING_RE.exec(lines[i]);
+        if (heading) {
+            headingIndex = i;
+            headingBlocks.set(i, { blocks: [], hole: hasClozeHole(lines[i]), lastLine: i });
+            i++;
+            continue;
+        }
+        if (consumed.has(i) || lines[i].trim() === '' || LIST_RE.test(lines[i])) {
+            i++;
+            continue;
+        }
+        const start = i;
+        const block: string[] = [];
+        while (i < lines.length) {
+            const line = lines[i];
+            if (fenced[i] || consumed.has(i) || line.trim() === ''
+                || LIST_RE.test(line) || HEADING_RE.test(line)) {
+                break;
+            }
+            block.push(line);
+            i++;
+        }
+        if (block.length === 0) {
+            i++;
+            continue;
+        }
+        const text = block.join('\n').trim();
+        if (headingIndex !== null) {
+            const entry = headingBlocks.get(headingIndex);
+            if (entry) {
+                entry.blocks.push(text);
+                entry.lastLine = i - 1;
+            }
+        } else if (hasClozeHole(text)) {
+            scopes.push({ line: start, endLine: i - 1, text });
+        }
+    }
+
+    for (const [lineIndex, entry] of headingBlocks) {
+        if (!entry.hole && !entry.blocks.some((block) => hasClozeHole(block))) continue;
+        const text = [lines[lineIndex], ...entry.blocks].filter((part) => part.trim() !== '').join('\n\n');
+        if (hasClozeHole(text)) {
+            scopes.push({ line: lineIndex, endLine: entry.lastLine, text });
+        }
+    }
+
+    return scopes.sort((a, b) => a.line - b.line);
+}
+
+export function extractClozeScopes(markdown: string): string[] {
+    return extractClozeScopeBlocks(markdown).map((scope) => scope.text);
+}
+
+export interface ClozeScopeRange {
+    from: number;
+    to: number;
+}
+
+/** Character ranges of the file-level scopes in the current text. */
+export function extractClozeScopeRanges(markdown: string): ClozeScopeRange[] {
+    const lines = markdown.split('\n');
+    const starts: number[] = [];
+    let offset = 0;
+    for (const line of lines) {
+        starts.push(offset);
+        offset += line.length + 1;
+    }
+    return extractClozeScopeBlocks(markdown).map((scope) => ({
+        from: starts[scope.line] ?? 0,
+        to: (starts[scope.endLine] ?? 0) + (lines[scope.endLine]?.length ?? 0),
+    }));
+}
+
+function ensureClozeTokens(text: string): string {
+    if (!/==[^=]+==/.test(text)) return text;
+    if (!/\{\{c\d+::/.test(text)) return selectionToClozeText(text);
+    let next = Math.max(0, ...clozeGroups(text)) + 1;
+    return text.split('\n').map((line) => {
+        if (!/==[^=]+==/.test(line)) return line;
+        const group = next++;
+        return line.replace(/==([^=]+)==/g, (_match, inner: string) => `{{c${group}::${inner}}}`);
+    }).join('\n');
+}
+
+/**
+ * Card drafts for a whole file, one scope at a time. Independent mode makes
+ * one card per scope; grouped mode makes one card per c-group inside each
+ * scope. Neither ever pulls unrelated sections into the card.
+ */
+export function extractClozeScopeDrafts(
+    markdown: string,
+    mode: ClozeSplitMode = 'items',
+): CardDraft[] {
+    const drafts: CardDraft[] = [];
+    for (const scope of extractClozeScopes(markdown)) {
+        const origin = scope.split('\n')[0].trim().slice(0, 40);
+        if (mode === 'items') {
+            const clozeText = highlightToCloze(clozeToHighlight(scope), 1);
+            if (clozeGroups(clozeText).length === 0) continue;
+            drafts.push({
+                type: 'cloze',
+                front: renderCloze(clozeText, new Set([1])),
+                back: renderCloze(clozeText, new Set<number>()),
+                clozeText,
+                sourceText: scope,
+                origin,
+            });
+            continue;
+        }
+        const clozeText = ensureClozeTokens(scope);
+        const groups = clozeGroups(clozeText);
+        if (groups.length === 0) continue;
+        const groupId = `g_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        for (const group of groups) {
+            drafts.push({
+                type: 'cloze',
+                front: renderCloze(clozeText, new Set([group])),
+                back: renderCloze(clozeText, new Set<number>()),
+                clozeText,
+                clozeGroup: group,
+                clozeGroupId: groupId,
+                sourceText: scope,
+                origin,
+            });
+        }
+    }
+    return drafts;
 }
 
 /**
@@ -134,6 +365,29 @@ export function extractMarkedHeadings(
  */
 export function extractIndependentClozeDrafts(text: string): CardDraft[] {
     return extractClozeLists(clozeToHighlight(text), undefined, 'items');
+}
+
+/**
+ * Marked heading sections for file-level Q&A creation. Each scope is the
+ * heading and its body up to the next heading of the same or a higher level.
+ */
+export function extractMarkedHeadingScopes(markdown: string, markerSymbol: string): string[] {
+    const lines = markdown.split('\n');
+    const marker = markerSymbol && markerSymbol.length > 0 ? markerSymbol : '*';
+    const scopes: string[] = [];
+    for (let i = 0; i < lines.length; i++) {
+        const match = HEADING_RE.exec(lines[i]);
+        if (!match || !match[2].includes(marker)) continue;
+        const level = match[1].length;
+        const section = [lines[i]];
+        for (let j = i + 1; j < lines.length; j++) {
+            const next = HEADING_RE.exec(lines[j]);
+            if (next && next[1].length <= level) break;
+            section.push(lines[j]);
+        }
+        scopes.push(section.join('\n').trimEnd());
+    }
+    return scopes;
 }
 
 /**

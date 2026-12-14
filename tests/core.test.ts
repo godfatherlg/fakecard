@@ -15,7 +15,7 @@ import {
     wrapSelection,
 } from '../src/cloze';
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
-import { extractClozeLists, extractIndependentClozeDrafts } from '../src/rules';
+import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes } from '../src/rules';
 import { answerTimeBreakdown } from '../src/answerTime';
 import { childScore, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
@@ -186,6 +186,112 @@ describe('cloze', () => {
         expect(drafts.map((draft) => draft.clozeText)).toEqual([
             '- {{c1::one}}',
             '- {{c1::two}}',
+        ]);
+    });
+
+    it('scopes a whole note to top-level list items instead of the article', () => {
+        const note = [
+            '# 总论',
+            '这是前言',
+            '## 第一节',
+            '- 麻黄汤',
+            '  - 组成：==麻黄==、==桂枝==',
+            '  - 主治：==外感风寒==',
+            '- 桂枝汤',
+            '  - 组成：==桂枝==',
+        ].join('\n');
+        expect(extractClozeScopes(note)).toEqual([
+            '- 麻黄汤\n  - 组成：==麻黄==、==桂枝==\n  - 主治：==外感风寒==',
+            '- 桂枝汤\n  - 组成：==桂枝==',
+        ]);
+
+        const items = extractClozeScopeDrafts(note, 'items');
+        expect(items).toHaveLength(2);
+        expect(items[0].clozeText).toBe(
+            '- 麻黄汤\n  - 组成：{{c1::麻黄}}、{{c1::桂枝}}\n  - 主治：{{c1::外感风寒}}',
+        );
+        expect(items[0].clozeText).not.toContain('# 总论');
+        expect(items[0].clozeText).not.toContain('## 第一节');
+        expect(items[1].clozeText).toBe('- 桂枝汤\n  - 组成：{{c1::桂枝}}');
+
+        const groups = extractClozeScopeDrafts(note, 'groups');
+        expect(groups.map((draft) => draft.clozeGroup)).toEqual([1, 2, 1]);
+        expect(groups[0].clozeText).toContain('{{c1::麻黄}}');
+        expect(groups[0].clozeText).toContain('{{c2::外感风寒}}');
+        expect(groups[0].clozeText).not.toContain('- 桂枝汤');
+    });
+
+    it('scopes highlighted prose to its lowest heading section', () => {
+        const note = [
+            '# 总论',
+            '总论内容',
+            '## 麻黄汤',
+            '组成：==麻黄==、==桂枝==',
+            '主治：==外感风寒==',
+            '## 桂枝汤',
+            '组成：==桂枝==',
+        ].join('\n');
+        expect(extractClozeScopes(note)).toEqual([
+            '## 麻黄汤\n\n组成：==麻黄==、==桂枝==\n主治：==外感风寒==',
+            '## 桂枝汤\n\n组成：==桂枝==',
+        ]);
+
+        const items = extractClozeScopeDrafts(note, 'items');
+        expect(items).toHaveLength(2);
+        expect(items[0].clozeText).not.toContain('# 总论');
+        expect(items[0].clozeText).toContain('{{c1::麻黄}}');
+        expect(items[0].clozeText).toContain('{{c1::外感风寒}}');
+
+        const groups = extractClozeScopeDrafts(note, 'groups');
+        expect(groups.map((draft) => draft.clozeGroup)).toEqual([1, 2, 1]);
+    });
+
+    it('round-trips scoped temporary Markdown without leaking whole sections', () => {
+        const note = [
+            '# 总论',
+            '## 第一节',
+            '- 麻黄汤',
+            '  - 组成：==麻黄==',
+            '  - 主治：==外感风寒==',
+        ].join('\n');
+        const initial = extractClozeScopes(note).map((scope) => selectionToClozeText(scope)).join('\n\n');
+        expect(initial).toBe('- 麻黄汤\n  - 组成：{{c1::麻黄}}\n  - 主治：{{c2::外感风寒}}');
+        const groups = extractClozeScopeDrafts(initial, 'groups');
+        expect(groups.map((draft) => draft.clozeGroup)).toEqual([1, 2]);
+        expect(groups[0].clozeText).not.toContain('# 总论');
+    });
+
+    it('returns character ranges for each independent file card scope', () => {
+        const text = [
+            '- 麻黄汤',
+            '  - 组成：{{c1::麻黄}}',
+            '  - 主治：{{c2::外感风寒}}',
+            '',
+            '- 桂枝汤',
+            '  - 组成：{{c1::桂枝}}',
+        ].join('\n');
+        const ranges = extractClozeScopeRanges(text);
+        expect(ranges).toHaveLength(2);
+        expect(text.slice(ranges[0].from, ranges[0].to)).toBe(
+            '- 麻黄汤\n  - 组成：{{c1::麻黄}}\n  - 主治：{{c2::外感风寒}}',
+        );
+        expect(text.slice(ranges[1].from, ranges[1].to)).toBe('- 桂枝汤\n  - 组成：{{c1::桂枝}}');
+    });
+
+    it('scopes marked Q&A headings to their own sections', () => {
+        const note = [
+            '# 总论',
+            '总论说明',
+            '## 麻黄汤 *',
+            '组成：==麻黄==、==桂枝==',
+            '### 用法',
+            '水煎服',
+            '## 桂枝汤 *',
+            '组成：==桂枝==',
+        ].join('\n');
+        expect(extractMarkedHeadingScopes(note, '*')).toEqual([
+            '## 麻黄汤 *\n组成：==麻黄==、==桂枝==\n### 用法\n水煎服',
+            '## 桂枝汤 *\n组成：==桂枝==',
         ]);
     });
 });

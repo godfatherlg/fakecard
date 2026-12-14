@@ -10,6 +10,7 @@ import {
     wrapSelection,
 } from './cloze';
 import { confirmClozeGroupMove } from './clozeGroupPrompt';
+import { extractClozeScopeRanges } from './rules';
 import { joinQa, splitQa } from './qaDoc';
 import { syncClozeGroup } from './sourceSync';
 import { parseTags } from './ui';
@@ -17,13 +18,14 @@ import { formatStudyNotes, parseStudyNotes } from './studyNotesDoc';
 import { tt, ttf } from './i18n';
 
 /** The card fields an editor split can hold. `qa` is both sides at once. */
-export type EditableField = 'front' | 'back' | 'clozeText' | 'mapText' | 'qa' | 'studyNotes';
+export type EditableField = 'front' | 'back' | 'clozeText' | 'markdown' | 'mapText' | 'qa' | 'studyNotes';
 
 /** File name suffix per field: `<card id>-<suffix>.md`. */
 const SUFFIX: Record<EditableField, string> = {
     front: 'front',
     back: 'back',
     clozeText: 'cloze',
+    markdown: 'note',
     mapText: 'map',
     qa: 'qa',
     studyNotes: 'notes',
@@ -57,6 +59,8 @@ interface Session {
     missingStudyHeadingsNotified: boolean;
     /** A new child card: text is handed back instead of written to a stored card. */
     draft: DraftEditorCallbacks | null;
+    /** File-created cloze drafts contain several independent card scopes. */
+    clozeScope: 'full' | 'file';
     /** DOM listeners registered for the toolbar, removed with the session. */
     cleanup: Array<() => void>;
 }
@@ -126,12 +130,13 @@ export class TempEditor {
      */
     async openDraft(
         card: CardRecord,
-        field: 'qa' | 'clozeText' | 'mapText',
+        field: 'qa' | 'clozeText' | 'markdown' | 'mapText',
         draft: DraftEditorCallbacks,
         onClosed?: (returningToPanel: boolean) => void,
+        clozeScope: 'full' | 'file' = 'full',
     ): Promise<void> {
         try {
-            await this.openField(card, field, undefined, undefined, onClosed, draft);
+            await this.openField(card, field, undefined, undefined, onClosed, draft, clozeScope);
         } catch (error) {
             console.error('[fakecard] could not open the draft editor', error);
             new Notice(ttf('Could not open the editor: {message}', { message: `${error}` }));
@@ -146,6 +151,7 @@ export class TempEditor {
         returnToPanel?: () => void,
         onClosed?: (returningToPanel: boolean) => void,
         draft?: DraftEditorCallbacks,
+        clozeScope: 'full' | 'file' = 'full',
     ): Promise<void> {
         const folder = this.folderPath;
         if (!(this.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
@@ -200,6 +206,7 @@ export class TempEditor {
             missingSeparatorNotified: false,
             missingStudyHeadingsNotified: false,
             draft: draft ?? null,
+            clozeScope,
             cleanup: [],
         };
         this.sessions.set(path, session);
@@ -234,7 +241,7 @@ export class TempEditor {
         for (const child of [...folder.children]) {
             if (!(child instanceof TFile)) continue;
             // Only our own naming; anything else in there is the user's.
-            if (!/-(front|back|cloze|map|qa|notes)\.md$/.test(child.name)) continue;
+            if (!/-(front|back|cloze|map|note|qa|notes)\.md$/.test(child.name)) continue;
             if (this.sessions.has(child.path)) continue;
             if (child.stat.mtime > cutoff) continue;
             try {
@@ -270,11 +277,13 @@ export class TempEditor {
                 ? tt('Study notes')
                 : session.field === 'clozeText'
                     ? tt('Cloze text')
-                    : session.field === 'mapText'
-                        ? tt('Mind map')
-                        : session.field === 'qa'
-                            ? tt('Q&A')
-                            : session.field === 'front' ? tt('Question') : tt('Answer'),
+                    : session.field === 'markdown'
+                        ? tt('Note')
+                        : session.field === 'mapText'
+                            ? tt('Mind map')
+                            : session.field === 'qa'
+                                ? tt('Q&A')
+                                : session.field === 'front' ? tt('Question') : tt('Answer'),
         });
 
         this.addMetaTools(bar, session);
@@ -450,12 +459,37 @@ export class TempEditor {
             fill(wanted);
         };
 
+        const scopeImpact = (
+            value: string,
+            from: number,
+            to: number,
+            group: number,
+            operation: 'move' | 'wrap',
+        ): { newGroup: boolean; emptiedGroups: number[] } | null => {
+            if (session.clozeScope !== 'file') return null;
+            const range = extractClozeScopeRanges(value).find((entry) =>
+                from >= entry.from && from <= entry.to);
+            if (!range) return null;
+            // A selection ending in trailing whitespace still belongs to this
+            // card; one that reaches the next card's content does not.
+            if (to > range.to && value.slice(range.to, to).trim().length > 0) return null;
+            const localFrom = Math.max(0, Math.min(range.to - range.from, from - range.from));
+            const localTo = Math.max(localFrom, Math.min(range.to - range.from, to - range.from));
+            const localText = value.slice(range.from, range.to);
+            const local = operation === 'move'
+                ? moveHolesToGroup(localText, localFrom, localTo, group)
+                : wrapOrMoveSelectionToGroup(localText, localFrom, localTo, group);
+            return { newGroup: local.newGroup, emptiedGroups: local.emptiedGroups };
+        };
+
         const applyMove = (
             target: Editor,
             result: ReturnType<typeof moveHolesToGroup>,
             group: number,
+            impact: { newGroup: boolean; emptiedGroups: number[] } | null,
         ): void => {
-            confirmClozeGroupMove(this.app, result, group, () => {
+            const effective = impact ? { ...result, ...impact } : result;
+            confirmClozeGroupMove(this.app, effective, group, () => {
                 if (result.edits.length > 0) {
                     target.transaction({
                         changes: result.edits.map((edit) => ({
@@ -479,7 +513,7 @@ export class TempEditor {
                 new Notice(tt('Put the cursor inside a cloze hole.'));
                 return;
             }
-            applyMove(target, result, group);
+            applyMove(target, result, group, scopeImpact(value, from, to, group, 'move'));
         };
 
         bar.createEl('button', { text: tt('Wrap selection') })
@@ -532,7 +566,7 @@ export class TempEditor {
             const result = wrapOrMoveSelectionToGroup(value, from, to, group);
             if (result.changed === 0) return;
             event.preventDefault();
-            applyMove(target, result, group);
+            applyMove(target, result, group, scopeImpact(value, from, to, group, 'wrap'));
         };
         view.containerEl.addEventListener('keyup', syncGroup);
         view.containerEl.addEventListener('mouseup', syncGroup);
@@ -555,7 +589,7 @@ export class TempEditor {
         let removed = 0;
         for (const child of [...folder.children]) {
             if (!(child instanceof TFile)) continue;
-            if (!/-(front|back|cloze|map|qa|notes)\.md$/.test(child.name)) continue;
+            if (!/-(front|back|cloze|map|note|qa|notes)\.md$/.test(child.name)) continue;
             if (this.sessions.has(child.path)) continue;
             try {
                 await this.app.fileManager.trashFile(child);
@@ -597,6 +631,7 @@ export class TempEditor {
             );
         }
         if (field === 'studyNotes') return formatStudyNotes(card);
+        if (field === 'markdown') return typeof card.front === 'string' ? card.front : '';
         if (field === 'mapText') return typeof card.mapText === 'string' ? card.mapText : '';
         const value = card[field];
         return typeof value === 'string' ? value : '';
@@ -668,6 +703,9 @@ export class TempEditor {
             await session.draft.onText(text, final);
             return;
         }
+
+        // Raw file drafts exist only until the caller turns them into cards.
+        if (field === 'markdown') return;
 
         // The card may have moved on since the split opened (rated in another
         // pane, synced from elsewhere). Write into the stored copy, never into

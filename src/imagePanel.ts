@@ -383,7 +383,7 @@ export class ImagePanelModal extends Modal {
             }
             if (emptiedGroups.length > 0) {
                 notes.push(ttf(
-                    'c{groups} will have no masks left; its review card will be removed on save.',
+                    '{groups} will have no masks left; its review card will be removed on save.',
                     { groups: emptiedGroups.map((group) => `c${group}`).join(', ') },
                 ));
             }

@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.92';
+export const WHATS_NEW_VERSION = '1.0.93';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Temporary Markdown scratch files are no longer deleted at the instant a split closes. They remain until the startup sweep or the Clean up button, so Obsidian Linter no longer reports ENOENT for fakecard/editing files.',
-        zh: '临时 Markdown 的 scratch 文件不再在关闭分栏时立即删除，而是保留到启动清理或点击“立即清理”，因此 Obsidian Linter 不会再对 fakecard/editing 文件报 ENOENT。',
+        en: 'File right-click new cards now use the same "new from note" naming and temporary Markdown flow as selections. File Q&A drafts only include marked heading sections.',
+        zh: '文件右键新建卡片现在和选中文字采用同一套“用这篇笔记新建…”命名和临时 Markdown 流程；文件问答草稿只包含带标记的标题小节。',
     },
     {
-        en: 'The Editing scratch files setting now explains that cleanup runs on startup or from the button below, rather than when the split closes.',
-        zh: '“编辑临时文件”设置说明已同步更新：清理在启动时自动执行，或点下面的按钮立即执行，而不是关闭分栏即删除。',
+        en: 'File-level cloze creation is scoped: highlights in a list produce the top-level list item (with nested children, no heading prefix); highlights outside lists use the lowest heading section with its title. Cards never contain the whole note.',
+        zh: '文件级填空按范围切块：高亮在列表里时取一级列表项（含子项，不带标题名）；不在列表里时才取最低层标题小节并带上标题名。卡片不再包含整篇笔记。',
+    },
+    {
+        en: 'Group move prompts no longer duplicate the "c" prefix, and file-created cards calculate emptied/new groups within the current card scope instead of the whole temporary file.',
+        zh: '分组移动提示不再重复拼接 c 前缀；文件生成的卡片按当前卡片范围计算空组和新组，不再把同一临时文件里的其他卡片算进来。',
     },
 ];
 

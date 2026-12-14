@@ -25,7 +25,7 @@ import { ReviewView, REVIEW_VIEW_TYPE } from './src/reviewView';
 import { BrowseView, BROWSE_VIEW_TYPE } from './src/browseView';
 import { StatsView, STATS_VIEW_TYPE } from './src/statsView';
 import { ReviewStore } from './src/reviews';
-import { CardDraft, ClozeSplitMode, extractClozeLists, extractIndependentClozeDrafts, extractMarkedHeadings, LineRange, splitHeadingSelection } from './src/rules';
+import { CardDraft, ClozeSplitMode, extractClozeLists, extractClozeScopeDrafts, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, extractMarkedHeadings, LineRange, splitHeadingSelection } from './src/rules';
 import { DEFAULT_SETTINGS, FakeCardSettings, FakeCardSettingTab } from './src/settings';
 import { findSourceTarget } from './src/sourceLocate';
 import { syncClozeGroup as syncClozeGroupImpl } from './src/sourceSync';
@@ -443,28 +443,29 @@ export default class FakeCardPlugin extends Plugin {
         }, true);
 
         // ----- File context menu -----
+        // Same flow as the selection menu: open temporary Markdown first.
         this.registerEvent(this.app.workspace.on('file-menu', (menu: Menu, file) => {
             if (!(file instanceof TFile) || file.extension !== 'md') return;
             menu.addItem((item) => item
-                .setTitle(tt('fakecard: generate Q&A cards'))
+                .setTitle(tt('fakecard: new Q&A card from file'))
                 .setIcon('help-circle')
                 .onClick(() => {
-                    void this.generateFromFile(file, 'qa');
+                    void this.newQaCardFromFile(file);
                 }));
             menu.addItem((item) => item
-                .setTitle(tt('fakecard: generate cloze cards'))
+                .setTitle(tt('fakecard: new independent cloze cards from file'))
                 .setIcon('layers')
                 .onClick(() => {
-                    void this.generateFromFile(file, 'cloze', 'items');
+                    void this.newIndependentClozeFromFile(file);
                 }));
             menu.addItem((item) => item
-                .setTitle(tt('fakecard: generate grouped cloze cards'))
+                .setTitle(tt('fakecard: new grouped cloze card from file'))
                 .setIcon('layers')
                 .onClick(() => {
-                    void this.generateFromFile(file, 'cloze', 'groups');
+                    void this.newGroupedClozeFromFile(file);
                 }));
             menu.addItem((item) => item
-                .setTitle(tt('fakecard: generate a mind map'))
+                .setTitle(tt('fakecard: new mind map from file'))
                 .setIcon('git-fork')
                 .onClick(() => {
                     void this.generateMapFromFile(file);
@@ -900,6 +901,104 @@ export default class FakeCardPlugin extends Plugin {
         const rawSelection = view?.editor?.getSelection();
         const selection = typeof rawSelection === 'string' ? rawSelection : '';
         new CardTypeModal(this.app, this, view?.file?.path ?? '', selection).open();
+    }
+
+    /** File right-click: marked heading sections only, edited in Markdown first. */
+    async newQaCardFromFile(file: TFile): Promise<void> {
+        const markdown = await this.app.vault.read(file);
+        const scopes = extractMarkedHeadingScopes(markdown, this.settings.markerSymbol);
+        if (scopes.length === 0) {
+            new Notice(`No marked heading found (a heading containing "${this.settings.markerSymbol}").`);
+            return;
+        }
+        const now = new Date().toISOString();
+        const draft: CardRecord = {
+            id: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            type: 'qa',
+            deck: this.settings.defaultDeck || 'default',
+            front: scopes.join('\n\n'),
+            back: '',
+            source: { path: file.path },
+            tags: [],
+            created: now,
+            updated: now,
+        };
+        let previewed = false;
+        void this.tempEdit.openDraft(draft, 'markdown', {
+            onText: async (text, final) => {
+                if (!final || previewed) return;
+                const drafts = extractMarkedHeadings(text, this.settings.markerSymbol);
+                if (drafts.length === 0) {
+                    new Notice(`No marked heading found (a heading containing "${this.settings.markerSymbol}").`);
+                    return;
+                }
+                previewed = true;
+                new CardPreviewModal(
+                    this.app,
+                    drafts,
+                    file.path,
+                    this,
+                    draft.deck,
+                    draft.tags,
+                ).open();
+            },
+        });
+    }
+
+    async newIndependentClozeFromFile(file: TFile): Promise<void> {
+        await this.openClozeFileDraft(file, 'items');
+    }
+
+    async newGroupedClozeFromFile(file: TFile): Promise<void> {
+        await this.openClozeFileDraft(file, 'groups');
+    }
+
+    /**
+     * File-level cloze creation: open only the highlighted scopes (top-level
+     * list items or lowest heading sections), not the whole note, in temporary
+     * Markdown. Done turns the edited text back into scoped drafts for preview.
+     */
+    private async openClozeFileDraft(file: TFile, mode: ClozeSplitMode): Promise<void> {
+        const markdown = await this.app.vault.read(file);
+        const scopes = extractClozeScopes(markdown);
+        if (scopes.length === 0) {
+            new Notice(tt('No list with ==highlights== found.'));
+            return;
+        }
+        const initial = scopes.map((scope) => selectionToClozeText(scope)).join('\n\n');
+        const now = new Date().toISOString();
+        const draft: CardRecord = {
+            id: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            type: 'cloze',
+            deck: this.settings.defaultDeck || 'default',
+            front: '',
+            back: '',
+            clozeText: initial,
+            source: { path: file.path },
+            tags: [],
+            created: now,
+            updated: now,
+        };
+        let previewed = false;
+        void this.tempEdit.openDraft(draft, 'clozeText', {
+            onText: async (text, final) => {
+                if (!final || previewed) return;
+                const drafts = extractClozeScopeDrafts(text, mode);
+                if (drafts.length === 0) {
+                    new Notice(tt('No list with ==highlights== found.'));
+                    return;
+                }
+                previewed = true;
+                new CardPreviewModal(
+                    this.app,
+                    drafts,
+                    file.path,
+                    this,
+                    draft.deck,
+                    draft.tags,
+                ).open();
+            },
+        }, undefined, 'file');
     }
 
     /** Command: Q&A panel from the selected text of the active note. */
