@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.91';
+export const WHATS_NEW_VERSION = '1.0.92';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Independent cloze drafts now convert ==highlights== into c1/c2 holes immediately, instead of showing the highlight source.',
-        zh: '独立填空临时草稿现在会把 ==高亮== 立即转成 c1/c2 挖空，不再显示高亮源码。',
+        en: 'Temporary Markdown scratch files are no longer deleted at the instant a split closes. They remain until the startup sweep or the Clean up button, so Obsidian Linter no longer reports ENOENT for fakecard/editing files.',
+        zh: '临时 Markdown 的 scratch 文件不再在关闭分栏时立即删除，而是保留到启动清理或点击“立即清理”，因此 Obsidian Linter 不会再对 fakecard/editing 文件报 ENOENT。',
     },
     {
-        en: 'The independent cloze preview now renders Markdown like the review screen: masks on the front, answers on the back, plus formatted links, math, and wiki links.',
-        zh: '独立填空预览现在按复习界面的样式渲染 Markdown：正面显示遮罩、背面显示答案，加粗、链接、公式和 Wiki 链接都正常渲染。',
-    },
-    {
-        en: 'Closing a temporary Markdown split returns to the previous tab first and delays scratch cleanup, so Obsidian Linter no longer reports ENOENT for the closed draft file.',
-        zh: '关闭临时 Markdown 分栏时先切回原标签页，并延迟清理 scratch 文件，避免 Obsidian Linter 对已关闭草稿报 ENOENT。',
+        en: 'The Editing scratch files setting now explains that cleanup runs on startup or from the button below, rather than when the split closes.',
+        zh: '“编辑临时文件”设置说明已同步更新：清理在启动时自动执行，或点下面的按钮立即执行，而不是关闭分栏即删除。',
     },
 ];
 

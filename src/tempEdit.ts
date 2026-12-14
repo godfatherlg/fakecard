@@ -76,7 +76,8 @@ export interface DraftEditorCallbacks {
  * on Done or Back to panel; closing the split with its X discards them.
  *
  * The card stays the source of truth: the note is scratch space, never part of
- * the library, and everything left behind by a crash is swept on startup.
+ * the library. Closed scratch notes are left for the startup sweep (and the
+ * manual cleanup action) so linter-style plugins can never race their deletion.
  */
 export class TempEditor {
     private sessions = new Map<string, Session>();
@@ -222,9 +223,9 @@ export class TempEditor {
     }
 
     /**
-     * Delete scratch files a crash left behind. Runs once after the layout is
-     * up - that is the check a timer would be doing, at the only moment it is
-     * both safe and sufficient.
+     * Delete scratch notes that no live session owns: closed splits, crashes,
+     * or leftovers from another window. Runs once after the layout is up, so
+     * cleanup never races a Linter read of a just-closed active leaf.
      */
     async sweep(): Promise<void> {
         const folder = this.app.vault.getAbstractFileByPath(this.folderPath);
@@ -617,22 +618,6 @@ export class TempEditor {
         if (target) this.app.workspace.setActiveLeaf(target, { focus: false });
     }
 
-    /**
-     * Linter-style plugins react to the active leaf change asynchronously and
-     * still try to read the closed scratch file. Deleting it after a short
-     * grace period avoids ENOENT noise from files that are already gone.
-     */
-    private scheduleScratchRemoval(file: TFile): void {
-        window.setTimeout(() => {
-            const inUse = [...this.sessions.values()].some((entry) => entry.file.path === file.path);
-            if (inUse) return;
-            if (this.app.vault.getAbstractFileByPath(file.path) !== file) return;
-            void this.app.vault.adapter.remove(file.path).catch(() => {
-                // The startup sweep owns it now.
-            });
-        }, 1500);
-    }
-
     private findLeaf(path: string): WorkspaceLeaf | null {
         // Every window, not just the main one: a note dragged into a popout is
         // still being edited there.
@@ -819,21 +804,15 @@ export class TempEditor {
         if (removeFile && live) {
             this.activateSiblingLeaf(live);
             // Let the active-leaf-change handlers settle on the real note
-            // before this leaf and its file disappear.
+            // before this leaf disappears.
             await new Promise((resolve) => window.setTimeout(resolve, 60));
-            // Drop the view before the scratch file disappears. Obsidian's
-            // delete handler still walks the view's parents; trashing a file
-            // that is open there throws before the panel can open.
+            // Drop the view. The scratch file itself is kept until the
+            // startup sweep / manual cleanup: Linter and similar plugins can
+            // still read it asynchronously after the active leaf changes, and
+            // deleting it here produced repeated ENOENT errors.
             live.detach();
             if (this.lastLeaf === live) this.lastLeaf = null;
-            // Let the workspace finish removing the leaf before deleting the
-            // file; otherwise that same handler still sees the closing view.
             await new Promise((resolve) => window.setTimeout(resolve, 100));
-        }
-        if (file instanceof TFile && removeFile) {
-            // Delayed: a linter reacting to the closed leaf can still read the
-            // path for a moment. The startup sweep covers an app exit.
-            this.scheduleScratchRemoval(file);
         }
         const onClosed = session.onClosed;
         session.onClosed = null;
