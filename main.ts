@@ -1,6 +1,7 @@
-import { App, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TAbstractFile, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
+import { App, Component, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownRenderer, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TAbstractFile, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
 import type { CardImage, CardRecord } from './src/card';
-import { clozeGroups, clozeToHighlight, highlightToCloze, renderCloze, selectionToClozeText } from './src/cloze';
+import { clozeGroups, highlightToCloze, renderCloze, renderClozeHtml, selectionToClozeText } from './src/cloze';
+import { bindInternalLinks } from './src/internalLinks';
 import { MapPanelModal } from './src/mapPanel';
 import { outlineGroups, parseOutline } from './src/outline';
 import { splitQa } from './src/qaDoc';
@@ -1040,7 +1041,7 @@ export default class FakeCardPlugin extends Plugin {
             sourcePath,
             '',
             '',
-            clozeToHighlight(selection),
+            selectionToClozeText(selection),
             'items',
         );
     }
@@ -1582,6 +1583,8 @@ class CardTypeModal extends Modal {
 }
 
 class CardPreviewModal extends Modal {
+    private renderComponent: Component | null = null;
+
     constructor(
         app: App,
         private drafts: CardDraft[],
@@ -1597,6 +1600,8 @@ class CardPreviewModal extends Modal {
         const { contentEl } = this;
         contentEl.empty();
         contentEl.createEl('h2', { text: ttf('Preview {count} card(s)', { count: this.drafts.length }) });
+        this.renderComponent = new Component();
+        this.renderComponent.load();
 
         const selected = new Set<number>(this.drafts.map((_, index) => index));
         const list = contentEl.createDiv({ cls: 'fakecard-preview' });
@@ -1612,13 +1617,14 @@ class CardPreviewModal extends Modal {
                 else selected.delete(index);
             });
 
-            const body = row.createDiv({ cls: 'fakecard-preview-body' });
+            const body = row.createDiv({ cls: 'fakecard-preview-body fakecard-rendered-preview-body' });
             body.createDiv({
                 cls: 'fakecard-preview-type',
                 text: draft.type === 'qa' ? tt('Q&A') : tt('Cloze'),
             });
-            body.createDiv({ cls: 'fakecard-preview-front', text: draft.front });
-            body.createDiv({ cls: 'fakecard-preview-back', text: draft.back });
+            const preview = body.createDiv({ cls: 'fakecard-preview-card' });
+            this.renderPreviewSide(preview, draft, false);
+            this.renderPreviewSide(preview, draft, true);
         });
 
         new Setting(contentEl).addButton((button) => button
@@ -1641,7 +1647,38 @@ class CardPreviewModal extends Modal {
             }));
     }
 
+    /** One side of a draft preview, rendered the same way as the review view. */
+    private renderPreviewSide(parent: HTMLElement, draft: CardDraft, back: boolean): void {
+        const side = parent.createDiv({
+            cls: back ? 'fakecard-preview-side is-back' : 'fakecard-preview-side',
+        });
+        side.createDiv({
+            cls: 'fakecard-preview-side-label',
+            text: back ? tt('Back') : tt('Front'),
+        });
+        const content = side.createDiv({ cls: 'fakecard-preview-markdown markdown-rendered' });
+        const cloze = draft.type === 'cloze' && draft.clozeText ? draft.clozeText : null;
+        let text = back ? draft.back : draft.front;
+        if (cloze) {
+            if (back) {
+                text = renderClozeHtml(cloze, new Set<number>());
+            } else {
+                const groups = clozeGroups(cloze);
+                const asked = draft.clozeGroup ?? groups[0] ?? 1;
+                text = renderClozeHtml(cloze, new Set([asked]), asked);
+            }
+        }
+        const component = this.renderComponent;
+        if (!component) return;
+        void MarkdownRenderer.render(this.app, text, content, this.sourcePath, component)
+            .then(() => {
+                bindInternalLinks(this.app, content, this.sourcePath);
+            });
+    }
+
     onClose(): void {
+        this.renderComponent?.unload();
+        this.renderComponent = null;
         this.contentEl.empty();
     }
 }

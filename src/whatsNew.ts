@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.90';
+export const WHATS_NEW_VERSION = '1.0.91';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Temporary Markdown now also covers independent cloze cards and mind-map outlines. Done or Back to panel commits; closing the split with its X discards the draft, and existing cards keep their text, deck, and tags.',
-        zh: '临时 Markdown 现在也用于独立填空卡和思维导图大纲。点“完成”或“返回面板”才提交；直接点叉会放弃修改，已有卡的文本、牌组和标签保持原样。',
+        en: 'Independent cloze drafts now convert ==highlights== into c1/c2 holes immediately, instead of showing the highlight source.',
+        zh: '独立填空临时草稿现在会把 ==高亮== 立即转成 c1/c2 挖空，不再显示高亮源码。',
     },
     {
-        en: 'Independent cloze opens in Markdown first and then enters the usual card preview. A mind-map outline closes the panel while editing and returns with c1/c2 groups synced.',
-        zh: '独立填空先在 Markdown 里编辑，完成后进入原来的批量预览；思维导图编辑大纲时会暂时收起面板，完成后带着同步好的 c1/c2 分组返回。',
+        en: 'The independent cloze preview now renders Markdown like the review screen: masks on the front, answers on the back, plus formatted links, math, and wiki links.',
+        zh: '独立填空预览现在按复习界面的样式渲染 Markdown：正面显示遮罩、背面显示答案，加粗、链接、公式和 Wiki 链接都正常渲染。',
     },
     {
-        en: 'Group shortcuts are now Ctrl+Alt+1..9 in the temporary editor, cloze panel, and image masks. Plain Alt+digit no longer changes groups.',
-        zh: '临时编辑器、填空面板和图片遮罩的分组快捷键统一改为 Ctrl+Alt+1..9；单独按 Alt+数字不再改组。',
+        en: 'Closing a temporary Markdown split returns to the previous tab first and delays scratch cleanup, so Obsidian Linter no longer reports ENOENT for the closed draft file.',
+        zh: '关闭临时 Markdown 分栏时先切回原标签页，并延迟清理 scratch 文件，避免 Obsidian Linter 对已关闭草稿报 ENOENT。',
     },
 ];
 

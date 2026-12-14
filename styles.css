@@ -189,6 +189,54 @@
   font-family: var(--font-text);
 }
 
+/* Generated-card preview: let MarkdownRenderer lay out the card like the
+   review screen instead of printing its source text. */
+.fakecard-rendered-preview-body {
+  white-space: normal;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+
+.fakecard-preview-card {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+}
+
+.fakecard-preview-side + .fakecard-preview-side {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.fakecard-preview-side-label {
+  font-size: 0.72em;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.fakecard-preview-markdown {
+  font-weight: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.fakecard-preview-markdown > :first-child {
+  margin-top: 0;
+}
+
+.fakecard-preview-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.fakecard-preview-side.is-back .fakecard-preview-markdown {
+  opacity: 0.88;
+}
+
 .fakecard-clickable {
   cursor: pointer;
 }

@@ -601,6 +601,38 @@ export class TempEditor {
         return typeof value === 'string' ? value : '';
     }
 
+    /** Move focus off the scratch leaf before detaching it, so plugins that
+     * react to active-leaf-change read a real note instead of the closed draft. */
+    private activateSiblingLeaf(exclude: WorkspaceLeaf): void {
+        const prefix = `${this.folderPath}/`;
+        const candidates: WorkspaceLeaf[] = [];
+        this.app.workspace.iterateAllLeaves((leaf) => {
+            if (leaf === exclude) return;
+            const view = leaf.view;
+            if (view instanceof MarkdownView && (view.file?.path ?? '').startsWith(prefix)) return;
+            if (!view || view.getViewType() === 'empty') return;
+            candidates.push(leaf);
+        });
+        const target = candidates.find((leaf) => leaf.view instanceof MarkdownView) ?? candidates[0];
+        if (target) this.app.workspace.setActiveLeaf(target, { focus: false });
+    }
+
+    /**
+     * Linter-style plugins react to the active leaf change asynchronously and
+     * still try to read the closed scratch file. Deleting it after a short
+     * grace period avoids ENOENT noise from files that are already gone.
+     */
+    private scheduleScratchRemoval(file: TFile): void {
+        window.setTimeout(() => {
+            const inUse = [...this.sessions.values()].some((entry) => entry.file.path === file.path);
+            if (inUse) return;
+            if (this.app.vault.getAbstractFileByPath(file.path) !== file) return;
+            void this.app.vault.adapter.remove(file.path).catch(() => {
+                // The startup sweep owns it now.
+            });
+        }, 1500);
+    }
+
     private findLeaf(path: string): WorkspaceLeaf | null {
         // Every window, not just the main one: a note dragged into a popout is
         // still being edited there.
@@ -785,6 +817,10 @@ export class TempEditor {
             this.plugin.notifyCardEdited();
         }
         if (removeFile && live) {
+            this.activateSiblingLeaf(live);
+            // Let the active-leaf-change handlers settle on the real note
+            // before this leaf and its file disappear.
+            await new Promise((resolve) => window.setTimeout(resolve, 60));
             // Drop the view before the scratch file disappears. Obsidian's
             // delete handler still walks the view's parents; trashing a file
             // that is open there throws before the panel can open.
@@ -795,14 +831,9 @@ export class TempEditor {
             await new Promise((resolve) => window.setTimeout(resolve, 100));
         }
         if (file instanceof TFile && removeFile) {
-            try {
-                // A scratch note is disposable. Remove it through the adapter
-                // instead of the trash UI: trashing a file that was just open
-                // makes Obsidian's onDelete walk a detached view and throw.
-                await this.app.vault.adapter.remove(file.path);
-            } catch {
-                // The startup sweep owns it now.
-            }
+            // Delayed: a linter reacting to the closed leaf can still read the
+            // path for a moment. The startup sweep covers an app exit.
+            this.scheduleScratchRemoval(file);
         }
         const onClosed = session.onClosed;
         session.onClosed = null;

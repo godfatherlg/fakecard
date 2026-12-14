@@ -178,6 +178,16 @@ describe('cloze', () => {
             '- {{c1::two}}',
         ]);
     });
+
+    it('converts highlights before an independent draft is edited', () => {
+        const initial = selectionToClozeText('- ==one==\n- ==two==');
+        expect(initial).toBe('- {{c1::one}}\n- {{c2::two}}');
+        const drafts = extractIndependentClozeDrafts(initial);
+        expect(drafts.map((draft) => draft.clozeText)).toEqual([
+            '- {{c1::one}}',
+            '- {{c1::two}}',
+        ]);
+    });
 });
 
 describe('outline', () => {
