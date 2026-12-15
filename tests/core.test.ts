@@ -17,7 +17,7 @@ import {
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
 import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes } from '../src/rules';
 import { answerTimeBreakdown } from '../src/answerTime';
-import { childScore, hardStreakScore, hasHardStreak } from '../src/childStreak';
+import { childFailingScore, childScore, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
 import { formatClock, pointsForRatio } from '../src/reviewClock';
 import { UndoStack } from '../src/reviewUndo';
@@ -377,6 +377,44 @@ describe('child score', () => {
         expect(hasHardStreak([2, 2], 2)).toBe(true);
         expect(hasHardStreak([2, 3], 2)).toBe(false);
     });
+
+    it('does not let a new card first review trigger the child score', () => {
+        expect(childFailingScore([{ rating: 1, wasNew: true, slowPoints: 20 }])).toBe(0);
+        expect(childFailingScore([
+            { rating: 2, wasNew: false },
+            { rating: 1, wasNew: true, slowPoints: 20 },
+        ])).toBe(1);
+    });
+
+    it('counts a new card first day only once when learning steps repeat it', () => {
+        const first = new Date(2026, 11, 15, 9, 0).toISOString();
+        const oneMinute = new Date(2026, 11, 15, 9, 1).toISOString();
+        const tenMinutes = new Date(2026, 11, 15, 9, 10).toISOString();
+        const nextDay = new Date(2026, 11, 16, 9, 0).toISOString();
+
+        expect(childFailingScore([
+            { rating: 1, wasNew: false, at: tenMinutes, slowPoints: 0.5 },
+            { rating: 1, wasNew: false, at: oneMinute, slowPoints: 0.5 },
+            { rating: 1, wasNew: true, at: first, slowPoints: 0.5 },
+        ])).toBe(2.5);
+
+        expect(childFailingScore([
+            { rating: 2, wasNew: false, at: nextDay },
+            { rating: 1, wasNew: false, at: tenMinutes, slowPoints: 0.5 },
+            { rating: 1, wasNew: false, at: oneMinute, slowPoints: 0.5 },
+            { rating: 1, wasNew: true, at: first, slowPoints: 0.5 },
+        ])).toBe(3.5);
+    });
+
+    it('counts the first review when learning steps are off', () => {
+        const first = new Date(2026, 11, 15, 9, 0).toISOString();
+        expect(childFailingScore([
+            { rating: 1, wasNew: true, at: first, slowPoints: 0.5 },
+        ], 2, false)).toBe(2.5);
+        expect(childFailingScore([
+            { rating: 1, wasNew: true, at: first, slowPoints: 0.5 },
+        ], 2, true)).toBe(0);
+    });
 });
 
 describe('search', () => {
@@ -429,6 +467,7 @@ describe('review clock', () => {
         expect(pointsForRatio(1.4, settings)).toBe(0);
         expect(pointsForRatio(1.5, settings)).toBe(0.5);
         expect(pointsForRatio(2, settings)).toBe(1);
+        expect(pointsForRatio(10, settings)).toBe(1);
     });
 
     it('turns scoring off at zero points per step', () => {

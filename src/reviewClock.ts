@@ -60,11 +60,16 @@ export function slowPointsPerStep(settings: FakeCardSettings): number {
     return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+/** A single slow answer can add at most this many slow steps. */
+export const MAX_SLOW_STEPS_PER_REVIEW = 2;
+
 /**
  * Failing points a recall at `ratio` times the budget has earned.
  *
  * One step is `answerTimeSlowStep` budgets past the first: with the defaults
- * (0.5 and 0.5) 1.5x is one step and 2x is two, so 0.5 and 1 point.
+ * (0.5 and 0.5) 1.5x is one step and 2x is two, so 0.5 and 1 point. A very
+ * long pause stops accumulating after two steps, so one slow answer cannot
+ * add an unbounded pile of Hard points.
  */
 export function pointsForRatio(ratio: number, settings: FakeCardSettings): number {
     const perStep = slowPointsPerStep(settings);
@@ -72,5 +77,6 @@ export function pointsForRatio(ratio: number, settings: FakeCardSettings): numbe
     const step = slowStep(settings);
     const over = ratio - 1;
     if (over < step) return 0;
-    return Math.round(Math.floor(over / step) * perStep * 100) / 100;
+    const steps = Math.min(MAX_SLOW_STEPS_PER_REVIEW, Math.floor(over / step));
+    return Math.round(steps * perStep * 100) / 100;
 }

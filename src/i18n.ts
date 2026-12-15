@@ -75,7 +75,7 @@ const EN = {
     'review.answerSlowStep.name': 'Slow recall: extra budgets per step',
     'review.answerSlowStep.desc': 'The size of one step of overtime. 0.5 means every half budget past the first counts as a step: 1.5x is one step, 2x is two.',
     'review.answerSlowPoints.name': 'Slow recall: Hard points per step',
-    'review.answerSlowPoints.desc': 'Hard points each step adds to the card\'s failing run - the same count that turns the "Child" button red. With 0.5, 1.5x adds 0.5 and 2x adds 1. 0 turns the scoring off and only shows the time.',
+    'review.answerSlowPoints.desc': 'Hard points each step adds to the card\'s failing run - the same count that turns the "Child" button red. With 0.5, 1.5x adds 0.5 and 2x adds 1. One answer is capped at 2 slow steps. 0 turns the scoring off and only shows the time.',
 
     'Consolidate hard cards': 'Consolidate hard cards',
     'Consolidate path cards': 'Consolidate path cards',
@@ -274,7 +274,7 @@ const ZH: Record<UiTextKey, string> = {
     'review.answerSlowStep.name': '超时记忆：每多几倍算一步',
     'review.answerSlowStep.desc': '超时的步长。0.5 表示超过预算后，每多半个预算算一步：1.5 倍一步，2 倍两步。',
     'review.answerSlowPoints.name': '超时记忆：每步记几个 Hard',
-    'review.answerSlowPoints.desc': '每一步给这张卡的失败连击加多少 Hard 分——就是让「建子卡」按钮变红的那个分数。0.5 表示 1.5 倍加 0.5、2 倍加 1。设为 0 只显示时间、不计分。',
+    'review.answerSlowPoints.desc': '每一步给这张卡的失败连击加多少 Hard 分——就是让「建子卡」按钮变红的那个分数。0.5 表示 1.5 倍加 0.5、2 倍加 1；单次回答最多累计 2 个慢答步。设为 0 只显示时间、不计分。',
 
     'nudge.heading': '时间建议',
     'nudge.antiMiddle.name': '用时明显偏快或偏慢时，显示评分建议',

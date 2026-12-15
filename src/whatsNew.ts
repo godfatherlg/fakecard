@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.93';
+export const WHATS_NEW_VERSION = '1.0.94';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'File right-click new cards now use the same "new from note" naming and temporary Markdown flow as selections. File Q&A drafts only include marked heading sections.',
-        zh: '文件右键新建卡片现在和选中文字采用同一套“用这篇笔记新建…”命名和临时 Markdown 流程；文件问答草稿只包含带标记的标题小节。',
+        en: 'New cards no longer trigger a child-card prompt on their first day: the first review is ignored, and when 1m/10m learning steps repeat the card on day one, that day counts at most one follow-up review. With learning steps off, the single first review counts normally.',
+        zh: '新卡首日不再触发子卡提示：第一次复习不计入；开启 1 分钟、10 分钟学习步骤时，首日多次复习最多只计一条后续记录；关闭学习步骤时，首日唯一一次首评正常计入。',
     },
     {
-        en: 'File-level cloze creation is scoped: highlights in a list produce the top-level list item (with nested children, no heading prefix); highlights outside lists use the lowest heading section with its title. Cards never contain the whole note.',
-        zh: '文件级填空按范围切块：高亮在列表里时取一级列表项（含子项，不带标题名）；不在列表里时才取最低层标题小节并带上标题名。卡片不再包含整篇笔记。',
+        en: 'Slow-answer Hard points are now capped at 2 slow steps per review (default +1 Hard). A long pause on the answer side no longer adds an unbounded amount to the failing score.',
+        zh: '单次慢答累计的 Hard 分现在最多计 2 个慢答步（默认最多 +1 Hard）；在答案面停留很久也不会再加出大量失败分。',
     },
     {
-        en: 'Group move prompts no longer duplicate the "c" prefix, and file-created cards calculate emptied/new groups within the current card scope instead of the whole temporary file.',
-        zh: '分组移动提示不再重复拼接 c 前缀；文件生成的卡片按当前卡片范围计算空组和新组，不再把同一临时文件里的其他卡片算进来。',
+        en: 'When an automatic child-card prompt appears, review stays on the current card. Cancel advances to the next card; building a child runs the child flow and pauses the parent once created.',
+        zh: '自动弹出建子卡提示时会停留在当前卡片：点取消才跳到下一张卡；点建子卡则进入子卡流程，创建成功后暂停父卡并刷新队列。',
     },
 ];
 

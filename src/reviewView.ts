@@ -856,11 +856,14 @@ export class ReviewView extends ItemView {
 
         this.undoStack.push(entry);
 
-        // Offer the child card while the miss is still fresh, not only when the
-        // card comes up again. `offerAfterRating` ignores a score that was
-        // already over the threshold before this rating.
+        // Offer the child card while the miss is still fresh, and stay on this
+        // card until the prompt is resolved. Cancel/no child advances; creating
+        // a child pauses the parent and reloads the queue instead.
         if (checkChildOffer) {
-            void this.childCards.offerAfterRating(card, childScoreBefore);
+            const prompted = await this.childCards.offerAfterRating(card, childScoreBefore, (created) => {
+                if (!created) this.advanceAfterRating();
+            });
+            if (prompted) return;
         }
 
         // One consolidation card is enough per visit: return to the stats page
@@ -871,6 +874,11 @@ export class ReviewView extends ItemView {
             return;
         }
 
+        this.advanceAfterRating();
+    }
+
+    /** Move past the just-rated card, starting the next card fresh. */
+    private advanceAfterRating(): void {
         this.index++;
         this.revealed = false;
         this.cardShownAt = Date.now();

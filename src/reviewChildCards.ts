@@ -2,10 +2,11 @@ import { App, Menu, Modal, Notice } from 'obsidian';
 
 import type { CardRecord } from './card';
 import { ChildCardPromptModal } from './childPrompt';
-import { childScore, isGraduatable } from './childStreak';
+import { childFailingScore, isGraduatable } from './childStreak';
 import { clozeGroups } from './cloze';
 import { ImagePanelModal } from './imagePanel';
 import { joinQa, splitQa } from './qaDoc';
+import { MAX_SLOW_STEPS_PER_REVIEW, slowPointsPerStep } from './reviewClock';
 import { tt } from './i18n';
 import { setFakecardTooltip } from './ui';
 import type FakeCardPlugin from '../main';
@@ -47,10 +48,22 @@ export class ReviewChildCards {
      */
     private async failingScore(card: CardRecord): Promise<number> {
         const streak = Math.max(1, this.plugin.settings.childHardStreak);
+        // Keep enough history to include the first review when learning steps
+        // produce several reviews on the new card's first day.
+        const wanted = Math.max(streak, Math.min(30, Math.max(1, card.reviews ?? 0)));
         // Wide window on purpose: an imported Anki history is often months old
         // and must still count towards the failing streak.
-        const logs = await this.plugin.reviews.recentForCard(card.id, streak, 365);
-        return childScore(logs, this.plugin.settings.childAgainScore);
+        const logs = await this.plugin.reviews.recentForCard(card.id, wanted, 365);
+        const slowCap = slowPointsPerStep(this.plugin.settings) * MAX_SLOW_STEPS_PER_REVIEW;
+        const bounded = logs.map((log) => {
+            const raw = log.slowPoints ?? (log.slow ? 1 : 0);
+            return { ...log, slowPoints: Math.min(raw, slowCap) };
+        });
+        return childFailingScore(
+            bounded,
+            this.plugin.settings.childAgainScore,
+            this.plugin.settings.learningStepsEnabled,
+        );
     }
 
     /** Colour the button once the card has failed often enough to deserve one. */
@@ -72,17 +85,30 @@ export class ReviewChildCards {
      * Offer a child card at the moment the rating pushes the card over the
      * threshold. Showing it next time it comes up is a round too late.
      */
-    async offerAfterRating(parent: CardRecord, beforeScore: number): Promise<void> {
-        if (!this.plugin.settings.childCardsEnabled || parent.childOf) return;
+    async offerAfterRating(
+        parent: CardRecord,
+        beforeScore: number,
+        onFinished?: (created: boolean) => void,
+    ): Promise<boolean> {
+        if (!this.plugin.settings.childCardsEnabled || parent.childOf) return false;
         const target = Math.max(1, this.plugin.settings.childHardStreak);
+        // The first review of a new card is filtered out of the failing score,
+        // so a single first exposure cannot trigger a child prompt.
+        if (beforeScore >= target) return false;
         const afterScore = await this.failingScore(parent);
-        if (beforeScore >= target || afterScore < target) return;
+        if (afterScore < target) return false;
 
         this.setBusy(true);
         const logs = await this.plugin.reviews.recentForCard(parent.id, 100, 730);
         const stats = {
             reviews: logs.length,
             mixed: logs.filter((log) => log.mixed).length,
+        };
+        let finished = false;
+        const finish = (created: boolean): void => {
+            if (finished) return;
+            finished = true;
+            onFinished?.(created);
         };
         new ChildCardPromptModal(
             this.app,
@@ -91,11 +117,15 @@ export class ReviewChildCards {
             () => this.chooseType(parent, {
                 x: window.innerWidth / 2,
                 y: window.innerHeight / 2,
-            }),
+            }, finish),
             stats,
-            () => this.finishBusy(),
+            () => {
+                this.finishBusy();
+                finish(false);
+            },
             true,
         ).open();
+        return true;
     }
 
     /**
@@ -133,23 +163,35 @@ export class ReviewChildCards {
      * panel, so the user trims instead of retyping. An image parent can hand
      * its picture to a new occlusion card.
      */
-    private chooseType(parent: CardRecord, at: { x: number; y: number }): void {
+    private chooseType(
+        parent: CardRecord,
+        at: { x: number; y: number },
+        onFinished?: (created: boolean) => void,
+    ): void {
         if (!this.plugin.settings.childCardsEnabled) {
             this.finishBusy();
+            onFinished?.(false);
             return;
         }
         let panelOpened = false;
+        let finished = false;
+        const finish = (created: boolean): void => {
+            if (finished) return;
+            finished = true;
+            this.finishBusy();
+            onFinished?.(created);
+        };
         const menu = new Menu();
         menu.onHide(() => {
             // Item click and menu hide can arrive in either order. Give the
             // click one turn to open its panel before releasing the pause.
             window.setTimeout(() => {
-                if (!panelOpened) this.finishBusy();
+                if (!panelOpened) finish(false);
             }, 50);
         });
         const choose = (type: 'qa' | 'cloze' | 'image') => (): void => {
             panelOpened = true;
-            this.openPanel(parent, type);
+            this.openPanel(parent, type, finish);
         };
         menu.addItem((item) => item
             .setTitle(tt('Q&A child card'))
@@ -169,7 +211,7 @@ export class ReviewChildCards {
     }
 
     /** A child panel owns the pause until it is saved, cancelled or closed. */
-    private openBusyModal(modal: Modal): void {
+    private openBusyModal(modal: Modal, onClosed?: () => void): void {
         // Captured before replacing it; called with the modal as receiver below.
         // eslint-disable-next-line @typescript-eslint/unbound-method -- saved and invoked with the modal as receiver
         const original = modal.onClose;
@@ -181,6 +223,7 @@ export class ReviewChildCards {
                 if (!closed) {
                     closed = true;
                     this.finishBusy();
+                    onClosed?.();
                 }
             }
         };
@@ -191,9 +234,21 @@ export class ReviewChildCards {
      * Open a panel prefilled from the parent. The new card is linked through
      * childOf and never touches the parent's own text.
      */
-    private openPanel(parent: CardRecord, type: 'qa' | 'cloze' | 'image'): void {
+    private openPanel(
+        parent: CardRecord,
+        type: 'qa' | 'cloze' | 'image',
+        onFinished?: (created: boolean) => void,
+    ): void {
+        let saved = false;
+        let finished = false;
+        const finish = (created: boolean): void => {
+            if (finished) return;
+            finished = true;
+            onFinished?.(created);
+        };
         const onSaved = (): void => {
-            void this.attach(parent);
+            saved = true;
+            void this.attach(parent).then((created) => finish(created));
         };
 
         if (type === 'image') {
@@ -207,7 +262,13 @@ export class ReviewChildCards {
                 undefined,
                 onSaved,
                 parent.id,
-            ));
+            ), () => {
+                // ImagePanelModal closes just before onSaved runs; give the
+                // save callback one tick to mark this close as a save.
+                window.setTimeout(() => {
+                    if (!saved) finish(false);
+                }, 0);
+            });
             return;
         }
 
@@ -271,7 +332,14 @@ export class ReviewChildCards {
                     if (saved > 0) onSaved();
                 },
             },
-            () => this.finishBusy(),
+            () => {
+                this.finishBusy();
+                // The split closes after onText ran; onSaved may still be
+                // attaching the new child asynchronously.
+                window.setTimeout(() => {
+                    if (!saved) finish(false);
+                }, 0);
+            },
         );
     }
 
@@ -280,14 +348,15 @@ export class ReviewChildCards {
      * without saving must not leave the parent suspended with nothing to
      * study it through.
      */
-    private async attach(parent: CardRecord): Promise<void> {
+    private async attach(parent: CardRecord): Promise<boolean> {
         const all = await this.plugin.store.list();
-        if (!all.some((card) => card.childOf === parent.id)) return;
+        if (!all.some((card) => card.childOf === parent.id)) return false;
 
         parent.suspended = true;
         await this.plugin.store.save(parent);
         new Notice(tt('Child card created - parent paused.'));
         this.reload();
+        return true;
     }
 
     /**
