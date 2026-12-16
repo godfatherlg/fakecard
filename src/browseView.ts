@@ -2,7 +2,7 @@ import { App, ItemView, MarkdownRenderer, Menu, Modal, Notice, WorkspaceLeaf } f
 import { isBuried, type CardRecord } from './card';
 import { clozeGroups, renderClozeHtml } from './cloze';
 import { ConfirmDialog } from './confirm';
-import { openNewDeckModal } from './deckPrompt';
+import { openDeckManagerModal } from './deckPrompt';
 import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
 import { renderMindmap } from './mapView';
 import { parseOutline } from './outline';
@@ -277,8 +277,39 @@ export class BrowseView extends ItemView {
             if (await this.plugin.store.save(card)) moved++;
         }
         this.checked.clear();
-        if (moved > 0) new Notice(ttf('{count} card(s) moved.', { count: moved }));
+        if (moved > 0) {
+            new Notice(ttf('{count} card(s) moved.', { count: moved }));
+            this.plugin.refreshStatusBar();
+        }
         await this.reload();
+    }
+
+    private async moveCardTo(card: CardRecord, deck: string): Promise<void> {
+        if ((card.deck || 'default') === deck) return;
+        const live = (await this.plugin.store.list()).find((entry) => entry.id === card.id);
+        if (!live) return;
+        live.deck = deck;
+        live.updated = new Date().toISOString();
+        if (!await this.plugin.store.save(live)) return;
+        new Notice(ttf('Moved to deck: {deck}', { deck }));
+        this.plugin.refreshStatusBar();
+        await this.reload();
+    }
+
+    private openDeckManagerFor(card: CardRecord): void {
+        openDeckManagerModal(this.app, this.plugin, {
+            selected: card.deck || 'default',
+            onChange: (change) => {
+                if (change.created) {
+                    void this.moveCardTo(card, change.created);
+                    return;
+                }
+                if (change.renamed && this.deckFilter === change.renamed.from) {
+                    this.deckFilter = change.renamed.to;
+                }
+                void this.reload();
+            },
+        });
     }
 
     private applyFilter(resetRows = false): void {
@@ -510,7 +541,7 @@ export class BrowseView extends ItemView {
         // Toolbar.
         const bar = container.createDiv({ cls: 'fakecard-browse-bar' });
 
-        const deckSelect = bar.createEl('select', { cls: 'dropdown' });
+        const deckSelect = bar.createEl('select', { cls: 'dropdown fakecard-browse-deck-filter' });
         deckSelect.addEventListener('change', () => {
             this.deckFilter = deckSelect.value;
             this.applyFilter(true);
@@ -705,7 +736,7 @@ export class BrowseView extends ItemView {
             text: ttf('{count} selected', { count: this.checked.size }),
         });
 
-        const moveSelect = host.createEl('select', { cls: 'dropdown' });
+        const moveSelect = host.createEl('select', { cls: 'dropdown fakecard-move-deck' });
         const placeholder = moveSelect.createEl('option');
         placeholder.value = '';
         placeholder.textContent = tt('Move to…');
@@ -969,6 +1000,22 @@ export class BrowseView extends ItemView {
             void jumpToCardSource(this.app, selected);
         });
         actions.createEl('button', {
+            text: tt('Move to…'),
+        }).addEventListener('click', (event) => {
+            const menu = new Menu();
+            for (const deck of this.decks) {
+                menu.addItem((item) => item
+                    .setTitle(deck)
+                    .setChecked((selected.deck || 'default') === deck)
+                    .onClick(() => { void this.moveCardTo(selected, deck); }));
+            }
+            menu.addSeparator();
+            menu.addItem((item) => item
+                .setTitle(tt('Manage decks'))
+                .onClick(() => this.openDeckManagerFor(selected)));
+            menu.showAtMouseEvent(event);
+        });
+        actions.createEl('button', {
             text: selected.suspended ? tt('Resume') : tt('Pause'),
         }).addEventListener('click', () => {
             void this.setSuspended([selected.id], !selected.suspended);
@@ -1029,22 +1076,13 @@ export class BrowseView extends ItemView {
         }
         cardDeck.value = selected.deck ?? 'default';
         cardDeck.addEventListener('change', () => {
-            void this.saveMeta(selected, { deck: cardDeck.value });
+            void this.moveCardTo(selected, cardDeck.value);
         });
         deckField.createEl('button', {
             cls: 'fakecard-deck-new',
-            text: tt('New deck'),
+            text: tt('Manage decks'),
         }).addEventListener('click', () => {
-            openNewDeckModal(this.app, this.plugin, (deck) => {
-                if (!this.decks.includes(deck)) this.decks.push(deck);
-                if (!Array.from(cardDeck.options).some((option) => option.value === deck)) {
-                    const option = cardDeck.createEl('option');
-                    option.value = deck;
-                    option.textContent = deck;
-                }
-                cardDeck.value = deck;
-                void this.saveMeta(selected, { deck });
-            });
+            this.openDeckManagerFor(selected);
         });
 
         const tagField = meta.createDiv({ cls: 'fakecard-meta-field' });
@@ -1056,6 +1094,8 @@ export class BrowseView extends ItemView {
         tagsInput.addEventListener('change', () => {
             void this.saveMeta(selected, { tags: parseTags(tagsInput.value) });
         });
+
+        deckField.querySelector<HTMLSelectElement>('select')?.setAttr('title', tt('Move to…'));
 
         // Text cards go straight to Obsidian's editor; pictures and maps open
         // their panels. Both paths leave "Back to panel" reachable where it
@@ -1201,11 +1241,10 @@ export class BrowseView extends ItemView {
      * Deck and tags save as soon as they change - there is no dialog left to
      * hold them, and a metadata edit should not cost a trip to a modal.
      */
-    private async saveMeta(card: CardRecord, patch: { deck?: string; tags?: string[] }): Promise<void> {
+    private async saveMeta(card: CardRecord, patch: { tags?: string[] }): Promise<void> {
         // Re-resolve: the row may be a render behind the stored card.
         const live = (await this.plugin.store.list()).find((entry) => entry.id === card.id);
         if (!live) return;
-        if (patch.deck !== undefined) live.deck = patch.deck;
         if (patch.tags !== undefined) live.tags = patch.tags;
         live.updated = new Date().toISOString();
         await this.plugin.store.save(live);

@@ -3,6 +3,7 @@ import { App, Modal, Notice, Setting } from 'obsidian';
 import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import type { CardRecord } from './card';
 import { clozeGroups, holeAnswer, holeHint, parseCloze, unwrapSelection, withHoleHint, wrapSelection } from './cloze';
+import { openDeckManagerModal } from './deckPrompt';
 import { closeHintEditor, openHintEditor } from './hintEditor';
 import { plainOf, wrapRangePlainText } from './inlineMd';
 import { parseTags, setFakecardTooltip } from './ui';
@@ -184,17 +185,35 @@ export class MapPanelModal extends Modal {
         // Markdown split, not in the old textarea.
         this.stages.showView();
 
+        let applyDecks = (_decks: string[], _selected: string): void => {};
         new Setting(contentEl)
             .setName(tt('Deck'))
             .addDropdown((dropdown) => {
-                for (const deck of new Set(['default', ...this.availableDecks()])) {
-                    dropdown.addOption(deck, deck);
-                }
-                dropdown.setValue(this.card?.deck ?? this.plugin.settings.defaultDeck ?? 'default');
+                applyDecks = (decks: string[], selected: string): void => {
+                    const names = [...new Set([...decks, selected, 'default'])];
+                    dropdown.selectEl.empty();
+                    for (const deck of names) dropdown.addOption(deck, deck);
+                    dropdown.setValue(names.includes(selected) ? selected : (names[0] ?? 'default'));
+                    this.deck = dropdown.getValue();
+                };
+                applyDecks([], this.card?.deck ?? this.initialDeck ?? this.plugin.settings.defaultDeck ?? 'default');
+                void this.plugin.store.loadDecks()
+                    .then((decks) => {
+                        if (dropdown.selectEl.isConnected) applyDecks(decks, this.deck);
+                    })
+                    .catch(() => undefined);
                 dropdown.onChange((value) => {
                     this.deck = value;
                 });
-            });
+            })
+            .addButton((button) => button
+                .setButtonText(tt('Manage decks'))
+                .onClick(() => {
+                    openDeckManagerModal(this.app, this.plugin, {
+                        selected: this.deck,
+                        onChange: (change) => applyDecks(change.decks, change.selected),
+                    });
+                }));
 
         new Setting(contentEl)
             .setName(tt('Tags'))
@@ -227,14 +246,6 @@ export class MapPanelModal extends Modal {
             ?? this.plugin.settings.defaultDeck ?? 'default';
         this.tags = (this.card?.tags ?? this.initialTags ?? []).join(', ');
         this.schedulePreview();
-    }
-
-    /** Decks this panel may offer: the default plus whatever created the card. */
-    private availableDecks(): string[] {
-        const decks = new Set<string>(['default']);
-        if (this.plugin.settings.defaultDeck) decks.add(this.plugin.settings.defaultDeck);
-        if (this.card?.deck) decks.add(this.card.deck);
-        return [...decks];
     }
 
     private fillGroups(): void {

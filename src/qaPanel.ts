@@ -2,7 +2,7 @@
 import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import type { CardRecord } from './card';
 import type FakeCardPlugin from '../main';
-import { openNewDeckModal } from './deckPrompt';
+import { openDeckManagerModal } from './deckPrompt';
 import { HistoryStack } from './history';
 import { bindInternalLinks } from './internalLinks';
 import { addFillScreenButton } from './panelFill';
@@ -126,15 +126,11 @@ export class QaPanelModal extends Modal {
         this.deckEl = deckRow.createEl('select', { cls: 'dropdown' });
         deckRow.createEl('button', {
             cls: 'fakecard-deck-new',
-            text: tt('New deck'),
+            text: tt('Manage decks'),
         }).addEventListener('click', () => {
-            openNewDeckModal(this.app, this.plugin, (deck) => {
-                if (!Array.from(this.deckEl.options).some((option) => option.value === deck)) {
-                    const option = this.deckEl.createEl('option');
-                    option.value = deck;
-                    option.textContent = deck;
-                }
-                this.deckEl.value = deck;
+            openDeckManagerModal(this.app, this.plugin, {
+                selected: this.deckEl.value,
+                onChange: (change) => this.renderDeckOptions(change.decks, change.selected),
             });
         });
         void this.fillDeckOptions(this.card?.deck ?? this.plugin.settings.defaultDeck ?? 'default');
@@ -282,13 +278,19 @@ export class QaPanelModal extends Modal {
 
     private async fillDeckOptions(selected: string): Promise<void> {
         const decks = await this.plugin.store.loadDecks();
+        this.renderDeckOptions(decks, selected);
+    }
+
+    private renderDeckOptions(decks: string[], selected: string): void {
+        if (!this.deckEl?.isConnected) return;
+        const names = decks.includes(selected) ? decks : [...decks, selected];
         this.deckEl.empty();
-        for (const deck of decks) {
+        for (const deck of names) {
             const option = this.deckEl.createEl('option');
             option.value = deck;
             option.textContent = deck;
         }
-        this.deckEl.value = decks.includes(selected) ? selected : (decks[0] ?? 'default');
+        this.deckEl.value = names.includes(selected) ? selected : (names[0] ?? 'default');
     }
 
     private async save(): Promise<void> {

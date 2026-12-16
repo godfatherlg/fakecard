@@ -304,14 +304,18 @@ function markerOverhang(li: HTMLElement, doc: Document): string {
         }
         if (!marker) marker = '1.';
         let widthPx = marker.length * fontSize * 0.6;
-        try {
-            const ctx = doc.createElement('canvas').getContext('2d');
-            if (ctx) {
-                ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-                widthPx = ctx.measureText(marker).width;
+        const canvas = doc.body?.createEl('canvas');
+        if (canvas) {
+            canvas.remove();
+            try {
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+                    widthPx = ctx.measureText(marker).width;
+                }
+            } catch {
+                // Keep the character-width estimate when canvas is unavailable.
             }
-        } catch {
-            // Keep the character-width estimate when canvas is unavailable.
         }
         return `${(widthPx / fontSize + 0.3).toFixed(2)}em`;
     }

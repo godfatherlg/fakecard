@@ -226,4 +226,22 @@ describe('review queue', () => {
         const onlyB = await buildReviewQueue(reviewPlugin(cards, settings, logs), 'B', { prune: false });
         expect(onlyB.cards.map((entry) => entry.id)).toEqual(['b1']);
     });
+
+    it('follows a renamed deck for today reviews recorded under its old name', async () => {
+        const dueAt = new Date(Date.now() - 1000).toISOString();
+        const cards = [
+            card('a1', { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck: 'Renamed' }),
+            card('b1', { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck: 'B' }),
+        ];
+        const logs = [{ cardId: 'a1', deck: 'Old name', rating: 3, wasNew: false }];
+        const settings = {
+            maxReviewsPerDay: 1,
+            deckDailyLimits: {
+                Renamed: { maxReviewsPerDay: 1 },
+                B: { maxReviewsPerDay: 1 },
+            },
+        };
+        const all = await buildReviewQueue(reviewPlugin(cards, settings, logs), 'all', { prune: false });
+        expect(all.cards.map((entry) => entry.id)).toEqual(['b1']);
+    });
 });

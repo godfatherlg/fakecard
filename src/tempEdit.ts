@@ -10,6 +10,7 @@ import {
     wrapSelection,
 } from './cloze';
 import { confirmClozeGroupMove } from './clozeGroupPrompt';
+import { openDeckManagerModal } from './deckPrompt';
 import { extractClozeScopeRanges } from './rules';
 import { joinQa, splitQa } from './qaDoc';
 import { syncClozeGroup } from './sourceSync';
@@ -353,14 +354,7 @@ export class TempEditor {
         });
         tags.value = (session.card.tags ?? []).join(', ');
 
-        const option = deck.createEl('option');
-        option.value = session.card.deck || 'default';
-        option.textContent = session.card.deck || 'default';
-        deck.value = session.card.deck || 'default';
-
-        void this.plugin.store.loadDecks().then((decks) => {
-            if (!deck.isConnected) return;
-            const current = session.card.deck || 'default';
+        const setDeckOptions = (decks: string[], current: string): void => {
             const names = decks.includes(current) ? decks : [current, ...decks];
             deck.empty();
             for (const name of names) {
@@ -368,9 +362,30 @@ export class TempEditor {
                 entry.value = name;
                 entry.textContent = name;
             }
-            deck.value = current;
+            deck.value = names.includes(current) ? current : (names[0] ?? 'default');
+        };
+        setDeckOptions([session.card.deck || 'default'], session.card.deck || 'default');
+
+        void this.plugin.store.loadDecks().then((decks) => {
+            if (!deck.isConnected) return;
+            setDeckOptions(decks, session.card.deck || 'default');
         }).catch(() => {
             // Keep the current deck; the toolbar still works offline.
+        });
+
+        bar.createEl('button', {
+            cls: 'fakecard-editor-deck-manage',
+            text: tt('Manage decks'),
+            attr: { title: tt('Manage decks') },
+        }).addEventListener('click', () => {
+            openDeckManagerModal(this.app, this.plugin, {
+                selected: session.card.deck || 'default',
+                onChange: (change) => {
+                    if (!deck.isConnected) return;
+                    setDeckOptions(change.decks, change.selected);
+                    session.card.deck = deck.value || 'default';
+                },
+            });
         });
 
         deck.addEventListener('change', () => {

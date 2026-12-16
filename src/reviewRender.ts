@@ -117,9 +117,7 @@ export function decorateObsidianLists(root: HTMLElement): void {
         for (const child of Array.from(ul.children)) {
             if (!child.instanceOf(HTMLElement) || child.tagName !== 'LI') continue;
             if (child.querySelector(':scope > .list-bullet')) continue;
-            const bullet = root.ownerDocument.createElement('span');
-            bullet.className = 'list-bullet';
-            child.prepend(bullet);
+            child.createSpan({ cls: 'list-bullet', prepend: true });
         }
     }
 }

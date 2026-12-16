@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.95';
+export const WHATS_NEW_VERSION = '1.0.96';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,20 +25,20 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Settings → Review now includes Per-deck daily limits: set New/day and Reviews/day separately for each deck, or leave a field empty to inherit the global limit. Limits apply to both single-deck and All-decks sessions.',
-        zh: '设置 → 复习新增「按牌组每日上限」：可为每个牌组分别设置新卡/天和复习/天，留空则沿用全局上限；单牌组和“全部牌组”复习都会生效。',
+        en: 'Decks are now managed in one place: open Manage decks from Settings → Decks, a card panel, the editor toolbar or Browse to create a new deck or rename an existing one. Renaming updates every card in that deck, the default deck, per-deck daily limits, saved filters and exam plans, and rejects empty or duplicate names.',
+        zh: '牌组现在集中在一个「管理牌组」弹窗中管理：可从设置 → 牌组、卡片面板、编辑器工具栏或浏览视图打开，用来新建或重命名牌组。重命名会同步更新该牌组下的卡片、默认牌组、按牌组每日上限、保存的筛选条件和考试计划，并拦截空名称或重名。',
     },
     {
-        en: 'Review text now uses Obsidian\'s native compact typography and left alignment. Q&A fronts are no longer centred or enlarged, and card spacing is tighter.',
-        zh: '复习界面正文改用 Obsidian 原生的紧凑字号、行高和左对齐，问答正面不再居中或放大，卡片间距也更紧凑。',
+        en: 'Moving cards is easier: change the Deck directly in Browse preview, use Move to… for the selected card or checked cards, or pick a target deck from the card menu. Moving shows a confirmation notice and refreshes the status bar.',
+        zh: '移动卡片更直接：可在浏览视图预览里直接修改「牌组」，用「移动到…」移动单张或勾选的多张卡片，或从卡片菜单选择目标牌组；移动后会提示并刷新状态栏。',
     },
     {
-        en: 'Indentation guides in review now align with Obsidian\'s list grid across plain text and nested lists. Wide ordered markers like 100. no longer create an extra guide line, and bullet lists use Obsidian\'s native bullets.',
-        zh: '复习界面中的文字缩进与嵌套列表缩进线统一到 Obsidian 的列表网格上，普通文字和列表的一级、二级线保持对齐；100. 这类宽编号不再多出缩进线，无序列表使用原生圆点。',
+        en: 'Deck dropdowns no longer let long deck names cover the chevron: labels truncate inside a consistent width, the arrow keeps its own space, and narrow rows wrap instead of squeezing the selector.',
+        zh: '牌组下拉框不再让长牌组名遮挡箭头：名称在统一宽度内截断，箭头保留独立空间，较窄的布局会自动换行而不是挤压下拉框。',
     },
     {
-        en: 'Fold arrows are gone: click any foldable line — text, ordered number or bullet — to collapse or expand it. A collapsed line is marked by a soft background only, and the state is remembered per card side.',
-        zh: '去掉折叠三角：点击可折叠的文字、编号或圆点即可收起/展开；折叠行只显示淡色背景，展开时没有标记，折叠状态会按卡片正反面记住。',
+        en: 'Renaming a deck now keeps today\'s reviewed count aligned with the new name, even for reviews already recorded under the old deck name.',
+        zh: '牌组重命名后，今日已复习数量会跟随新名称统计，之前按旧牌组名记录的复习也会计入新牌组。',
     },
 ];
 

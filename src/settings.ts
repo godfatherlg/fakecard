@@ -5,6 +5,7 @@ import { copyText } from './clipboard';
 import { ConfirmDialog } from './confirm';
 import type { CopyMode } from './gradingCopy';
 import { GRADING_TEMPLATE } from './gradingTemplate';
+import { openDeckManagerModal } from './deckPrompt';
 
 import {
     DEFAULT_ANSWER_SECONDS,
@@ -383,27 +384,28 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('library.decks.name'),
                     desc: t('library.decks.desc'),
                     render: (setting) => {
-                        setting.addTextArea((area) => {
-                            area.inputEl.rows = 4;
-                            area.setPlaceholder('default\n方剂\n针灸');
-                            // Keep the callback body in braces and return nothing:
-                            // TextAreaComponent.setValue() returns the component, which is
-                            // thenable in Obsidian's declarative settings, so returning it
-                            // would resolve the promise with a thenable and spin forever.
-                            void this.plugin.store.loadDecks()
-                                .then((decks) => {
-                                    area.setValue(decks.join('\n'));
-                                })
-                                .catch(() => undefined);
-                            area.onChange(async (value) => {
-                                const decks = value
-                                    .split('\n')
-                                    .map((deck) => deck.trim())
-                                    .filter((deck) => deck.length > 0);
-                                await this.plugin.store.saveDecks(decks.length > 0 ? decks : ['default']);
-                                await this.plugin.saveSettings();
-                            });
-                        });
+                        setting.settingEl.addClass('fakecard-decks-setting');
+                        setting.settingEl.querySelectorAll(':scope > .fakecard-decks-control')
+                            .forEach((old) => old.remove());
+                        const host = setting.settingEl.createDiv({ cls: 'fakecard-decks-control' });
+                        void this.plugin.store.loadDecks()
+                            .then((decks) => {
+                                if (!host.isConnected) return;
+                                const summary = host.createDiv({ cls: 'fakecard-decks-summary' });
+                                for (const deck of decks) {
+                                    summary.createSpan({ cls: 'fakecard-deck-chip', text: deck });
+                                }
+                                host.createEl('button', {
+                                    text: t('library.decks.manage'),
+                                }).addEventListener('click', () => {
+                                    openDeckManagerModal(this.app, this.plugin, {
+                                        onClose: () => {
+                                            if (host.isConnected) this.update();
+                                        },
+                                    });
+                                });
+                            })
+                            .catch(() => undefined);
                     },
                 },
                 {

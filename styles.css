@@ -89,12 +89,16 @@
 .fakecard-deck-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
+/* Keep Obsidian's right-hand chevron area (2.4em in .dropdown's native
+   padding) intact: long deck names truncate before the arrow instead of
+   running underneath it. */
 .fakecard-deck-row .dropdown {
   flex: 1 1 auto;
-  min-width: 0;
+  min-width: 8em;
 }
 
 .fakecard-deck-new {
@@ -107,6 +111,122 @@
 .fakecard-deck-name {
   width: 100%;
   margin-top: 6px;
+}
+
+/* Deck manager modal: create and rename decks from one place. */
+.fakecard-deck-manager-modal {
+  min-width: min(520px, 88vw);
+}
+
+.fakecard-deck-manager-hint {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 0.88em;
+  line-height: 1.45;
+}
+
+.fakecard-deck-manager-create {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.fakecard-deck-manager-create .fakecard-deck-name {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.fakecard-deck-manager-create button {
+  flex: 0 0 auto;
+}
+
+.fakecard-deck-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(42vh, 320px);
+  overflow-y: auto;
+  margin-bottom: 12px;
+  padding-right: 2px;
+}
+
+.fakecard-deck-manager-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.fakecard-deck-manager-row.is-selected {
+  border-color: var(--interactive-accent);
+}
+
+.fakecard-deck-manager-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fakecard-deck-manager-count {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+
+.fakecard-deck-manager-row button {
+  flex: 0 0 auto;
+  height: auto;
+  padding: 2px 10px;
+  font-size: 0.82em;
+}
+
+.fakecard-deck-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+}
+
+.fakecard-deck-manager-empty {
+  padding: 12px 4px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.fakecard-decks-setting {
+  flex-wrap: wrap;
+}
+
+.fakecard-decks-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.fakecard-decks-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 240px;
+}
+
+.fakecard-deck-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 0.82em;
 }
 
 /* Field label and the "edit in a real editor" switch share one line. */
@@ -1923,6 +2043,14 @@ body.theme-dark .fakecard-image-mask-label {
   max-width: 150px;
 }
 
+/* Long deck names truncate inside a consistent box; the native right padding
+   keeps the chevron clear of the label. */
+.fakecard-browse-deck-filter,
+.fakecard-move-deck {
+  min-width: 8em;
+  max-width: 14em;
+}
+
 .fakecard-saved-delete {
   padding: 2px 8px;
 }
@@ -2148,6 +2276,7 @@ body.theme-dark .fakecard-image-mask-label {
 
 .fakecard-browse-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 10px;
 }
@@ -2219,14 +2348,21 @@ body.theme-dark .fakecard-image-mask-label {
 .fakecard-meta-field input,
 .fakecard-meta-field select {
   height: auto;
-  padding: 2px 6px;
   font-size: 0.85em;
 }
 
-/* The deck name must not be clipped: "default" is exactly what gets cut. */
+.fakecard-meta-field input {
+  padding: 2px 6px;
+}
+
+/* Longhand padding only: the right side stays native so the chevron is never
+   painted over by a long deck name. */
 .fakecard-meta-field select {
   min-width: 8em;
   max-width: 14em;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  padding-left: 6px;
 }
 
 /* End of a session: the note, then the ways to keep going, stacked and
@@ -2394,16 +2530,20 @@ body.theme-dark .fakecard-image-mask-label {
   color: var(--text-normal);
 }
 
-/* Wide enough for "c1" plus the arrow: the narrow dropdown used to clip it. */
+/* Wide enough for "c1" plus the arrow: the narrow dropdown used to clip it.
+   Only the left side is overridden so the native chevron padding remains. */
 .fakecard-editor-toolbar select {
   height: 24px;
   min-width: 4.5em;
-  padding: 0 6px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 6px;
   font-size: 0.78em;
 }
 
 .fakecard-editor-toolbar .fakecard-editor-deck {
-  max-width: 10em;
+  min-width: 7em;
+  max-width: 12em;
 }
 
 .fakecard-editor-toolbar .fakecard-editor-tags {

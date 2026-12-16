@@ -1,57 +1,65 @@
-# 1.0.95
+# 1.0.96
 
 ## 中文
 
-这一版新增按牌组每日上限，并把复习界面改为更接近 Obsidian 原生的紧凑排版和整行折叠。
+这一版统一了牌组管理入口，补齐卡片移动路径，并修复牌组下拉框中长名称遮挡下拉箭头的问题。
 
-- **按牌组每日上限**：
-  - 设置 → 复习 → 按牌组每日上限，可为每个牌组分别设置「新卡/天」和「复习/天」；
-  - 留空沿用全局上限；单牌组复习和“全部牌组”复习都会分别按牌组上限计算；
-  - 今日已复习数量按评分时所在牌组统计，旧日志按卡片当前牌组兼容；
-  - 自适应每日负荷按牌组分别计算；上限为 0 时保持为 0；
-  - 「今天多学一点」使用共享的额外额度，不会因为牌组数量被放大；
-- **复习排版更接近 Obsidian 原生**：
-  - 正文使用原生字号和行高、左对齐，不再居中或放大问答题目；
-  - 保留卡片中的文字缩进，缩进线与 Obsidian 列表缩进线统一到 3ch 网格，一级/二级线在普通文字和嵌套列表中保持同一水平位置；
-  - 三位及以上有序编号（如 `100.`）不会额外多出一条缩进线；无序列表使用 Obsidian 原生圆点和嵌套缩进线；
-- **无箭头整行折叠**：
-  - 去掉折叠三角和它的占位；
-  - 点击可折叠行本身即可展开或收起，包括文字、有序编号和无序圆点；
-  - 折叠行只显示淡色背景标记，展开后不显示标记；
-  - 折叠状态按卡片和正反面保存，下次再看该卡片仍保持折叠。
+- **统一的「管理牌组」**：
+  - 设置 → 牌组、卡片面板、编辑器工具栏和浏览视图都可以打开同一个「管理牌组」弹窗；
+  - 在弹窗顶部输入名称即可新建牌组，创建后会在当前卡片面板中自动选中；
+  - 每个牌组一行显示卡片数量，点「重命名」可直接改名；
+  - 重命名会同步更新该牌组下的所有卡片，以及默认牌组、按牌组每日上限、保存的筛选条件和考试计划；
+  - 牌组名为空或与已有牌组重名时会被拦截并提示；
+  - 重命名后，今日已复习数量会按新牌组名统计，之前按旧牌组名记录的复习也能正确计入；
+- **卡片移动更方便**：
+  - 浏览视图预览里直接修改「牌组」即可移动当前卡片，并提示「已移动到牌组：xxx」；
+  - 卡片操作栏的「移动到…」可选择目标牌组，菜单底部也能直接打开「管理牌组」；
+  - 勾选多张卡片后可批量移动到目标牌组；
+  - 移动完成后会自动刷新列表和状态栏；
+- **牌组下拉框箭头不再被遮挡**：
+  - 修复自定义样式覆盖下拉框右侧内边距的问题，长牌组名只在箭头前截断；
+  - 浏览预览、编辑器工具栏、浏览筛选和批量移动的下拉框使用统一宽度范围，过长的牌组名不会再撑开或挤窄界面；
+  - 复习栏、导图面板等使用原生下拉框的界面保持箭头区域完整；
+  - 卡片面板中较窄的牌组行会自动换行，不再把下拉框挤没；
+- **其他修复**：
+  - 源码改用 Obsidian 的 `createEl` / `createSpan` 辅助方法，清除插件审查中的 `prefer-create-el` 警告。
 
 **请测试**
 
-1. 在设置里给不同牌组设置不同的新卡/复习上限，分别复习单个牌组和“全部牌组”，确认每个牌组的数量限制正确、留空字段沿用全局值；
-2. 把某个牌组的复习上限设为 0，确认该牌组不会进入新复习队列；
-3. 复习包含缩进文字和嵌套列表的卡片，确认正文左对齐、字号行高紧凑，一级和二级缩进线在文字与列表下方对齐，`100.` 这类编号不会多出缩进线；
-4. 确认界面上没有折叠三角，点击文字、编号或圆点可以折叠/展开，折叠行只显示背景；
-5. 折叠某一行后关闭再重新打开复习界面或该卡片，确认折叠状态仍然保留，点该行可以展开。
+1. 从设置 → 牌组、卡片面板、编辑器工具栏和浏览视图分别打开「管理牌组」，确认弹窗可以正常打开并显示各牌组的卡片数量；
+2. 新建一个牌组，确认创建后当前卡片面板会选中它；再重命名牌组，确认其中的卡片、默认牌组、每日上限、筛选条件和考试计划都同步更新；
+3. 尝试使用空名称或已有牌组名重命名，确认会被拦截并提示；
+4. 在浏览视图中分别用预览里的牌组下拉、「移动到…」单张菜单和勾选多张后的批量「移动到…」移动卡片，确认提示、列表和状态栏都正确更新；
+5. 使用较长的中文或英文牌组名，检查浏览预览、编辑器工具栏、浏览工具栏、复习栏和卡片面板中的下拉框，确认牌组名不会遮挡下拉箭头，下拉框宽度保持一致。
 
 ## English
 
-This release adds per-deck daily limits and brings review rendering closer to Obsidian's native compact layout and line folding.
+This release unifies deck management, makes moving cards easier, and fixes long deck names covering the dropdown chevron.
 
-- **Per-deck daily limits**:
-  - Settings → Review → Per-deck daily limits lets you set New/day and Reviews/day separately for each deck;
-  - leave a field empty to inherit the global limit; limits apply both to a single-deck session and to All decks;
-  - reviews are counted against the deck the card was in when rated; older logs fall back to the card's current deck;
-  - adaptive daily load is calculated per deck, and a zero limit stays zero;
-  - "Study more today" uses one shared extra pool instead of being multiplied by the number of decks;
-- **Review layout closer to Obsidian**:
-  - card text uses Obsidian's native font size and line height, left-aligned; Q&A prompts are no longer centred or enlarged;
-  - leading indentation in card text is preserved; indentation guides share Obsidian's 3ch list grid so level-1 and level-2 lines align across plain text and nested lists;
-  - wide ordered markers such as `100.` no longer create an extra guide line; bullet lists use Obsidian's native bullets and nested guides;
-- **Click-to-fold without arrows**:
-  - fold triangles and their reserved gutter are gone;
-  - click a foldable line itself — text, ordered number or bullet — to collapse or expand it;
-  - a collapsed line is marked by a soft background only; expanded lines have no marker;
-  - fold state is saved per card and side, so it is remembered next time the card is shown.
+- **Unified Manage decks dialog**:
+  - Open the same Manage decks dialog from Settings → Decks, card panels, the editor toolbar and Browse;
+  - create a new deck from the input at the top of the dialog; the card panel that opened it selects the new deck right away;
+  - each deck row shows its card count and has a Rename button;
+  - renaming updates every card in that deck plus the default deck, per-deck daily limits, saved filters and exam plans;
+  - empty or duplicate deck names are rejected with a notice;
+  - after a rename, today's reviewed count follows the new deck name, including reviews already recorded under the old name;
+- **Easier card moving**:
+  - change the Deck directly in the Browse preview to move the selected card, with a "Moved to deck: …" notice;
+  - use Move to… on the card actions to pick a target deck; the bottom of that menu also opens Manage decks;
+  - check several cards to move them all with the bulk Move to… selector;
+  - the list and status bar refresh after every move;
+- **Deck dropdown chevrons stay visible**:
+  - custom select padding no longer overwrites the right-hand space reserved for the native chevron, so long deck names truncate before the arrow;
+  - Browse preview, the editor toolbar, the Browse filter and the bulk move selector use consistent width ranges instead of growing or squeezing the layout;
+  - native deck dropdowns such as the review bar and mind map panel keep their full arrow area;
+  - narrow deck rows in card panels wrap instead of crushing the selector;
+- **Other fixes**:
+  - replaced manual `document.createElement` calls with Obsidian's `createEl` / `createSpan` helpers, clearing the `prefer-create-el` source warnings.
 
 **Please test**
 
-1. Set different new/review limits for different decks and review both a single deck and All decks; confirm each deck's counts are respected and empty fields inherit the global values;
-2. Set a deck's review limit to 0 and confirm it contributes no cards to the review queue;
-3. Review a card with indented text and nested lists; confirm the text is left-aligned and compact, level-1 and level-2 guide lines align across plain text and lists, and markers like `100.` do not add an extra guide line;
-4. Confirm there are no fold triangles; clicking text, an ordered number or a bullet folds/expands the line, and a collapsed line shows only a background;
-5. Collapse a line, close and reopen the review view or the card; confirm the collapsed state is still there and clicking the line expands it.
+1. Open Manage decks from Settings → Decks, a card panel, the editor toolbar and Browse; confirm the dialog opens and shows each deck's card count;
+2. Create a new deck and confirm the opening card panel selects it; rename a deck and confirm its cards, the default deck, daily limits, saved filters and exam plans all follow the new name;
+3. Try renaming to an empty name or an existing deck name; confirm it is rejected with a notice;
+4. In Browse, move cards with the preview Deck dropdown, the single-card Move to… menu and the bulk Move to… selector after checking several cards; confirm the notices, list and status bar update correctly;
+5. With a long Chinese or English deck name, check the dropdowns in the Browse preview, editor toolbar, Browse toolbar, review bar and card panels; confirm the name does not cover the chevron and the selector widths stay consistent.

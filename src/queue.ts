@@ -119,12 +119,14 @@ async function buildAllowancePlan(
 
     const fallbackDeck = deckFilter !== 'all' ? deckFilter : ([...deckSet][0] ?? 'default');
     const logDeck = (log: ReviewLog): string => {
-        if (log.deck) return log.deck;
+        // Keep a historical deck snapshot while it still exists, but follow the
+        // card when its deck was renamed (the old name is no longer live).
+        if (log.deck && byDeck.has(log.deck)) return log.deck;
         if (log.cardId) {
             const found = deckOfCard.get(log.cardId);
             if (found) return found;
         }
-        return fallbackDeck;
+        return log.deck ?? fallbackDeck;
     };
 
     for (const log of todayLogs) {
