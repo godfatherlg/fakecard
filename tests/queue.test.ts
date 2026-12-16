@@ -91,7 +91,11 @@ describe('queue counts', () => {
     });
 });
 
-function reviewPlugin(cards: CardRecord[], settings: Partial<Record<string, unknown>> = {}) {
+function reviewPlugin(
+    cards: CardRecord[],
+    settings: Partial<Record<string, unknown>> = {},
+    todayLogs: unknown[] = [],
+) {
     return {
         settings: {
             maxReviewsPerDay: 2,
@@ -104,7 +108,7 @@ function reviewPlugin(cards: CardRecord[], settings: Partial<Record<string, unkn
         reviewLimitBoost: 0,
         newLimitBoost: 0,
         store: { list: async () => cards, loadDecks: async () => ['default'] },
-        reviews: { forDay: async () => [] },
+        reviews: { forDay: async () => todayLogs },
     } as never;
 }
 
@@ -148,5 +152,78 @@ describe('review queue', () => {
         const after = await buildReviewQueue(plugin as never, 'all', { prune: false });
         expect(after.newLimit).toBe(5);
         expect(after.newRemaining).toBe(5);
+    });
+
+    it('caps reviews separately per deck in All decks and in a single deck', async () => {
+        const due = (id: string, deck: string, dueAt: string) =>
+            card(id, { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck });
+        const cards = [
+            due('a1', 'A', new Date(Date.now() - 4000).toISOString()),
+            due('a2', 'A', new Date(Date.now() - 3000).toISOString()),
+            due('b1', 'B', new Date(Date.now() - 2000).toISOString()),
+            due('b2', 'B', new Date(Date.now() - 1000).toISOString()),
+        ];
+        const settings = {
+            maxReviewsPerDay: 10,
+            deckDailyLimits: {
+                A: { maxReviewsPerDay: 1 },
+                B: { maxReviewsPerDay: 2 },
+            },
+        };
+        const all = await buildReviewQueue(reviewPlugin(cards, settings), 'all', { prune: false });
+        expect(all.cards.map((entry) => entry.id)).toEqual(['a1', 'b1', 'b2']);
+        expect(all.backlog).toBe(1);
+        const counts = await buildQueueCounts(reviewPlugin(cards, settings), 'all');
+        expect(counts).toEqual({ due: 3, learning: 0, fresh: 0, backlog: 1 });
+
+        const onlyA = await buildReviewQueue(reviewPlugin(cards, settings), 'A', { prune: false });
+        expect(onlyA.cards.map((entry) => entry.id)).toEqual(['a1']);
+    });
+
+    it('caps new cards separately per deck', async () => {
+        const cards = [
+            card('a1', undefined, { deck: 'A' }),
+            card('a2', undefined, { deck: 'A' }),
+            card('b1', undefined, { deck: 'B' }),
+            card('b2', undefined, { deck: 'B' }),
+            card('b3', undefined, { deck: 'B' }),
+        ];
+        const settings = {
+            newCardsPerDay: 3,
+            deckDailyLimits: {
+                A: { newCardsPerDay: 1 },
+                B: { newCardsPerDay: 2 },
+            },
+        };
+        const all = await buildReviewQueue(reviewPlugin(cards, settings), 'all', { prune: false });
+        expect(all.fresh).toBe(3);
+        expect(all.cards.filter((entry) => entry.deck === 'A')).toHaveLength(1);
+        expect(all.cards.filter((entry) => entry.deck === 'B')).toHaveLength(2);
+        expect(all.newLimit).toBe(3);
+
+        const onlyA = await buildReviewQueue(reviewPlugin(cards, settings), 'A', { prune: false });
+        expect(onlyA.fresh).toBe(1);
+        expect(onlyA.newLimit).toBe(1);
+    });
+
+    it('counts today reviews against the deck they belong to', async () => {
+        const dueAt = new Date(Date.now() - 1000).toISOString();
+        const cards = [
+            card('a1', { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck: 'A' }),
+            card('b1', { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck: 'B' }),
+            card('b2', { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck: 'B' }),
+        ];
+        const logs = [{ cardId: 'a1', rating: 3, wasNew: false }];
+        const settings = {
+            maxReviewsPerDay: 1,
+            deckDailyLimits: {
+                A: { maxReviewsPerDay: 1 },
+                B: { maxReviewsPerDay: 1 },
+            },
+        };
+        const all = await buildReviewQueue(reviewPlugin(cards, settings, logs), 'all', { prune: false });
+        expect(all.cards.map((entry) => entry.id)).toEqual(['b1']);
+        const onlyB = await buildReviewQueue(reviewPlugin(cards, settings, logs), 'B', { prune: false });
+        expect(onlyB.cards.map((entry) => entry.id)).toEqual(['b1']);
     });
 });

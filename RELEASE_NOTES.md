@@ -1,59 +1,57 @@
-# 1.0.94
+# 1.0.95
 
 ## 中文
 
-这一版修复新卡首日误触发子卡的问题，并给慢答累计 Hard 分设置上限。
+这一版新增按牌组每日上限，并把复习界面改为更接近 Obsidian 原生的紧凑排版和整行折叠。
 
-- **新卡首评不计入子卡失败分**；
-- **开启 1 分钟、10 分钟学习步骤时**：
-  - 新卡首日的第一次复习不计；
-  - 同一天后续因学习步骤产生的多次复习，最多只保留最新的一条；
-  - 不会因为 1m/10m 反复复习而重复累计失败分；
-- **关闭学习步骤时**：
-  - 首日只有一次首评，按正常一次计算，不再套用首日去重；
-- **单次慢答累计 Hard 上限**：
-  - 每次回答最多累计 2 个慢答步；
-  - 默认 0.5/步，因此最多 +1 Hard；
-  - 超过 2 倍预算后继续拖时间不会再加分；
-  - 历史日志中的超大慢答分在子卡评分时也会按当前设置截断；
-- **自动建子卡提示停留当前卡**：
-  - 提示出现时不再先跳到下一张卡；
-  - 点取消或子卡流程未创建时，才跳到下一张卡；
-  - 点建子卡并成功创建后，父卡暂停、队列重载，不再额外跳卡。
+- **按牌组每日上限**：
+  - 设置 → 复习 → 按牌组每日上限，可为每个牌组分别设置「新卡/天」和「复习/天」；
+  - 留空沿用全局上限；单牌组复习和“全部牌组”复习都会分别按牌组上限计算；
+  - 今日已复习数量按评分时所在牌组统计，旧日志按卡片当前牌组兼容；
+  - 自适应每日负荷按牌组分别计算；上限为 0 时保持为 0；
+  - 「今天多学一点」使用共享的额外额度，不会因为牌组数量被放大；
+- **复习排版更接近 Obsidian 原生**：
+  - 正文使用原生字号和行高、左对齐，不再居中或放大问答题目；
+  - 保留卡片中的文字缩进，缩进线与 Obsidian 列表缩进线统一到 3ch 网格，一级/二级线在普通文字和嵌套列表中保持同一水平位置；
+  - 三位及以上有序编号（如 `100.`）不会额外多出一条缩进线；无序列表使用 Obsidian 原生圆点和嵌套缩进线；
+- **无箭头整行折叠**：
+  - 去掉折叠三角和它的占位；
+  - 点击可折叠行本身即可展开或收起，包括文字、有序编号和无序圆点；
+  - 折叠行只显示淡色背景标记，展开后不显示标记；
+  - 折叠状态按卡片和正反面保存，下次再看该卡片仍保持折叠。
 
 **请测试**
 
-1. 新卡（开启 1m/10m 学习步骤）首日反复评 Again/Hard：确认不会在首次或当天重复累计到子卡阈值；
-2. 关闭学习步骤后，新卡首评按一次正常计入，但不会因为默认阈值直接触发子卡；
-3. 在答案面停留很久导致超时：确认慢答加分最多为 +1 Hard（默认设置）；
-4. 对已有失败历史的卡跨过子卡阈值：确认提示出现时仍停留在当前卡，点取消才进入下一张；
-5. 点建子卡时走子卡流程；创建成功后父卡被暂停并移出队列，取消子卡则回到下一张。
+1. 在设置里给不同牌组设置不同的新卡/复习上限，分别复习单个牌组和“全部牌组”，确认每个牌组的数量限制正确、留空字段沿用全局值；
+2. 把某个牌组的复习上限设为 0，确认该牌组不会进入新复习队列；
+3. 复习包含缩进文字和嵌套列表的卡片，确认正文左对齐、字号行高紧凑，一级和二级缩进线在文字与列表下方对齐，`100.` 这类编号不会多出缩进线；
+4. 确认界面上没有折叠三角，点击文字、编号或圆点可以折叠/展开，折叠行只显示背景；
+5. 折叠某一行后关闭再重新打开复习界面或该卡片，确认折叠状态仍然保留，点该行可以展开。
 
 ## English
 
-This release fixes child-card prompts triggering on a new card's first day and caps slow-answer Hard points.
+This release adds per-deck daily limits and brings review rendering closer to Obsidian's native compact layout and line folding.
 
-- **First review of a new card is ignored for the child failing score**;
-- **With 1m/10m learning steps enabled**:
-  - the first review on the new card's first day is ignored;
-  - repeated learning-step reviews on that same day keep at most the newest follow-up;
-  - day-one repeats no longer accumulate repeatedly;
-- **With learning steps disabled**:
-  - the day's single first review counts normally, without first-day de-duplication;
-- **Slow-answer Hard cap**:
-  - each answer accumulates at most 2 slow steps;
-  - with the default 0.5 per step, that is at most +1 Hard;
-  - staying past 2x the budget no longer adds more;
-  - oversized historical slow points are clamped to the current setting during child scoring;
-- **Automatic child prompt stays on the current card**:
-  - review no longer advances before the prompt is resolved;
-  - Cancel or a child flow that creates nothing advances to the next card;
-  - Build child card runs the child flow; once created, the parent is paused and the queue reloads without an extra advance.
+- **Per-deck daily limits**:
+  - Settings → Review → Per-deck daily limits lets you set New/day and Reviews/day separately for each deck;
+  - leave a field empty to inherit the global limit; limits apply both to a single-deck session and to All decks;
+  - reviews are counted against the deck the card was in when rated; older logs fall back to the card's current deck;
+  - adaptive daily load is calculated per deck, and a zero limit stays zero;
+  - "Study more today" uses one shared extra pool instead of being multiplied by the number of decks;
+- **Review layout closer to Obsidian**:
+  - card text uses Obsidian's native font size and line height, left-aligned; Q&A prompts are no longer centred or enlarged;
+  - leading indentation in card text is preserved; indentation guides share Obsidian's 3ch list grid so level-1 and level-2 lines align across plain text and nested lists;
+  - wide ordered markers such as `100.` no longer create an extra guide line; bullet lists use Obsidian's native bullets and nested guides;
+- **Click-to-fold without arrows**:
+  - fold triangles and their reserved gutter are gone;
+  - click a foldable line itself — text, ordered number or bullet — to collapse or expand it;
+  - a collapsed line is marked by a soft background only; expanded lines have no marker;
+  - fold state is saved per card and side, so it is remembered next time the card is shown.
 
 **Please test**
 
-1. With 1m/10m learning steps enabled, rate a new card Again/Hard repeatedly on day one; confirm it does not cross the child threshold from repeated day-one reviews;
-2. With learning steps disabled, confirm the first review counts once normally but default thresholds do not trigger a child prompt by themselves;
-3. Stay on the answer side past overtime; confirm slow points are capped at +1 Hard with defaults;
-4. Rate a card with failing history across the child threshold; confirm the prompt appears while staying on the current card and Cancel advances only after dismissal;
-5. Choose Build child card; confirm the child flow runs and, once created, the parent is paused and leaves the queue; cancelling the child flow advances instead.
+1. Set different new/review limits for different decks and review both a single deck and All decks; confirm each deck's counts are respected and empty fields inherit the global values;
+2. Set a deck's review limit to 0 and confirm it contributes no cards to the review queue;
+3. Review a card with indented text and nested lists; confirm the text is left-aligned and compact, level-1 and level-2 guide lines align across plain text and lists, and markers like `100.` do not add an extra guide line;
+4. Confirm there are no fold triangles; clicking text, an ordered number or a bullet folds/expands the line, and a collapsed line shows only a background;
+5. Collapse a line, close and reopen the review view or the card; confirm the collapsed state is still there and clicking the line expands it.

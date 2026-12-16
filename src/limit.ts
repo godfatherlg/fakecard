@@ -15,11 +15,12 @@ export interface DailyLimitInput {
 }
 
 export function dailyReviewLimit(input: DailyLimitInput): number {
-    let limit = input.base + input.boost;
+    const limit = input.base + input.boost;
+    if (limit <= 0) return 0;
     if (!input.adaptive || input.yesterday.length < 10) return limit;
     const success = input.yesterday.filter((log) => log.rating >= 3).length
         / input.yesterday.length;
-    if (success < 0.7) return Math.max(10, Math.round(limit * 0.8));
+    if (success < 0.7) return Math.max(Math.min(10, limit), Math.round(limit * 0.8));
     if (success > 0.9) return Math.round(limit * 1.1);
     return limit;
 }

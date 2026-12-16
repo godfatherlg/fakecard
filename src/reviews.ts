@@ -3,6 +3,8 @@ import { ttf } from './i18n';
 
 export interface ReviewLog {
     cardId: string;
+    /** Deck the card belonged to when rated; older logs resolve through the card. */
+    deck?: string;
     /** ISO timestamp of the review. */
     at: string;
     /** FSRS rating: 1 Again / 2 Hard / 3 Good / 4 Easy. */

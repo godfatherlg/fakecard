@@ -25,41 +25,103 @@ import type FakeCardPlugin from '../main';
 export function preserveLineIndent(text: string): string {
     let inFence = false;
     let previousBlank = true;
+    // Ordered markers such as "100. " use more columns than the usual 4-space
+    // indent step. Track active list markers so their extra width is not
+    // mistaken for another indentation level (which drew a second guide line).
+    const listStack: Array<{ indent: number; extra: number }> = [];
+    const columns = (value: string): number => value.replace(/\t/g, '    ').length;
+
     return text.split('\n').map((line) => {
         const blank = line.trim().length === 0;
         const fence = /^[ \t]*(```|~~~)/.test(line);
         if (fence) {
             inFence = !inFence;
             previousBlank = false;
+            listStack.length = 0;
             return line;
         }
         if (inFence) {
             previousBlank = false;
             return line;
         }
+        if (blank) {
+            previousBlank = true;
+            return line;
+        }
+
+        const leadMatch = /^([ \t]*)/.exec(line);
+        const lead = leadMatch ? leadMatch[1] : '';
+        const indent = columns(lead);
+        const content = line.slice(lead.length);
+
+        const marker = /^(\d+[.)]|[-*+])([ \t]+)\S/.exec(content);
+        if (marker) {
+            const markerWidth = columns(marker[1] + marker[2]);
+            const extra = /^\d/.test(marker[1]) ? Math.max(0, markerWidth - 4) : 0;
+            while (listStack.length > 0 && listStack[listStack.length - 1].indent > indent) {
+                listStack.pop();
+            }
+            if (listStack.length > 0 && listStack[listStack.length - 1].indent === indent) {
+                listStack[listStack.length - 1] = { indent, extra };
+            } else {
+                listStack.push({ indent, extra });
+            }
+            previousBlank = false;
+            return line;
+        }
+
+        // A non-list line at column 0 ends the active list context. An indented
+        // line is only inside markers that start strictly to its left.
+        if (indent === 0) {
+            listStack.length = 0;
+        } else {
+            while (listStack.length > 0 && listStack[listStack.length - 1].indent >= indent) {
+                listStack.pop();
+            }
+        }
+
         const match = /^([ \t]+)(\S.*)$/.exec(line);
         if (match) {
-            const content = match[2];
-            const isList = /^(?:[-*+]|\d+[.)])\s+/.test(content);
-            const isStructural = isList || content.startsWith('|') || content.startsWith('>');
+            const body = match[2];
+            const isStructural = /^(?:[-*+]|\d+[.)])\s+/.test(body)
+                || body.startsWith('|') || body.startsWith('>');
             // Four spaces after a blank line is an indented code block; leave
             // it alone so code stays code.
-            const isCode = previousBlank && match[1].replace(/\t/g, '    ').length >= 4;
+            const isCode = previousBlank && indent >= 4;
             if (!isStructural && !isCode) {
-                const spaces = match[1].replace(/\t/g, '    ').length;
-                const level = Math.max(1, Math.ceil(spaces / 4));
+                const inherited = listStack.reduce((sum, entry) => sum + entry.extra, 0);
+                const effective = Math.max(1, indent - inherited);
+                const level = Math.max(1, Math.ceil(effective / 4));
                 previousBlank = false;
                 // A block-level line, not just a leading gap: wrapped text
                 // keeps the hanging indent instead of falling back to the left
                 // edge after the first visual line. The border draws the same
-                // indentation guide the source has. One level is 1.5em, close
-                // to Obsidian's list indent rather than a full tab width (4ch).
-                return `<span class="fakecard-indent-block" data-level="${level}" style="--fakecard-level:${level};padding-left:.5em;border-left:1px solid var(--background-modifier-border)">${content}</span>`;
+                // indentation guide the source has.
+                return `<span class="fakecard-indent-block" data-level="${level}" style="--fakecard-level:${level}">${body}</span>`;
             }
         }
-        previousBlank = blank;
+        previousBlank = false;
         return line;
     }).join('\n');
+}
+
+/**
+ * Give rendered bullets the same structure Obsidian's reading view uses:
+ * `ul.has-list-bullet` plus a leading `.list-bullet` span. The app CSS then
+ * draws the round bullets and the nested-list guide line; no custom indentation
+ * spans are needed for plain nested lists.
+ */
+export function decorateObsidianLists(root: HTMLElement): void {
+    for (const ul of Array.from(root.querySelectorAll('ul'))) {
+        ul.classList.add('has-list-bullet');
+        for (const child of Array.from(ul.children)) {
+            if (!child.instanceOf(HTMLElement) || child.tagName !== 'LI') continue;
+            if (child.querySelector(':scope > .list-bullet')) continue;
+            const bullet = root.ownerDocument.createElement('span');
+            bullet.className = 'list-bullet';
+            child.prepend(bullet);
+        }
+    }
 }
 
 export class ReviewCardRenderer {
@@ -81,9 +143,10 @@ export class ReviewCardRenderer {
             this.renderMapBody(el, card, revealed);
             return;
         }
-        // Same class the reading view uses, so headings, lists and spacing look
-        // like the note the card came from.
+        // Same classes the reading view uses, so headings, lists, guides and
+        // spacing look like the note the card came from.
         el.addClass('markdown-rendered');
+        el.addClass('show-indentation-guide');
         void MarkdownRenderer.render(
             this.app,
             preserveLineIndent(revealed ? this.backText(card) : this.frontText(card)),
@@ -91,6 +154,7 @@ export class ReviewCardRenderer {
             card.source.path,
             this.component,
         ).then(() => {
+            decorateObsidianLists(el);
             bindInternalLinks(this.app, el, card.source.path);
             attachIndentFolds(el, { key: `${card.id}:${revealed ? 'back' : 'front'}` });
             // A cloze or Q&A card can carry pictures too; they zoom the same
@@ -110,6 +174,7 @@ export class ReviewCardRenderer {
         foldKey = `${card.id}:notes`,
     ): void {
         el.addClass('markdown-rendered');
+        el.addClass('show-indentation-guide');
         void MarkdownRenderer.render(
             this.app,
             preserveLineIndent(text),
@@ -117,6 +182,7 @@ export class ReviewCardRenderer {
             card.source.path,
             this.component,
         ).then(() => {
+            decorateObsidianLists(el);
             bindInternalLinks(this.app, el, card.source.path);
             attachIndentFolds(el, { key: foldKey });
         });

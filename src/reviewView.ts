@@ -585,15 +585,15 @@ export class ReviewView extends ItemView {
             });
         }
 
-        // The card itself: centred while it is short, scrolling normally once
-        // a long answer does not fit.
+        // The card itself: left-aligned and scrolling once a long answer does
+        // not fit.
         const body = container.createDiv({ cls: 'fakecard-review-body' });
         // A map brings its own scrolling: the body must not scroll under it.
         if (card.type === 'map') body.addClass('is-map');
         this.hover.attach(body, card);
 
         if (!this.revealed) {
-            // Front. Q&A questions are centred; cloze fronts keep the text
+            // Front. Q&A and cloze fronts share the same left-aligned text
             // flow; image cards draw the picture with the first group masked.
             const frontEl = body.createDiv({ cls: 'fakecard-review-front' });
             if (card.type === 'qa') frontEl.addClass('fakecard-qa-front');
@@ -831,6 +831,7 @@ export class ReviewView extends ItemView {
         const slowPoints = rating <= Rating.Hard ? this.clocks.score() : 0;
         await this.plugin.reviews.append({
             cardId: card.id,
+            deck: card.deck,
             at: card.updated,
             rating,
             wasNew,

@@ -34,6 +34,12 @@ import { t, tf, ttf } from './i18n';
 import { parseSteps } from './learningSteps';
 import { DEFAULT_LIBRARY_FOLDER } from './store';
 
+/** Optional daily caps for one deck; missing fields inherit the global setting. */
+export interface DeckDailyLimit {
+    newCardsPerDay?: number;
+    maxReviewsPerDay?: number;
+}
+
 /** A query + deck pair the user saved from the Browse toolbar. */
 export interface SavedSearch {
     id: string;
@@ -67,6 +73,8 @@ export interface FakeCardSettings {
     // --- Review ------------------------------------------------------------
     newCardsPerDay: number;
     maxReviewsPerDay: number;
+    /** Per-deck overrides; an omitted field uses the global limit above. */
+    deckDailyLimits: Record<string, DeckDailyLimit>;
     /** How many not-yet-due cards one "study ahead" batch pulls. */
     aheadBatch: number;
     /** Hard-card pool size for one consolidation pass; 0 means all hard cards. */
@@ -209,6 +217,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
 
     newCardsPerDay: 20,
     maxReviewsPerDay: 200,
+    deckDailyLimits: {},
     aheadBatch: 10,
     consolidationLimit: 20,
     aheadOrder: 'hardest',
@@ -477,6 +486,24 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('review.maxPerDay.name'),
                     desc: t('review.maxPerDay.desc'),
                     control: { type: 'number', key: 'maxReviewsPerDay', min: 1, step: 1 },
+                },
+                {
+                    name: t('review.deckLimits.name'),
+                    desc: t('review.deckLimits.desc'),
+                    render: (setting) => {
+                        setting.settingEl.addClass('fakecard-deck-limits-setting');
+                        const host = setting.settingEl.createDiv({ cls: 'fakecard-deck-limits' });
+                        void this.plugin.store.loadDecks()
+                            .then((decks) => {
+                                if (!host.isConnected) return;
+                                const names = [...new Set([
+                                    ...decks,
+                                    ...Object.keys(this.plugin.settings.deckDailyLimits ?? {}),
+                                ])].sort((a, b) => a.localeCompare(b));
+                                this.renderDeckLimits(host, names);
+                            })
+                            .catch(() => undefined);
+                    },
                 },
                 {
                     name: t('review.pauseNew.name'),
@@ -873,6 +900,69 @@ export class FakeCardSettingTab extends PluginSettingTab {
                 },
             ],
         };
+    }
+
+    /** One row per deck: blank fields inherit the global daily limits. */
+    private renderDeckLimits(host: HTMLElement, decks: string[]): void {
+        host.empty();
+        if (decks.length === 0) {
+            host.createDiv({ cls: 'fakecard-deck-limits-empty', text: t('review.deckLimits.empty') });
+            return;
+        }
+        const header = host.createDiv({ cls: 'fakecard-deck-limit-row is-header' });
+        header.createSpan({ cls: 'fakecard-deck-limit-deck', text: t('review.deckLimits.deck') });
+        header.createSpan({ text: t('review.deckLimits.new') });
+        header.createSpan({ text: t('review.deckLimits.reviews') });
+
+        for (const deck of decks) {
+            const row = host.createDiv({ cls: 'fakecard-deck-limit-row' });
+            row.createSpan({
+                cls: 'fakecard-deck-limit-deck',
+                text: deck,
+                attr: { title: deck },
+            });
+            const addInput = (
+                field: 'newCardsPerDay' | 'maxReviewsPerDay',
+                name: string,
+                globalValue: number,
+            ): void => {
+                const stored = this.plugin.settings.deckDailyLimits?.[deck]?.[field];
+                const input = row.createEl('input', {
+                    cls: 'fakecard-deck-limit-input',
+                    attr: {
+                        type: 'number',
+                        min: '0',
+                        step: '1',
+                        placeholder: tf('Default: {value}', { value: globalValue }),
+                        'aria-label': `${deck} — ${name}`,
+                        title: name,
+                    },
+                });
+                input.value = stored === undefined ? '' : String(stored);
+                input.addEventListener('change', () => {
+                    const limits = { ...(this.plugin.settings.deckDailyLimits ?? {}) };
+                    const entry: DeckDailyLimit = { ...(limits[deck] ?? {}) };
+                    const raw = input.value.trim();
+                    if (raw === '') {
+                        delete entry[field];
+                    } else {
+                        const parsed = Number(raw);
+                        if (!Number.isFinite(parsed) || parsed < 0) {
+                            input.value = entry[field] === undefined ? '' : String(entry[field]);
+                            return;
+                        }
+                        entry[field] = Math.floor(parsed);
+                    }
+                    if (Object.keys(entry).length === 0) delete limits[deck];
+                    else limits[deck] = entry;
+                    this.plugin.settings.deckDailyLimits = limits;
+                    input.value = entry[field] === undefined ? '' : String(entry[field]);
+                    void this.plugin.saveSettings();
+                });
+            };
+            addInput('newCardsPerDay', t('review.newPerDay.name'), this.plugin.settings.newCardsPerDay);
+            addInput('maxReviewsPerDay', t('review.maxPerDay.name'), this.plugin.settings.maxReviewsPerDay);
+        }
     }
 
     /** One card per plan: name, countdown, decks, share, estimated load. */

@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.94';
+export const WHATS_NEW_VERSION = '1.0.95';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,20 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'New cards no longer trigger a child-card prompt on their first day: the first review is ignored, and when 1m/10m learning steps repeat the card on day one, that day counts at most one follow-up review. With learning steps off, the single first review counts normally.',
-        zh: '新卡首日不再触发子卡提示：第一次复习不计入；开启 1 分钟、10 分钟学习步骤时，首日多次复习最多只计一条后续记录；关闭学习步骤时，首日唯一一次首评正常计入。',
+        en: 'Settings → Review now includes Per-deck daily limits: set New/day and Reviews/day separately for each deck, or leave a field empty to inherit the global limit. Limits apply to both single-deck and All-decks sessions.',
+        zh: '设置 → 复习新增「按牌组每日上限」：可为每个牌组分别设置新卡/天和复习/天，留空则沿用全局上限；单牌组和“全部牌组”复习都会生效。',
     },
     {
-        en: 'Slow-answer Hard points are now capped at 2 slow steps per review (default +1 Hard). A long pause on the answer side no longer adds an unbounded amount to the failing score.',
-        zh: '单次慢答累计的 Hard 分现在最多计 2 个慢答步（默认最多 +1 Hard）；在答案面停留很久也不会再加出大量失败分。',
+        en: 'Review text now uses Obsidian\'s native compact typography and left alignment. Q&A fronts are no longer centred or enlarged, and card spacing is tighter.',
+        zh: '复习界面正文改用 Obsidian 原生的紧凑字号、行高和左对齐，问答正面不再居中或放大，卡片间距也更紧凑。',
     },
     {
-        en: 'When an automatic child-card prompt appears, review stays on the current card. Cancel advances to the next card; building a child runs the child flow and pauses the parent once created.',
-        zh: '自动弹出建子卡提示时会停留在当前卡片：点取消才跳到下一张卡；点建子卡则进入子卡流程，创建成功后暂停父卡并刷新队列。',
+        en: 'Indentation guides in review now align with Obsidian\'s list grid across plain text and nested lists. Wide ordered markers like 100. no longer create an extra guide line, and bullet lists use Obsidian\'s native bullets.',
+        zh: '复习界面中的文字缩进与嵌套列表缩进线统一到 Obsidian 的列表网格上，普通文字和列表的一级、二级线保持对齐；100. 这类宽编号不再多出缩进线，无序列表使用原生圆点。',
+    },
+    {
+        en: 'Fold arrows are gone: click any foldable line — text, ordered number or bullet — to collapse or expand it. A collapsed line is marked by a soft background only, and the state is remembered per card side.',
+        zh: '去掉折叠三角：点击可折叠的文字、编号或圆点即可收起/展开；折叠行只显示淡色背景，展开时没有标记，折叠状态会按卡片正反面记住。',
     },
 ];
 

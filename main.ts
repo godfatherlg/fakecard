@@ -542,6 +542,29 @@ export default class FakeCardPlugin extends Plugin {
             ? Math.min(200, Math.max(0, Math.round(consolidationLimit)))
             : DEFAULT_SETTINGS.consolidationLimit;
         if (!Array.isArray(this.settings.examPlans)) this.settings.examPlans = [];
+        // Per-deck limits come from hand-editable data too; keep only finite
+        // non-negative integers and drop empty deck entries.
+        const rawDeckLimits = this.settings.deckDailyLimits;
+        const cleanedDeckLimits: Record<string, { newCardsPerDay?: number; maxReviewsPerDay?: number }> = {};
+        if (rawDeckLimits && typeof rawDeckLimits === 'object' && !Array.isArray(rawDeckLimits)) {
+            for (const [deck, value] of Object.entries(rawDeckLimits)) {
+                if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+                const entry = value as { newCardsPerDay?: unknown; maxReviewsPerDay?: unknown };
+                const cleaned: { newCardsPerDay?: number; maxReviewsPerDay?: number } = {};
+                const newLimit = Number(entry.newCardsPerDay);
+                if (entry.newCardsPerDay !== '' && entry.newCardsPerDay !== null
+                    && entry.newCardsPerDay !== undefined && Number.isFinite(newLimit)) {
+                    cleaned.newCardsPerDay = Math.max(0, Math.floor(newLimit));
+                }
+                const reviewLimit = Number(entry.maxReviewsPerDay);
+                if (entry.maxReviewsPerDay !== '' && entry.maxReviewsPerDay !== null
+                    && entry.maxReviewsPerDay !== undefined && Number.isFinite(reviewLimit)) {
+                    cleaned.maxReviewsPerDay = Math.max(0, Math.floor(reviewLimit));
+                }
+                if (Object.keys(cleaned).length > 0) cleanedDeckLimits[deck] = cleaned;
+            }
+        }
+        this.settings.deckDailyLimits = cleanedDeckLimits;
         // A data file edited by hand may carry anything; only two layouts exist.
         if (this.settings.reviewLayout !== 'wide') this.settings.reviewLayout = 'center';
         // Card IDs are the simple default; old "question" data and bad values
