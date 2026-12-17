@@ -334,7 +334,7 @@ export class BrowseView extends ItemView {
     }
 
     /**
-     * Show one card: what a badge in a note does when it is clicked.
+     * Show one card by id.
      *
      * The filters are cleared first - the card may not match the search or deck
      * filter the view was last left in, and it would silently select the first

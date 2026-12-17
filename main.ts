@@ -27,7 +27,8 @@ import { StatsView, STATS_VIEW_TYPE } from './src/statsView';
 import { ReviewStore } from './src/reviews';
 import { CardDraft, ClozeSplitMode, extractClozeLists, extractClozeScopeDrafts, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, extractMarkedHeadings, LineRange, splitHeadingSelection } from './src/rules';
 import { DEFAULT_SETTINGS, FakeCardSettings, FakeCardSettingTab } from './src/settings';
-import { findSourceTarget } from './src/sourceLocate';
+import { findSourceTargets } from './src/sourceLocate';
+import { CardReadOnlyModal } from './src/cardViewer';
 import { syncClozeGroup as syncClozeGroupImpl } from './src/sourceSync';
 import { CardStore } from './src/store';
 import { TempEditor } from './src/tempEdit';
@@ -54,6 +55,11 @@ export default class FakeCardPlugin extends Plugin {
 
     /** Debounce handle for refreshing views after a settings change. */
     private refreshTimer: number | null = null;
+    /** Reading-view roots watched for virtualized chunk swaps, and their source notes. */
+    private previewObservers = new WeakMap<HTMLElement, { observer: MutationObserver; sourcePath: string }>();
+    private activePreviewObservers = new Set<MutationObserver>();
+    /** Debounce timers for refreshing source badges in reading views by note path. */
+    private previewBadgeTimers = new Map<string, number>();
     /** Status bar entry showing today's queue, see `refreshStatusBar`. */
     private statusEl: HTMLElement | null = null;
     /** Debounce handle for the status bar: every rating recomputes it. */
@@ -229,31 +235,23 @@ export default class FakeCardPlugin extends Plugin {
             // The badge says "this block has cards" and belongs to a NOTE. Inside
             // our own views the markdown is a card being reviewed or previewed,
             // where the chip is noise - and it showed on both sides of the card.
-            if (el.closest('.fakecard-review-body, .fakecard-card-view, .fakecard-field-preview-body')) return;
+            if (el.closest('.fakecard-review-body, .fakecard-card-view, .fakecard-field-preview-body, .fakecard-card-viewer')) return;
+            if (el.closest('.fakecard-scratch')) return;
             if (!this.settings.showCardBadge) return;
-            const cards = this.store.cardsForPath(ctx.sourcePath);
-            if (cards.length === 0) return;
-            // Several mask groups can share one image - show one badge there.
-            const seen = new Set<string>();
-            for (const card of cards) {
-                const key = card.type === 'image' ? (card.image?.path ?? '') : card.id;
-                if (key && seen.has(key)) continue;
-                const target = findSourceTarget(el, card);
-                if (!target) continue;
-                if (key) seen.add(key);
-                const badge = target.createSpan({
-                    cls: 'fakecard-source-badge',
-                    text: '📇',
-                    attr: { 'aria-label': tt('fakecard: this block has cards') },
-                });
-                badge.addEventListener('click', (event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    // The badge marks one block: land on the card built from
-                    // it, not on the first row of the library.
-                    void this.openBrowse(card.id);
-                });
-            }
+            if (this.store.cardsForPath(ctx.sourcePath).length === 0) return;
+
+            // Obsidian 1.15 renders reading view in virtualized chunks: the
+            // postprocessor runs on wrappers that are still detached and are
+            // attached only when scrolled into view (without calling the
+            // postprocessor again). Schedule a note-level pass and watch the
+            // preview root for scroll chunk swaps.
+            this.schedulePreviewBadges(ctx.sourcePath);
+        });
+        this.register(() => {
+            for (const timer of this.previewBadgeTimers.values()) window.clearTimeout(timer);
+            this.previewBadgeTimers.clear();
+            for (const observer of this.activePreviewObservers) observer.disconnect();
+            this.activePreviewObservers.clear();
         });
         this.addCommand({
             id: 'review',
@@ -1344,6 +1342,121 @@ export default class FakeCardPlugin extends Plugin {
         if (!(view instanceof BrowseView)) return;
         await view.reload();
         if (cardId) view.selectCard(cardId);
+    }
+
+    private schedulePreviewBadges(sourcePath: string): void {
+        if (this.previewBadgeTimers.has(sourcePath)) return;
+        const timer = window.setTimeout(() => {
+            this.previewBadgeTimers.delete(sourcePath);
+            this.decoratePreviewsForPath(sourcePath);
+        }, 0);
+        this.previewBadgeTimers.set(sourcePath, timer);
+    }
+
+    private decoratePreviewsForPath(sourcePath: string): void {
+        if (this.unloaded || !this.settings.showCardBadge) return;
+        if (this.store.cardsForPath(sourcePath).length === 0) return;
+        this.app.workspace.iterateAllLeaves((leaf) => {
+            const view = leaf.view;
+            if (!(view instanceof MarkdownView)) return;
+            if (view.file?.path !== sourcePath || view.getMode() !== 'preview') return;
+            const root = view.contentEl.querySelector<HTMLElement>('.markdown-preview-view');
+            if (!root) return;
+            this.observePreviewRoot(root, sourcePath);
+            this.decoratePreviewRoot(root, sourcePath);
+        });
+    }
+
+    private observePreviewRoot(root: HTMLElement, sourcePath: string): void {
+        if (this.previewObservers.has(root)) return;
+        const target = root.querySelector<HTMLElement>('.markdown-preview-sizer') ?? root;
+        const observer = new MutationObserver(() => {
+            if (!root.isConnected) {
+                observer.disconnect();
+                this.activePreviewObservers.delete(observer);
+                this.previewObservers.delete(root);
+                return;
+            }
+            this.schedulePreviewBadges(sourcePath);
+        });
+        observer.observe(target, { childList: true, subtree: true });
+        this.previewObservers.set(root, { observer, sourcePath });
+        this.activePreviewObservers.add(observer);
+    }
+
+    /**
+     * Add one source badge per rendered block in the currently attached
+     * reading-view DOM. Runs whenever the virtualized view attaches chunks or
+     * the note re-renders, so scrolled-in sections get badges too.
+     */
+    private decoratePreviewRoot(root: HTMLElement, sourcePath: string): void {
+        if (!root.isConnected || !this.settings.showCardBadge) return;
+        if (root.closest('.fakecard-card-viewer')) return;
+        const cards = this.store.cardsForPath(sourcePath);
+        if (cards.length === 0) return;
+
+        // Keep one badge per card even if Obsidian keeps a cached wrapper
+        // around and attaches it again later.
+        const badged = new Set<string>();
+        for (const existing of Array.from(root.querySelectorAll<HTMLElement>('.fakecard-source-badge'))) {
+            const ids = (existing.getAttribute('data-fakecard-cards') ?? '').split(',').filter(Boolean);
+            if (ids.length === 0 || ids.some((id) => badged.has(id))) {
+                existing.remove();
+                continue;
+            }
+            for (const id of ids) badged.add(id);
+        }
+        const unbadged = cards.filter((card) => !badged.has(card.id));
+        if (unbadged.length === 0) return;
+
+        for (const { target, cards: targetCards } of findSourceTargets(root, unbadged)) {
+            if (targetCards.length === 0) continue;
+            const ordered = [...targetCards];
+            ordered.sort((a, b) => {
+                if (a.type === 'map' && b.type === 'map' && a.mapGroupId && a.mapGroupId === b.mapGroupId) {
+                    return (a.mapGroup ?? 0) - (b.mapGroup ?? 0);
+                }
+                return 0;
+            });
+            const ids = ordered.map((card) => card.id);
+            const label = ids.length > 1
+                ? ttf('This block has {count} cards', { count: ids.length })
+                : tt('fakecard: this block has cards');
+            const onlyImages = ordered.every((card) => card.type === 'image');
+            const badge = target.createSpan({
+                cls: onlyImages ? 'fakecard-source-badge is-image' : 'fakecard-source-badge',
+                text: ids.length > 1 ? `📇 ${ids.length}` : '📇',
+                attr: {
+                    'aria-label': label,
+                    'data-fakecard-cards': ids.join(','),
+                },
+            });
+            badge.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                void this.openCardPreview(ids);
+            });
+        }
+    }
+
+    /** Open the read-only card preview for one or several cards from a block. */
+    async openCardPreview(cardIds: readonly string[]): Promise<void> {
+        const wanted = new Set(cardIds);
+        if (wanted.size === 0) return;
+        const byId = new Map((await this.store.list()).map((card) => [card.id, card]));
+        const live: CardRecord[] = [];
+        const seen = new Set<string>();
+        for (const id of cardIds) {
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const card = byId.get(id);
+            if (card) live.push(card);
+        }
+        if (live.length === 0) {
+            new Notice(tt('Card not found - it may have been deleted.'));
+            return;
+        }
+        new CardReadOnlyModal(this.app, this, live).open();
     }
 
     async openStats(): Promise<void> {

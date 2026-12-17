@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.96';
+export const WHATS_NEW_VERSION = '1.0.97';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,20 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Decks are now managed in one place: open Manage decks from Settings → Decks, a card panel, the editor toolbar or Browse to create a new deck or rename an existing one. Renaming updates every card in that deck, the default deck, per-deck daily limits, saved filters and exam plans, and rejects empty or duplicate names.',
-        zh: '牌组现在集中在一个「管理牌组」弹窗中管理：可从设置 → 牌组、卡片面板、编辑器工具栏或浏览视图打开，用来新建或重命名牌组。重命名会同步更新该牌组下的卡片、默认牌组、按牌组每日上限、保存的筛选条件和考试计划，并拦截空名称或重名。',
+        en: 'The 📇 badge next to note blocks now supports every card type - Q&A, cloze, mind map and image cards. Multiple cards from the same block are grouped as 📇 N, and badges keep following the block after the note is edited or moved. In reading mode they appear reliably even in long, virtualized notes.',
+        zh: '笔记段落旁的 📇 角标现在支持问答、挖空、思维导图和图片等所有卡片类型；同一段落的多张卡片合并显示为 📇 N，原文改动或移动后角标仍会跟着段落走；长笔记在阅读模式下滚动后也能稳定显示。',
     },
     {
-        en: 'Moving cards is easier: change the Deck directly in Browse preview, use Move to… for the selected card or checked cards, or pick a target deck from the card menu. Moving shows a confirmation notice and refreshes the status bar.',
-        zh: '移动卡片更直接：可在浏览视图预览里直接修改「牌组」，用「移动到…」移动单张或勾选的多张卡片，或从卡片菜单选择目标牌组；移动后会提示并刷新状态栏。',
+        en: 'Clicking a badge opens a read-only card preview instead of the Browse view. You can reveal the answer and step through all cards on the block with previous / next, without rating or changing any schedule. Mind map previews also show which group is on screen.',
+        zh: '点击角标不再进入浏览视图，而是打开只读的「卡片预览」：可以显示答案，并用上一张 / 下一张切换同一段落的所有卡片，不会评分或改动复习进度；思维导图预览会显示当前分组编号。',
     },
     {
-        en: 'Deck dropdowns no longer let long deck names cover the chevron: labels truncate inside a consistent width, the arrow keeps its own space, and narrow rows wrap instead of squeezing the selector.',
-        zh: '牌组下拉框不再让长牌组名遮挡箭头：名称在统一宽度内截断，箭头保留独立空间，较窄的布局会自动换行而不是挤压下拉框。',
-    },
-    {
-        en: 'Renaming a deck now keeps today\'s reviewed count aligned with the new name, even for reviews already recorded under the old deck name.',
-        zh: '牌组重命名后，今日已复习数量会跟随新名称统计，之前按旧牌组名记录的复习也会计入新牌组。',
+        en: 'Mind map badges are anchored to the map\'s root / title line (usually its section heading), so they no longer land on an inner list item or another question. Source jumping now locates slightly edited or moved blocks more accurately, scrolls straight to the right line, and shows a clear notice when the card, note or source block is missing instead of jumping somewhere else.',
+        zh: '思维导图角标固定落在导图根标题行（通常是章节标题），不会再误标到内层列表或其他题目上；「在原文打开」在原文移动或轻微修改后仍能近似定位并滚动到对应行，卡片、笔记或来源段落被删掉时会明确提示，不再误跳到别处。',
     },
 ];
 

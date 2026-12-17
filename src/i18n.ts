@@ -148,7 +148,7 @@ const EN = {
     'display.mapSubtree.name': 'Mind map: mask the whole branch',
     'display.mapSubtree.desc': 'When a node is masked as a whole, its children are hidden too, so the branch itself is the answer. Off: only that node\'s text is hidden and the structure stays visible.',
     'display.badge.name': 'Card badge in notes',
-    'display.badge.desc': 'Show the 📇 marker next to blocks in a note that already produced cards. Clicking it opens the browse view on that card.',
+    'display.badge.desc': 'Show the 📇 marker next to blocks in a note that already produced cards. Clicking it opens a read-only card preview (no rating).',
 
     'exam.heading': 'Exam plan',
     'exam.plans.name': 'Exam plans',
@@ -344,7 +344,7 @@ const ZH: Record<UiTextKey, string> = {
     'display.mapSubtree.name': '思维导图：挖空整条分支',
     'display.mapSubtree.desc': '整节点被挖空时，连同它的子节点一起隐藏，让这条分支本身成为答案。关：只挖这一节点的文字，结构仍然可见。',
     'display.badge.name': '笔记里的卡片角标',
-    'display.badge.desc': '在已经生成过卡片的笔记段落旁显示 📇 角标，点它会在浏览视图里定位到那张卡。',
+    'display.badge.desc': '在已经生成过卡片的笔记段落旁显示 📇 角标，点击它以只读模式预览卡片，不会进入复习评分。',
 
     'exam.heading': '考试计划',
     'exam.plans.name': '考试计划',
@@ -786,6 +786,16 @@ const UI_ZH: Record<string, string> = {
     'The Q&A divider is missing; the answer was not saved.': '问答分割线不见了，答案没有写回。',
     'Preview': '预览',
     'Card preview': '卡片预览',
+    'Read-only': '只读',
+    'Close': '关闭',
+    'Previous card': '上一张卡片',
+    'Next card': '下一张卡片',
+    'This block has {count} cards': '这个段落有 {count} 张卡片',
+    'Mind map · group {group}': '思维导图 · 第 {group} 组',
+    'Card not found - it may have been deleted.': '卡片找不到了，可能已被删除。',
+    'Source note not found - it may have been deleted.': '来源笔记找不到了，可能已被删除。',
+    'Source block not found - the note may have been edited or deleted.':
+        '来源段落找不到了，笔记可能已被修改或删除。',
     'Source: {path}': '来源：{path}',
     '↗ Open at source': '↗ 在原文打开',
     'Could not locate the source block - the note may have been edited. Opening the note instead.':
