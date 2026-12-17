@@ -1,9 +1,12 @@
 import { setFakecardTooltip } from './ui';
 
+import { BoostCountModal } from './boostPrompt';
 import { tt, ttf } from './i18n';
 import type FakeCardPlugin from '../main';
 
 export interface DonePageState {
+    /** Deck filter of the finished session; 'all' means All decks. */
+    deck: string;
     /** The queue came back empty, so nothing else is due today. */
     emptyQueue: boolean;
     /** Cards in the library, for the line shown when a session ended. */
@@ -59,7 +62,12 @@ export class ReviewDonePage {
     }
 
     render(container: HTMLElement, state: DonePageState): void {
+        const deckLabel = state.deck === 'all' ? tt('All decks') : state.deck;
         container.createEl('h2', { text: tt('Review finished') });
+        container.createEl('p', {
+            cls: 'fakecard-review-done-note fakecard-review-done-deck',
+            text: ttf('Deck: {deck}', { deck: deckLabel }),
+        });
         container.createEl('p', {
             cls: 'fakecard-review-done-note',
             text: state.emptyQueue
@@ -97,15 +105,25 @@ export class ReviewDonePage {
             });
             const more = actions.createEl('button', {
                 cls: 'mod-cta fakecard-review-done-primary',
-                text: ttf('Study more today ({count} left)', { count: state.backlog }),
+                text: ttf('Add reviews ({count} left)', { count: state.backlog }),
             });
-            setFakecardTooltip(more, ttf(
-                'Today still has {count} due card(s) the daily limit cut off. Each press allows {step} more; they are due today, so intervals are not scaled.',
-                { count: state.backlog, step: this.plugin.boostStepSize() },
-            ));
+            setFakecardTooltip(more, tt('Choose how many more due cards to allow today. They are due today, so intervals are not scaled.'));
             more.addEventListener('click', () => {
-                this.plugin.boostReviewLimit();
-                this.hooks.reload();
+                new BoostCountModal(this.plugin.app, {
+                    title: tt('Add reviews'),
+                    description: ttf('How many more due cards should be allowed in "{deck}" today? {count} card(s) are waiting behind the daily limit.', {
+                        deck: deckLabel,
+                        count: state.backlog,
+                    }),
+                    inputLabel: tt('How many cards?'),
+                    max: state.backlog,
+                    confirmText: tt('Add'),
+                    onConfirm: (count) => {
+                        this.plugin.boostReviewLimit(state.deck, count);
+                        this.plugin.refreshStatusBar();
+                        this.hooks.reload();
+                    },
+                }).open();
             });
         } else if (!this.plugin.settings.scaleEarlyReviews) {
             // Study ahead without the interval correction would inflate the
@@ -127,7 +145,6 @@ export class ReviewDonePage {
         }
 
         if (state.newAvailable > 0 && state.newRemaining === 0 && !state.newPaused) {
-            const step = Math.min(Math.max(1, this.plugin.boostStepSize()), state.newAvailable);
             container.createEl('p', {
                 cls: 'fakecard-review-done-note',
                 text: ttf('Today\'s new-card allowance is used up; {count} new card(s) remain in this deck.', {
@@ -136,16 +153,25 @@ export class ReviewDonePage {
             });
             const moreNew = actions.createEl('button', {
                 cls: 'mod-cta fakecard-review-done-new',
-                text: ttf('Study {count} more new cards today', { count: step }),
+                text: tt('Add new cards'),
             });
-            setFakecardTooltip(moreNew, ttf(
-                'Adds {step} new cards for this session only; the daily setting is unchanged.',
-                { step },
-            ));
+            setFakecardTooltip(moreNew, tt('Choose how many new cards to add for this deck this session. The daily setting stays the same.'));
             moreNew.addEventListener('click', () => {
-                this.plugin.boostNewLimit(step);
-                this.plugin.refreshStatusBar();
-                this.hooks.reload();
+                new BoostCountModal(this.plugin.app, {
+                    title: tt('Add new cards'),
+                    description: ttf('How many more new cards should be allowed in "{deck}" today? This deck has {count} new card(s) left; the daily setting is unchanged.', {
+                        deck: deckLabel,
+                        count: state.newAvailable,
+                    }),
+                    inputLabel: tt('How many cards?'),
+                    max: state.newAvailable,
+                    confirmText: tt('Add'),
+                    onConfirm: (count) => {
+                        this.plugin.boostNewLimit(state.deck, count);
+                        this.plugin.refreshStatusBar();
+                        this.hooks.reload();
+                    },
+                }).open();
             });
         } else if (state.newPaused && state.newAvailable > 0) {
             container.createEl('p', {

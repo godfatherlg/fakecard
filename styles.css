@@ -810,6 +810,25 @@
   font-size: var(--font-ui-small);
 }
 
+.fakecard-boost-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.fakecard-boost-input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.fakecard-boost-error {
+  min-height: 1.2em;
+  margin: 0;
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
 /* Shown only once the card passes its suggested time, so no space is reserved
    for it on cards that are answered quickly. */
 /* Over-budget timer: a chip in the toolbar, digits aligned so it does not

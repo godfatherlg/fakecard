@@ -42,15 +42,16 @@ export default class FakeCardPlugin extends Plugin {
     /** Card fields being edited in a real editor split, see `tempEdit.ts`. */
     tempEdit!: TempEditor;
     /**
-     * Extra reviews allowed beyond `maxReviewsPerDay`, added by "study more
-     * today" on the review-finished page. Memory only: it means "today".
+     * Extra reviews allowed beyond the daily limit, keyed by deck filter (the
+     * selected deck, or 'all' for the All decks view). Memory only: it means
+     * "today", and adding to one deck never leaks extra quota to another.
      */
-    reviewLimitBoost = 0;
+    reviewLimitBoosts: Record<string, number> = {};
     /**
-     * Extra new cards allowed by "study more new cards today". Like the review
-     * boost, it is memory only and lasts for this session.
+     * Extra new cards allowed by "add new cards", keyed by the same deck
+     * filter. Like the review boosts, memory only and scoped per deck.
      */
-    newLimitBoost = 0;
+    newLimitBoosts: Record<string, number> = {};
 
 
     /** Debounce handle for refreshing views after a settings change. */
@@ -519,6 +520,9 @@ export default class FakeCardPlugin extends Plugin {
 
     async loadSettings() {
         const loaded = (await this.loadData()) as Partial<FakeCardSettings> | null;
+        // Drop the old "default amount" setting now that the dialog always
+        // asks the reader to type the count.
+        if (loaded) delete (loaded as Record<string, unknown>).boostStep;
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
         // Settings saved before the "what is new" notes existed carry no
         // version. Empty means "never seen" and used to be read as a fresh
@@ -763,22 +767,19 @@ export default class FakeCardPlugin extends Plugin {
     }
 
     /**
-     * "Study more today": raise the review limit for the rest of this session.
-     * Only due cards can fill the gap, so nothing is studied early by it.
+     * "Add reviews": raise the review limit for one deck filter for the rest of
+     * this session. Only due cards can fill the gap, so nothing is studied
+     * early by it.
      */
-    boostReviewLimit(): void {
-        this.reviewLimitBoost += this.boostStepSize();
+    boostReviewLimit(deck: string, count: number): void {
+        const amount = Math.max(1, Math.floor(count));
+        this.reviewLimitBoosts[deck] = (this.reviewLimitBoosts[deck] ?? 0) + amount;
     }
 
-    /** "Study more new cards today": one extra batch for this session. */
-    boostNewLimit(count = this.boostStepSize()): void {
-        this.newLimitBoost += Math.max(1, count);
-    }
-
-    /** Extra cards one "study more today" adds: set, or a tenth of the limit. */
-    boostStepSize(): number {
-        if (this.settings.boostStep > 0) return this.settings.boostStep;
-        return Math.max(10, Math.round(this.settings.maxReviewsPerDay / 10));
+    /** "Add new cards": one extra batch for one deck filter this session. */
+    boostNewLimit(deck: string, count: number): void {
+        const amount = Math.max(1, Math.floor(count));
+        this.newLimitBoosts[deck] = (this.newLimitBoosts[deck] ?? 0) + amount;
     }
 
     /** Recreate both stores after the library folder changes. */

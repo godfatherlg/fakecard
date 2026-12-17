@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.97';
+export const WHATS_NEW_VERSION = '1.0.98';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The 📇 badge next to note blocks now supports every card type - Q&A, cloze, mind map and image cards. Multiple cards from the same block are grouped as 📇 N, and badges keep following the block after the note is edited or moved. In reading mode they appear reliably even in long, virtualized notes.',
-        zh: '笔记段落旁的 📇 角标现在支持问答、挖空、思维导图和图片等所有卡片类型；同一段落的多张卡片合并显示为 📇 N，原文改动或移动后角标仍会跟着段落走；长笔记在阅读模式下滚动后也能稳定显示。',
+        en: 'After finishing a review, "Add reviews" and "Add new cards" now open a dialog where you type how many cards to add yourself. Empty, decimal or over-limit input is rejected with the allowed range; the button also shows how many cards are left.',
+        zh: '复习完成后的「加复习」和「加新卡」按钮改为弹窗，由你自己输入要加几张：空白、小数或超过可用数量的输入会提示允许范围并被拦截；按钮上也会显示当前还剩多少张。',
     },
     {
-        en: 'Clicking a badge opens a read-only card preview instead of the Browse view. You can reveal the answer and step through all cards on the block with previous / next, without rating or changing any schedule. Mind map previews also show which group is on screen.',
-        zh: '点击角标不再进入浏览视图，而是打开只读的「卡片预览」：可以显示答案，并用上一张 / 下一张切换同一段落的所有卡片，不会评分或改动复习进度；思维导图预览会显示当前分组编号。',
+        en: 'Extra review and new-card allowances now belong to the deck shown on the completion screen: adding cards while reviewing one deck no longer affects any other deck. "All decks" keeps its own shared allowance pool, and the completion screen now shows the current deck.',
+        zh: '临时加的复习额度和新卡额度现在绑定到完成页显示的当前牌组：在某个牌组里点「加复习 / 加新卡」不会再串到其他牌组；「全部牌组」作为单独的共享额度池；完成页会显示当前牌组。',
     },
     {
-        en: 'Mind map badges are anchored to the map\'s root / title line (usually its section heading), so they no longer land on an inner list item or another question. Source jumping now locates slightly edited or moved blocks more accurately, scrolls straight to the right line, and shows a clear notice when the card, note or source block is missing instead of jumping somewhere else.',
-        zh: '思维导图角标固定落在导图根标题行（通常是章节标题），不会再误标到内层列表或其他题目上；「在原文打开」在原文移动或轻微修改后仍能近似定位并滚动到对应行，卡片、笔记或来源段落被删掉时会明确提示，不再误跳到别处。',
+        en: 'The "default amount for add reviews / new cards" setting was removed: the dialog always starts empty and asks for a number. Other daily-pace settings are unchanged.',
+        zh: '移除了设置里的「加复习 / 加新卡默认数量」：弹窗每次打开都是空白输入，不再预设默认值；其他每日节奏设置保持不变。',
     },
 ];
 

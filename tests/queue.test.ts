@@ -30,8 +30,8 @@ function plugin(cards: CardRecord[], settings: Partial<Record<string, unknown>> 
             pauseNewWhenBacklogged: false,
             ...settings,
         },
-        reviewLimitBoost: 0,
-        newLimitBoost: 0,
+        reviewLimitBoosts: {},
+        newLimitBoosts: {},
         store: { list: async () => cards },
         reviews: { forDay: async () => todayLogs },
     } as never;
@@ -105,8 +105,8 @@ function reviewPlugin(
             recoveryMode: false,
             ...settings,
         },
-        reviewLimitBoost: 0,
-        newLimitBoost: 0,
+        reviewLimitBoosts: {},
+        newLimitBoosts: {},
         store: { list: async () => cards, loadDecks: async () => ['default'] },
         reviews: { forDay: async () => todayLogs },
     } as never;
@@ -140,7 +140,7 @@ describe('review queue', () => {
 
     it('reports the new-card quota and lets a boost add to it', async () => {
         const plugin = reviewPlugin([card('fresh', undefined)], { newCardsPerDay: 2 }) as {
-            newLimitBoost: number;
+            newLimitBoosts: Record<string, number>;
         };
         const before = await buildReviewQueue(plugin as never, 'all', { prune: false });
         expect(before.newSeen).toBe(0);
@@ -148,10 +148,87 @@ describe('review queue', () => {
         expect(before.newRemaining).toBe(2);
         expect(before.newAvailable).toBe(1);
 
-        plugin.newLimitBoost = 3;
+        plugin.newLimitBoosts['all'] = 3;
         const after = await buildReviewQueue(plugin as never, 'all', { prune: false });
         expect(after.newLimit).toBe(5);
         expect(after.newRemaining).toBe(5);
+    });
+
+    it('adds new cards to the deck the boost was granted in', async () => {
+        const cards = [
+            card('a1', undefined, { deck: 'A' }),
+            card('a2', undefined, { deck: 'A' }),
+            card('a3', undefined, { deck: 'A' }),
+            card('b1', undefined, { deck: 'B' }),
+            card('b2', undefined, { deck: 'B' }),
+            card('b3', undefined, { deck: 'B' }),
+        ];
+        const settings = { newCardsPerDay: 1 };
+        const plugin = reviewPlugin(cards, settings) as {
+            newLimitBoosts: Record<string, number>;
+        };
+        plugin.newLimitBoosts['A'] = 2;
+
+        const a = await buildReviewQueue(plugin as never, 'A', { prune: false });
+        expect(a.cards.filter((entry) => entry.deck === 'A')).toHaveLength(3);
+        expect(a.newLimit).toBe(3);
+
+        const b = await buildReviewQueue(plugin as never, 'B', { prune: false });
+        expect(b.cards.filter((entry) => entry.deck === 'B')).toHaveLength(1);
+        expect(b.newLimit).toBe(1);
+
+        const all = await buildReviewQueue(plugin as never, 'all', { prune: false });
+        expect(all.cards.filter((entry) => entry.deck === 'A')).toHaveLength(3);
+        expect(all.cards.filter((entry) => entry.deck === 'B')).toHaveLength(1);
+        expect(all.newLimit).toBe(4);
+    });
+
+    it('adds reviews to the deck the boost was granted in', async () => {
+        const dueAt = new Date(Date.now() - 1000).toISOString();
+        const due = (id: string, deck: string) =>
+            card(id, { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck });
+        const cards = [
+            due('a1', 'A'), due('a2', 'A'), due('a3', 'A'),
+            due('b1', 'B'), due('b2', 'B'), due('b3', 'B'),
+        ];
+        const plugin = reviewPlugin(cards, { maxReviewsPerDay: 1 }) as {
+            reviewLimitBoosts: Record<string, number>;
+        };
+        plugin.reviewLimitBoosts['A'] = 2;
+
+        const a = await buildReviewQueue(plugin as never, 'A', { prune: false });
+        expect(a.cards.map((entry) => entry.id)).toEqual(['a1', 'a2', 'a3']);
+        expect(a.backlog).toBe(0);
+
+        const b = await buildReviewQueue(plugin as never, 'B', { prune: false });
+        expect(b.cards.map((entry) => entry.id)).toEqual(['b1']);
+        expect(b.backlog).toBe(2);
+
+        const all = await buildReviewQueue(plugin as never, 'all', { prune: false });
+        expect(all.cards.filter((entry) => entry.deck === 'A')).toHaveLength(3);
+        expect(all.cards.filter((entry) => entry.deck === 'B')).toHaveLength(1);
+        expect(all.backlog).toBe(2);
+
+        const counts = await buildQueueCounts(plugin as never, 'A');
+        expect(counts).toEqual({ due: 3, learning: 0, fresh: 0, backlog: 0 });
+    });
+
+    it('keeps an All decks boost out of a single-deck review', async () => {
+        const dueAt = new Date(Date.now() - 1000).toISOString();
+        const cards = [
+            card('a1', { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck: 'A' }),
+            card('a2', { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck: 'A' }),
+            card('b1', { state: State.Review, due: dueAt, last_review: dueAt, stability: 5 }, { deck: 'B' }),
+        ];
+        const plugin = reviewPlugin(cards, { maxReviewsPerDay: 0 }) as {
+            reviewLimitBoosts: Record<string, number>;
+        };
+        plugin.reviewLimitBoosts['all'] = 2;
+        const all = await buildReviewQueue(plugin as never, 'all', { prune: false });
+        expect(all.cards).toHaveLength(2);
+        const onlyA = await buildReviewQueue(plugin as never, 'A', { prune: false });
+        expect(onlyA.cards).toHaveLength(0);
+        expect(onlyA.backlog).toBe(2);
     });
 
     it('caps reviews separately per deck in All decks and in a single deck', async () => {

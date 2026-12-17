@@ -88,11 +88,6 @@ export interface FakeCardSettings {
      */
     pauseNewWhenBacklogged: boolean;
     /**
-     * Extra cards one press of "study more today" allows; 0 means half of the
-     * daily limit (at least 20).
-     */
-    boostStep: number;
-    /**
      * Scale the interval when a card is rated before its due date. Turning this
      * off also disables "study ahead" - borrowing cards from the future without
      * the correction would push their intervals further out than earned.
@@ -223,7 +218,6 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     consolidationLimit: 20,
     aheadOrder: 'hardest',
     pauseNewWhenBacklogged: true,
-    boostStep: 0,
     scaleEarlyReviews: true,
     showCardBadge: true,
     answerTimeHint: true,
@@ -282,7 +276,6 @@ const NUMBER_LIMITS: Record<string, { min: number; max?: number; decimals?: numb
     maxReviewsPerDay: { min: 1 },
     aheadBatch: { min: 1, max: 100 },
     consolidationLimit: { min: 0, max: 200 },
-    boostStep: { min: 0, max: 500 },
     answerTimeBase: { min: 5, max: 120 },
     answerTimeSecondsPerChunk: { min: 0, max: 120 },
     answerTimePasses: { min: 1, max: 5 },
@@ -511,34 +504,6 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('review.pauseNew.name'),
                     desc: t('review.pauseNew.desc'),
                     control: { type: 'toggle', key: 'pauseNewWhenBacklogged' },
-                },
-                {
-                    name: t('review.boostStep.name'),
-                    desc: t('review.boostStep.desc'),
-                    render: (setting) => {
-                        setting.addText((text) => {
-                            // Blank means "work it out": a tenth of the daily
-                            // limit. A stored 0 is that same choice, but the
-                            // field shows nothing rather than a puzzling zero.
-                            text.inputEl.type = 'number';
-                            text.inputEl.min = '1';
-                            text.inputEl.max = '500';
-                            text.setPlaceholder(t('review.boostStep.auto'));
-                            text.setValue(this.plugin.settings.boostStep > 0
-                                ? String(this.plugin.settings.boostStep)
-                                : '');
-                            text.onChange(async (raw) => {
-                                const typed = raw.trim();
-                                const parsed = Number(typed);
-                                const next = typed === '' || !Number.isFinite(parsed) || parsed <= 0
-                                    ? 0
-                                    : Math.min(500, Math.round(parsed));
-                                if (this.plugin.settings.boostStep === next) return;
-                                this.plugin.settings.boostStep = next;
-                                await this.plugin.saveSettings();
-                            });
-                        });
-                    },
                 },
             ],
         };

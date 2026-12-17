@@ -20,7 +20,7 @@ export async function effectiveReviewLimit(plugin: FakeCardPlugin): Promise<numb
         : [];
     return dailyReviewLimit({
         base: plugin.settings.maxReviewsPerDay,
-        boost: plugin.reviewLimitBoost,
+        boost: finiteLimit(plugin.reviewLimitBoosts?.['all'], 0),
         adaptive: plugin.settings.adaptiveDailyLoad,
         yesterday: logs,
     });
@@ -31,11 +31,19 @@ interface DeckAllowance {
     deck: string;
     reviewBase: number;
     reviewCap: number;
+    /** Cap after this deck's own session boost, before the All-decks pool. */
+    reviewEffectiveCap: number;
     reviewSpent: number;
     baseReviewRemaining: number;
+    /** Reviews this deck was granted by its own boost and still has left. */
+    reviewExtraRemaining: number;
     newCap: number;
+    /** New-card cap after this deck's own session boost. */
+    newEffectiveCap: number;
     newSeen: number;
     baseNewRemaining: number;
+    /** New cards this deck was granted by its own boost and still has left. */
+    newExtraRemaining: number;
 }
 
 interface AllowancePlan {
@@ -64,9 +72,9 @@ function cardDeck(card: CardRecord): string {
 /**
  * Per-deck budgets shared by the review queue and the status bar.
  *
- * A deck with no override inherits the global new/review cap. "Study more
- * today" lives in one extra pool on top of the per-deck caps instead of being
- * multiplied by every deck.
+ * A deck with no override inherits the global new/review cap. Boosts added
+ * while reviewing a single deck belong to that deck only; a boost added in the
+ * All decks view is a shared extra pool for that view.
  */
 async function buildAllowancePlan(
     plugin: FakeCardPlugin,
@@ -94,6 +102,8 @@ async function buildAllowancePlan(
         ? (await plugin.reviews.forDay(yesterday)).filter((log) => !log.ahead)
         : [];
 
+    const reviewBoosts = plugin.reviewLimitBoosts ?? {};
+    const newBoosts = plugin.newLimitBoosts ?? {};
     const byDeck = new Map<string, DeckAllowance>();
     for (const deck of deckSet) {
         const override = overrides[deck] ?? {};
@@ -105,15 +115,29 @@ async function buildAllowancePlan(
             adaptive: settings.adaptiveDailyLoad,
             yesterday: yesterdayLogs,
         });
+        // 'all' is reserved for a boost added in the All decks view; real
+        // per-deck boosts live under the deck's own name.
+        const deckReviewBoost = deck === 'all' ? 0 : finiteLimit(reviewBoosts[deck], 0);
+        const deckNewBoost = deck === 'all' ? 0 : finiteLimit(newBoosts[deck], 0);
+        const reviewEffectiveCap = dailyReviewLimit({
+            base: reviewBase,
+            boost: deckReviewBoost,
+            adaptive: settings.adaptiveDailyLoad,
+            yesterday: yesterdayLogs,
+        });
         byDeck.set(deck, {
             deck,
             reviewBase,
             reviewCap,
+            reviewEffectiveCap,
             reviewSpent: 0,
             baseReviewRemaining: 0,
+            reviewExtraRemaining: 0,
             newCap,
+            newEffectiveCap: newCap + deckNewBoost,
             newSeen: 0,
             baseNewRemaining: 0,
+            newExtraRemaining: 0,
         });
     }
 
@@ -136,34 +160,33 @@ async function buildAllowancePlan(
         if (log.wasNew) entry.newSeen++;
     }
 
-    let totalReviewBaseLimit = 0;
-    let baseReviewRemainingSum = 0;
-    let totalNewCap = 0;
-    let baseNewRemainingSum = 0;
+    let totalReviewLimit = 0;
+    let scopedReviewRemainingSum = 0;
+    let totalNewLimit = 0;
+    let scopedNewRemainingSum = 0;
     let totalReviewSpent = 0;
     let totalNewSeen = 0;
     for (const entry of byDeck.values()) {
         entry.baseReviewRemaining = Math.max(0, entry.reviewCap - entry.reviewSpent);
+        entry.reviewExtraRemaining = Math.max(0, entry.reviewEffectiveCap - entry.reviewSpent)
+            - entry.baseReviewRemaining;
         entry.baseNewRemaining = Math.max(0, entry.newCap - entry.newSeen);
-        totalReviewBaseLimit += entry.reviewCap;
-        baseReviewRemainingSum += entry.baseReviewRemaining;
-        totalNewCap += entry.newCap;
-        baseNewRemainingSum += entry.baseNewRemaining;
+        entry.newExtraRemaining = Math.max(0, entry.newEffectiveCap - entry.newSeen)
+            - entry.baseNewRemaining;
+        totalReviewLimit += entry.reviewEffectiveCap;
+        scopedReviewRemainingSum += entry.baseReviewRemaining + entry.reviewExtraRemaining;
+        totalNewLimit += entry.newEffectiveCap;
+        scopedNewRemainingSum += entry.baseNewRemaining + entry.newExtraRemaining;
         totalReviewSpent += entry.reviewSpent;
         totalNewSeen += entry.newSeen;
     }
 
-    const boost = Math.max(0, plugin.reviewLimitBoost ?? 0);
-    const newBoost = Math.max(0, plugin.newLimitBoost ?? 0);
-    const totalReviewLimit = deckFilter === 'all'
-        ? totalReviewBaseLimit + boost
-        : dailyReviewLimit({
-            base: Math.max(0, [...byDeck.values()][0]?.reviewBase ?? 0),
-            boost,
-            adaptive: settings.adaptiveDailyLoad,
-            yesterday: yesterdayLogs,
-        });
-    const totalNewLimit = totalNewCap + newBoost;
+    // Boost added in the All decks view is a shared pool for that view only;
+    // it must not silently raise a single deck's limit.
+    const allReviewBoost = deckFilter === 'all' ? finiteLimit(reviewBoosts['all'], 0) : 0;
+    const allNewBoost = deckFilter === 'all' ? finiteLimit(newBoosts['all'], 0) : 0;
+    totalReviewLimit += allReviewBoost;
+    totalNewLimit += allNewBoost;
     const totalReviewRemaining = Math.max(0, totalReviewLimit - totalReviewSpent);
     const totalNewRemaining = Math.max(0, totalNewLimit - totalNewSeen);
 
@@ -175,8 +198,8 @@ async function buildAllowancePlan(
         totalNewLimit,
         totalNewSeen,
         totalNewRemaining,
-        reviewExtraPool: Math.max(0, totalReviewRemaining - baseReviewRemainingSum),
-        newExtraPool: Math.max(0, totalNewRemaining - baseNewRemainingSum),
+        reviewExtraPool: Math.max(0, totalReviewRemaining - scopedReviewRemainingSum),
+        newExtraPool: Math.max(0, totalNewRemaining - scopedNewRemainingSum),
     };
 }
 
@@ -231,7 +254,7 @@ async function loadScopedData(plugin: FakeCardPlugin, deckFilter: string): Promi
     if (plugin.settings.pauseNewWhenBacklogged) {
         for (const entry of plan.byDeck.values()) {
             const deckWaiting = waitingByDeck.get(entry.deck) ?? [];
-            if (deckWaiting.length > entry.reviewCap) pausedDecks.add(entry.deck);
+            if (deckWaiting.length > entry.reviewEffectiveCap) pausedDecks.add(entry.deck);
         }
     }
     const newPaused = [...pausedDecks].some((deck) =>
@@ -264,27 +287,29 @@ export async function buildQueueCounts(
     const data = await loadScopedData(plugin, deckFilter);
     const { waiting, waitingByDeck, availableNewByDeck, plan, pausedDecks } = data;
 
-    let baseDue = 0;
+    let scopedDue = 0;
     for (const entry of plan.byDeck.values()) {
         const deckWaiting = waitingByDeck.get(entry.deck) ?? [];
-        baseDue += Math.min(deckWaiting.length, entry.baseReviewRemaining);
+        const quota = entry.baseReviewRemaining + entry.reviewExtraRemaining;
+        scopedDue += Math.min(deckWaiting.length, quota);
     }
-    const extraDue = Math.min(waiting.length - baseDue, plan.reviewExtraPool);
-    const dueTotal = baseDue + extraDue;
+    const extraDue = Math.min(Math.max(0, waiting.length - scopedDue), plan.reviewExtraPool);
+    const dueTotal = scopedDue + extraDue;
     const learningWaiting = waiting.filter((card) => card.fsrs
         && (card.fsrs.state === State.Learning || card.fsrs.state === State.Relearning)).length;
     const learning = Math.min(dueTotal, learningWaiting);
 
-    let baseFresh = 0;
+    let scopedFresh = 0;
     let extraAvailable = 0;
     for (const entry of plan.byDeck.values()) {
         if (pausedDecks.has(entry.deck)) continue;
         const deckNew = availableNewByDeck.get(entry.deck) ?? [];
-        const take = Math.min(deckNew.length, entry.baseNewRemaining);
-        baseFresh += take;
+        const quota = entry.baseNewRemaining + entry.newExtraRemaining;
+        const take = Math.min(deckNew.length, quota);
+        scopedFresh += take;
         extraAvailable += deckNew.length - take;
     }
-    const fresh = baseFresh + Math.min(extraAvailable, plan.newExtraPool);
+    const fresh = scopedFresh + Math.min(extraAvailable, plan.newExtraPool);
 
     return {
         due: dueTotal - learning,
@@ -404,7 +429,8 @@ export async function buildReviewQueue(
     const due: CardRecord[] = [];
     for (const entry of plan.byDeck.values()) {
         const deckWaiting = waitingByDeck.get(entry.deck) ?? [];
-        due.push(...selectDeckDue(deckWaiting, entry.baseReviewRemaining, recovery, now));
+        const quota = entry.baseReviewRemaining + entry.reviewExtraRemaining;
+        due.push(...selectDeckDue(deckWaiting, quota, recovery, now));
     }
     if (plan.reviewExtraPool > 0 && due.length < waiting.length) {
         const selectedIds = new Set(due.map((card) => card.id));
@@ -417,7 +443,8 @@ export async function buildReviewQueue(
     for (const entry of plan.byDeck.values()) {
         if (pausedDecks.has(entry.deck)) continue;
         const deckNew = availableNewByDeck.get(entry.deck) ?? [];
-        fresh.push(...deckNew.slice(0, Math.min(deckNew.length, entry.baseNewRemaining)));
+        const quota = entry.baseNewRemaining + entry.newExtraRemaining;
+        fresh.push(...deckNew.slice(0, Math.min(deckNew.length, quota)));
     }
     if (plan.newExtraPool > 0) {
         const selectedIds = new Set(fresh.map((card) => card.id));

@@ -1070,6 +1070,7 @@ export class ReviewView extends ItemView {
     /** The finish page's state: the page itself lives in `reviewDone`. */
     private renderDone(container: HTMLElement): void {
         this.donePage.render(container, {
+            deck: this.deckFilter,
             emptyQueue: this.cards.length === 0,
             total: this.total,
             backlog: this.backlog,

@@ -1,69 +1,53 @@
-# 1.0.97
+# 1.0.98
 
 ## 中文
 
-这一版重做了笔记里的卡片角标和来源定位：所有类型的卡片都能在笔记中看到角标，点击后打开只读卡片预览，不再进入评分流程；原文改动、移动或删除也有更可靠的定位与提示。
+这一版改进了复习完成页的「加复习 / 加新卡」：不再预设固定数量，改为弹窗由你输入要加几张，并且加出的额度只属于当前牌组，不会串到其他牌组。
 
-- **笔记角标覆盖全部卡片类型**：
-  - 问答卡、挖空卡、思维导图卡和图片卡都会在原文对应段落显示 📇 角标；
-  - 同一段落生成的多张卡片合并显示为 `📇 N`；
-  - 图片卡的角标贴在图片区块右上角；
-  - 原文位置移动或轻微改动后，角标仍会跟随对应段落；
-  - 修复长笔记在阅读模式下滚动后角标不显示的问题，并避免来回滚动产生重复角标；
-- **思维导图角标更准确**：
-  - 导图角标固定落在导图的根标题行（通常是章节标题），不再误标到内层列表或其他题目上；
-  - 同一来源的多个导图分组按分组顺序排列，只读预览标题会显示「思维导图 · 第 N 组」；
-- **点击角标打开只读卡片预览**：
-  - 使用复习卡片相同的渲染方式，可点击「显示答案」；
-  - 只读预览没有评分、编辑、暂停牌组等会改变进度的操作；
-  - 同一段落有多张卡片时可用 `‹ 1 / N ›` 前后切换；
-  - 提供「在原文打开」按钮，直接跳回来源笔记；
-- **来源跳转与删除提示**：
-  - 「在原文打开」在原文内容移动或轻微修改后仍能近似定位，并显式把光标和滚动位置移到对应行；
-  - 卡片被删除时提示「卡片找不到了，可能已被删除。」；
-  - 来源笔记被删除时提示「来源笔记找不到了，可能已被删除。」；
-  - 来源段落找不到时提示「来源段落找不到了，笔记可能已被修改或删除。」，不再误跳到相似段落；
-- **设置文案**：
-  - 更新「笔记里的卡片角标」说明，明确点击角标是只读预览。
+- **手动输入要加的张数**：
+  - 复习完成页的按钮改为「加复习（还剩 N 张）」和「加新卡」；
+  - 点击后弹出输入框，默认空白，只显示可输入范围提示（如 `1 到 3`）；
+  - 输入空白、小数、0 或超过可用数量都会被拦截，并提示「请输入 1 到 max 之间的整数」；
+  - 确认后按输入张数立即加入当前牌组的队列，只影响本次会话，不会修改每日上限设置；
+- **加额按牌组隔离**：
+  - 完成页顶部显示当前牌组（如「牌组：ZZN」或「牌组：全部牌组」）；
+  - 在某个牌组里点「加复习 / 加新卡」，临时增加的新卡或到期复习额度只对该牌组生效，不串到其他牌组；
+  - 「全部牌组」使用独立的共享额度池，不会影响单独进入某个牌组时的上限；
+- **设置调整**：
+  - 移除「加复习 / 加新卡」的默认数量设置项，弹窗始终由你自己输入；
+  - 旧版本保存的默认数量数据会在加载时自动清理；
+  - 更新「每天复习上限」的说明文案。
 
 **请测试**
 
-1. 在已有问答、挖空、思维导图和图片卡的笔记中打开阅读模式，向下滚动到各张卡片对应段落，确认都出现 📇 角标；来回滚动确认不会重复出现；
-2. 找到同一段落生成多张卡片的 `📇 N` 角标，点击打开只读预览，确认可以前后切换、显示答案，且没有评分按钮；
-3. 打开一张思维导图卡，确认角标在标题/根节点所在行，预览标题显示当前分组编号，翻页能看到不同分组；
-4. 点击只读预览中的「在原文打开」，确认光标和滚动位置落在对应来源行；
-5. 在测试库中移动或轻微修改对应原文段落，确认角标仍跟随且能近似跳转；删除来源段落、来源笔记或卡片后再点击，确认出现对应提示而非误跳。
+1. 把某个牌组的新卡或复习上限设为 0（或在当天完成全部到期卡后），打开复习完成页，确认能看到当前牌组；
+2. 点击「加复习」或「加新卡」，确认输入框初始为空且显示范围提示；留空或输入超过剩余数量，确认提示错误且弹窗不关闭；
+3. 输入一个有效张数并添加，确认只加入当前牌组的相应数量卡片；
+4. 切换到另一个牌组，确认上一步加的额度不会出现在这个牌组；再切回「全部牌组」，确认共享额度池符合预期；
+5. 打开设置页，确认已没有「加复习 / 加新卡默认数量」这一项。
 
 ## English
 
-This release reworks note card badges and source location: every card type now shows a badge in notes, clicking a badge opens a read-only card preview without entering review, and edited, moved or deleted source blocks have more reliable matching and clear notices.
+This release improves the "Add reviews" and "Add new cards" actions on the review completion screen: instead of a preset count, a dialog now asks you to type how many cards to add, and the extra allowance stays with the current deck instead of leaking to other decks.
 
-- **Note badges now cover every card type**:
-  - Q&A, cloze, mind map and image cards all show the 📇 badge on the block they were created from;
-  - several cards from the same block are grouped as `📇 N`;
-  - image badges sit at the top-right of the image block;
-  - badges keep following their block after the note is moved or lightly edited;
-  - fixed badges not appearing after scrolling long notes in reading mode, and prevented duplicate badges while scrolling back and forth;
-- **More accurate mind map badges**:
-  - mind map badges are anchored to the map's root/title line (usually its section heading) and no longer land on inner list items or another question;
-  - groups from the same map are ordered by group number, and the read-only preview title shows "Mind map · group N";
-- **Read-only card preview from badges**:
-  - uses the same card renderer as review with a Show answer button;
-  - no rating, edit or deck actions that could change the schedule;
-  - when a block has several cards, step through them with `‹ 1 / N ›`;
-  - an Open at source button jumps back to the source note;
-- **Source jumping and missing-source notices**:
-  - Open at source locates lightly edited or moved blocks approximately and explicitly moves the cursor and scroll position to the matching line;
-  - deleted cards show "Card not found - it may have been deleted.";
-  - deleted source notes show "Source note not found - it may have been deleted.";
-  - missing source blocks show "Source block not found - the note may have been edited or deleted." instead of jumping to a similar block;
-- **Setting text**:
-  - the card badge setting description now makes it clear that clicking a badge opens a read-only preview.
+- **Type the number yourself**:
+  - the completion-screen buttons now read "Add reviews (N left)" and "Add new cards";
+  - clicking one opens a dialog with an empty input and a range hint (for example `1 to 3`);
+  - blank, decimal, zero or over-limit input is rejected with a message showing the allowed range;
+  - confirming adds the entered number of cards to the current deck for this session only and never changes your daily limits;
+- **Per-deck allowances**:
+  - the completion screen now shows the current deck (for example "Deck: ZZN" or "Deck: All decks");
+  - adding reviews or new cards for one deck only affects that deck and never leaks into other decks;
+  - "All decks" has its own shared allowance pool that stays separate from single-deck reviews;
+- **Settings cleanup**:
+  - removed the default amount setting for add reviews / add new cards; the dialog always starts empty;
+  - old saved values of that setting are cleared on load;
+  - updated the wording for the daily review limit setting.
 
 **Please test**
 
-1. Open a note containing Q&A, cloze, mind map and image cards in reading mode, scroll to each card's source block and confirm a 📇 badge appears; scroll back and forth and confirm no duplicates;
-2. Find a `📇 N` badge for a block with several cards, open the read-only preview and confirm previous/next, Show answer and that there are no rating buttons;
-3. Open a mind map card, confirm the badge is on the title/root line, the preview title shows the current group number, and paging shows different groups;
-4. Click Open at source in the read-only preview and confirm the cursor and scroll position land on the source line;
-5. In the test vault, move or lightly edit the source block and confirm the badge follows and source jumping still works; delete the source block, source note or card and confirm the corresponding notice appears instead of jumping elsewhere.
+1. Set a deck's new-card or review limit to 0 (or finish all due cards for the day), open the review completion screen and confirm the current deck is shown;
+2. Click "Add reviews" or "Add new cards" and confirm the input starts empty with a range hint; submit blank or an over-limit value and confirm an error appears without closing the dialog;
+3. Enter a valid number and confirm only that many cards from the current deck are added;
+4. Switch to another deck and confirm the allowance added above does not apply there; then switch to "All decks" and confirm the shared pool works as expected;
+5. Open Settings and confirm the default amount item for add reviews / add new cards is gone.
