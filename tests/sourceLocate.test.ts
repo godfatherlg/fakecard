@@ -7,6 +7,7 @@ import {
     scoreNormalizedMatch,
     sourceAnchorCandidates,
     sourceBadgeCandidates,
+    sourceBadgeContinuationCandidates,
 } from '../src/sourceLocate';
 
 function card(partial: Partial<CardRecord> & Pick<CardRecord, 'type'>): CardRecord {
@@ -170,6 +171,39 @@ describe('approximate source line resolution', () => {
         expect(anchors).toContain('根节点');
         expect(anchors).not.toContain('子节点awith甲');
         expect(anchors).not.toContain('子节点bwith乙');
+        expect(sourceBadgeContinuationCandidates(map)[0]).toBe('子节点awith甲');
+    });
+
+    it('keeps a cloze selection heading and the content right below it as contiguous anchors', () => {
+        const cloze = card({
+            type: 'cloze',
+            front: '### 马工程版学生观\n因为[___]',
+            back: '### 马工程版学生观\n因为通常的棘突偏左',
+            clozeText: '### 马工程版学生观\n因为{{c1::通常}}的棘突偏左',
+            clozeGroup: 1,
+            source: {
+                path: 'note.md',
+                snapshot: '### 马工程版学生观\n因为==通常==的棘突偏左',
+            },
+        });
+        expect(sourceBadgeCandidates(cloze)[0]).toBe('马工程版学生观');
+        expect(sourceBadgeContinuationCandidates(cloze)[0]).toBe('因为通常的棘突偏左');
+    });
+
+    it('does not create continuation anchors for Q&A or image cards', () => {
+        const qa = card({
+            type: 'qa',
+            front: '问题',
+            back: '答案\n第二行',
+            source: { path: 'note.md', snapshot: '问题\n第二行' },
+        });
+        const image = card({
+            type: 'image',
+            image: { path: 'fakecard/images/photo.png', groups: [] },
+            source: { path: 'note.md', snapshot: 'photo.png\n第二行' },
+        });
+        expect(sourceBadgeContinuationCandidates(qa)).toEqual([]);
+        expect(sourceBadgeContinuationCandidates(image)).toEqual([]);
     });
 
     it('does not treat a short title inside a long paragraph as a close match', () => {

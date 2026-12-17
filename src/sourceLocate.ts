@@ -173,10 +173,9 @@ function firstMeaningfulLine(text: string | undefined): string | undefined {
 }
 
 /**
- * Anchors for the reading-view badge: at most one line per source field, plus
- * the map's root/title line only. A map's outline repeats many child lines;
- * matching all of them would place the badge on an arbitrary inner item (or
- * on another block that happens to contain one of those lines).
+ * Anchors for the reading-view badge: at most one line per source field.
+ * For a map that is its root/title line, for a cloze the first line of its
+ * text. Only QA cards use source.heading as a strict heading anchor.
  */
 export function sourceBadgeCandidates(card: CardRecord): string[] {
     const out: string[] = [];
@@ -207,6 +206,48 @@ export function sourceBadgeCandidates(card: CardRecord): string[] {
     }
     addFirst(card.front);
     addFirst(card.back);
+    return out;
+}
+
+/**
+ * Continuation lines for map/cloze badges when the card's first line is a
+ * title or root node that is not itself in the note (a mind map's root title
+ * is often written by hand, and a cloze selection can start with its section
+ * heading). Only the line right after the first is used, so an edited outline
+ * still resolves to the start of its contiguous selection instead of jumping
+ * to an arbitrary inner item later in the block.
+ */
+export function sourceBadgeContinuationCandidates(card: CardRecord): string[] {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    if (card.type !== 'map' && card.type !== 'cloze') return out;
+    const addSecond = (text: string | undefined): void => {
+        if (!text) return;
+        const lines = text.split(/\r?\n/);
+        let seenFirst = false;
+        for (const line of lines) {
+            const normalized = normalizeSourceLine(line);
+            if (!normalized) continue;
+            if (!seenFirst) {
+                seenFirst = true;
+                continue;
+            }
+            if (seen.has(normalized)) return;
+            seen.add(normalized);
+            out.push(normalized);
+            return;
+        }
+    };
+
+    if (card.type === 'map') {
+        addSecond(card.mapText);
+        addSecond(card.front);
+        addSecond(card.source.snapshot);
+        return out;
+    }
+    if (card.clozeText) addSecond(card.clozeText);
+    addSecond(card.source.snapshot);
+    addSecond(card.back);
     return out;
 }
 
@@ -367,6 +408,36 @@ function bestBlockMatch(
     return bestTarget ? { target: bestTarget, score: bestScore } : null;
 }
 
+const DOCUMENT_POSITION_FOLLOWING = 4;
+
+function isBefore(a: HTMLElement, b: HTMLElement): boolean {
+    return (a.compareDocumentPosition(b) & DOCUMENT_POSITION_FOLLOWING) !== 0;
+}
+
+/**
+ * If `target` is the first content right under a heading, return that heading
+ * so the badge sits after the title line. The heading must directly precede
+ * the target: any other block of text in between means the selection was not
+ * heading + content together.
+ */
+function findContiguousHeadingAbove(blocks: HTMLElement[], target: HTMLElement): HTMLElement | null {
+    const headings = blocks.filter((block) => /^H[1-6]$/.test(block.tagName));
+    for (let index = headings.length - 1; index >= 0; index--) {
+        const heading = headings[index];
+        if (!isBefore(heading, target)) continue;
+        const hasIntervening = blocks.some((block) => {
+            if (block === heading || block === target) return false;
+            if (!isBefore(heading, block) || !isBefore(block, target)) return false;
+            // A list item/parent wrapping the target is part of the same block,
+            // not content sitting between the heading and the target.
+            if (heading.contains(block) || block.contains(target) || target.contains(block)) return false;
+            return normalizedBlockText(block).length > 0;
+        });
+        return hasIntervening ? null : heading;
+    }
+    return null;
+}
+
 function findTargetIn(
     container: HTMLElement,
     blocks: HTMLElement[],
@@ -374,8 +445,8 @@ function findTargetIn(
 ): HTMLElement | null {
     if (card.type === 'image' && card.image?.path) return findImageTarget(container, card.image.path);
 
-    // A Q&A card created from a marked heading is anchored to the heading;
-    // do not also mark its answer paragraph if the heading is gone.
+    // Only a Q&A card created from a marked heading is anchored to the
+    // heading; do not also mark its answer paragraph if the heading is gone.
     if (card.type === 'qa' && card.source.heading) {
         const heading = normalizeSourceLine(card.source.heading);
         if (heading) {
@@ -385,19 +456,21 @@ function findTargetIn(
     }
 
     const candidates = sourceBadgeCandidates(card);
-    if (candidates.length === 0) return null;
+    const primary = candidates.length > 0 ? bestBlockMatch(blocks, candidates) : null;
+    if (primary) return primary.target;
 
-    if (card.type === 'map') {
-        // The map lives on its root/title line (usually the section heading).
-        // Prefer a heading; otherwise require a whole-block match, never an
-        // arbitrary inner list item that just shares a line with the outline.
-        const headings = blocks.filter((block) => /^H[1-6]$/.test(block.tagName));
-        const headingMatch = bestBlockMatch(headings, candidates);
-        if (headingMatch) return headingMatch.target;
-        return bestBlockMatch(blocks, candidates, { allowSubstring: false })?.target ?? null;
+    // Maps and cloze cards are made from a contiguous selection, so if their
+    // first line is a hand-written root/title or an edited heading, locate the
+    // section by the content directly below it. When a heading sits right
+    // above that content, mark the heading line; otherwise mark the content.
+    if (card.type === 'map' || card.type === 'cloze') {
+        const continuation = bestBlockMatch(blocks, sourceBadgeContinuationCandidates(card));
+        if (continuation) {
+            return findContiguousHeadingAbove(blocks, continuation.target) ?? continuation.target;
+        }
     }
 
-    return bestBlockMatch(blocks, candidates)?.target ?? null;
+    return null;
 }
 
 export interface SourceTargetGroup {
