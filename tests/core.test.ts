@@ -415,6 +415,38 @@ describe('child score', () => {
             { rating: 1, wasNew: true, at: first, slowPoints: 0.5 },
         ], 2, true)).toBe(0);
     });
+
+    it('scores only the last review while a new card learning flow spans days', () => {
+        const first = new Date(2026, 11, 15, 23, 50).toISOString();
+        const sameNight = new Date(2026, 11, 15, 23, 51).toISOString();
+        const nextDay = new Date(2026, 11, 16, 0, 5).toISOString();
+
+        // First wasNew review and earlier follow-ups are collapsed to the last Hard.
+        expect(childFailingScore([
+            { rating: 2, wasNew: false, at: nextDay },
+            { rating: 2, wasNew: false, at: sameNight },
+            { rating: 2, wasNew: true, at: first },
+        ], 2, true, true)).toBe(1);
+
+        // A flowing Again keeps its configured weight and slow points.
+        expect(childFailingScore([
+            { rating: 1, wasNew: false, at: nextDay, slowPoints: 0.5 },
+            { rating: 2, wasNew: false, at: sameNight },
+            { rating: 2, wasNew: true, at: first },
+        ], 2, true, true)).toBe(2.5);
+
+        // A Good at the end of the flow ends the failing run.
+        expect(childFailingScore([
+            { rating: 3, wasNew: false, at: nextDay },
+            { rating: 2, wasNew: false, at: sameNight },
+            { rating: 2, wasNew: true, at: first },
+        ], 2, true, true)).toBe(0);
+
+        // The first review alone still never counts.
+        expect(childFailingScore([
+            { rating: 2, wasNew: true, at: first },
+        ], 2, true, true)).toBe(0);
+    });
 });
 
 describe('search', () => {

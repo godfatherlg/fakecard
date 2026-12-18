@@ -1,4 +1,5 @@
 import { App, Menu, Modal, Notice } from 'obsidian';
+import { State } from 'ts-fsrs';
 
 import type { CardRecord } from './card';
 import { ChildCardPromptModal } from './childPrompt';
@@ -59,10 +60,14 @@ export class ReviewChildCards {
             const raw = log.slowPoints ?? (log.slow ? 1 : 0);
             return { ...log, slowPoints: Math.min(raw, slowCap) };
         });
+        const learningFlowActive = this.plugin.settings.learningStepsEnabled
+            && card.fsrs?.state === State.Learning
+            && card.lstep !== undefined;
         return childFailingScore(
             bounded,
             this.plugin.settings.childAgainScore,
             this.plugin.settings.learningStepsEnabled,
+            learningFlowActive,
         );
     }
 

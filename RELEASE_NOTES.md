@@ -1,45 +1,37 @@
-# 1.0.99
+# 1.0.100
 
 ## 中文
 
-这一版改进了思维导图卡和挖空卡的来源角标：基于连续选取的内容定位来源，不再要求必须匹配到标题行。
+这一版只调整了子卡失败计分：开启新卡学习步骤（例如 `1m 10m`）后，同一段学习流程即使跨天也只保留最后一次评分，不再按自然日重复累计。
 
-- **导图 / 挖空卡不再限定标题匹配**：
-  - 思维导图卡、挖空卡按卡片内容匹配原文中的任意内容块，不再要求目标必须是标题；
-  - 只有问答卡保留按标记标题锚定的规则，避免标记到答案段落；
-  - 导图根标题与原文标题不完全一致时（例如原文标题多了 `𒋙PDF大纲·` 前缀）也能正常显示角标；
-- **连续来源回退**：
-  - 如果导图根标题或挖空卡首行在原文中找不到，会用紧接着的下一行内容去定位；
-  - 如果该内容上方紧邻一行标题，角标加在标题行末尾；
-  - 如果上方没有标题，角标加在第一行内容所在块末尾；
-  - 挖空卡首行是标题、或标题文字与原文不一致时，同样能按连续内容定位并挂到原文标题行。
+- 新卡第一次评分仍然不计入子卡失败分；
+- 新卡仍在自定义学习流程中时，同一流程跨天也只按最后一条跟进评分计算：
+  - 最后是 Hard：记 1 分，加上该次评分的超时分；
+  - 最后是 Again：保留设置里的 Again 权重，加上该次评分的超时分；
+  - 最后是 Good / Easy：按通过结束失败累计；
+- 卡片毕业后再进入正常复习，失败仍按原规则逐条累计；
+- 调度、学习步骤间隔、队列等其他逻辑保持不变。
 
 **请测试**
 
-1. 打开 `c_1797264490874_lkir89` 对应的笔记 `2027教资/科一基础/科一500练/02科一学生观.md` 的阅读模式，确认 `马工程版学生观` 导图卡的角标显示在 `### 𒋙PDF大纲·马工程版学生观` 标题行末尾；
-2. 打开没有标题、仅有列表内容的思维导图卡，确认角标显示在第一行列表内容末尾；
-3. 打开首行是标题的挖空卡，确认角标显示在标题行末尾；若首行标题与原文不一致，确认仍能通过下一行内容定位并把角标显示在原文标题行末尾；
-4. 打开问答卡，确认标记标题类的问答卡仍然只标在标题行；
-5. 分别用导图卡、挖空卡的「在原文打开」，确认仍能定位到对应段落。
+1. 用 `1m 10m` 学习步骤的新卡：第一次评 Hard 后关闭，第二天卡片仍处于学习中再评 Hard，确认子卡失败分只算最后一次 Hard，不会把两天叠加；
+2. 若流程最后一条评 Again，确认仍按设置的 Again 权重计分；
+3. 若流程最后一条评 Good，确认失败累计清零；卡片毕业后继续出现复习失败时，正常逐条累计。
 
 ## English
 
-This release improves source badges for mind map and cloze cards: source lookup is based on the contiguous selected content and no longer requires matching a heading line.
+This release only changes the child-card failing score: with new-card learning steps (for example `1m 10m`), a single learning flow is scored by its last follow-up rating even when the flow spans multiple days, instead of accumulating once per local day.
 
-- **Mind map / cloze cards no longer restricted to heading matches**:
-  - mind map and cloze cards match any content block in the note, not only headings;
-  - only Q&A cards keep the marked-heading anchor rule so they never land on an answer paragraph;
-  - mind map root titles that differ from the note heading (for example when the note title has a `𒋙PDF大纲·` prefix) now get their badge;
-- **Contiguous-source fallback**:
-  - if a mind map's root title or a cloze card's first line is missing from the note, the next content line is used to locate the source;
-  - when that content has a heading directly above it, the badge is placed at the end of the heading line;
-  - otherwise the badge is placed at the end of the content block;
-  - cloze cards whose first line is a heading, or whose heading text was edited, also locate the source through the following contiguous content and attach the badge to the heading line.
+- The first rating of a new card still never counts towards the child-card failing score;
+- While the new card is still inside its custom learning flow, the whole flow counts only its latest follow-up rating, even across days:
+  - ending on Hard adds 1 point plus that review's slow points;
+  - ending on Again keeps the configured Again weight plus that review's slow points;
+  - ending on Good / Easy ends the failing run;
+- After the card graduates and returns to normal reviews, failures accumulate one by one as before;
+- Scheduling, learning-step intervals, queues and other logic are unchanged.
 
 **Please test**
 
-1. Open its source note `2027教资/科一基础/科一500练/02科一学生观.md` in reading mode and confirm the `马工程版学生观` map card's badge appears at the end of the `### 𒋙PDF大纲·马工程版学生观` heading line;
-2. Open a mind map card with no heading and only list content, and confirm the badge appears at the end of the first list line;
-3. Open a cloze card whose first line is a heading and confirm the badge appears at the end of the heading; if that heading differs from the note, confirm the next content line still locates the source and places the badge on the note heading line;
-4. Open Q&A cards and confirm marked-heading Q&A cards still place their badge only on the heading line;
-5. Use "Open in note" on mind map and cloze cards and confirm it still jumps to the corresponding section.
+1. With a new card using `1m 10m` steps: rate it Hard once and close the app, then rate it Hard again the next day while it is still in learning; confirm the child-card failing score counts only the final Hard instead of adding both days;
+2. If the flow ends on Again, confirm it still uses the configured Again weight;
+3. If the flow ends on Good, confirm the failing score clears; after graduation, confirm normal review failures accumulate as before.

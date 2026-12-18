@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.99';
+export const WHATS_NEW_VERSION = '1.0.100';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Mind map and cloze source badges no longer require matching a heading line: they match the card\'s content anywhere in the note, and only Q&A cards keep the heading anchor rule.',
-        zh: '思维导图和挖空卡的来源角标不再要求必须命中标题行：会按卡片内容在原文中匹配任意内容块，只有问答卡保留标题锚定规则。',
-    },
-    {
-        en: 'If a mind map\'s root title or a cloze card\'s first line is not found in the note, the badge now locates the source using the next contiguous content line. When that content sits directly under a heading, the badge is placed after the heading line; otherwise it is placed on the content block itself. This covers mind map root titles that differ from the note heading (for example with a prefix) and edited cloze headings.',
-        zh: '当导图根标题或挖空卡首行在原文中找不到时，角标会用紧接着的下一行连续内容定位来源：如果该内容上方紧邻标题行，角标就加在标题行末尾；否则加在内容块末尾。导图根标题与原文标题不完全一致（例如原文标题多了前缀）、挖空卡首行标题被改动等情况都能正确显示。',
+        en: 'Child-card failing scores now treat a new card\'s custom learning flow as one unit even when it spans several days: only the last follow-up rating of that flow is scored. The first review still never counts, Again keeps its configured weight, Good/Easy ends the failing run, and normal review failures after graduation count as before. Scheduling and learning-step intervals are unchanged.',
+        zh: '子卡失败计分现在会把新卡的自定义学习流程当作一个整体，即使流程跨天也只按最后一条跟进评分计算：首次评分仍不计分，Again 保留设置的权重，Good/Easy 结束失败累计；学习流程结束后的正常复习失败仍按原规则累计。调度和学习步骤间隔未改变。',
     },
 ];
 

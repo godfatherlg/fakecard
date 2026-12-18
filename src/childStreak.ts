@@ -91,21 +91,33 @@ export function childScore(
 /**
  * The failing score used for the child-card prompt.
  *
- * The first review of a new card is never counted. When learning steps
- * (1m/10m) bring the same new card back several times on its first local day,
- * that first day still contributes at most one entry: the newest follow-up
- * review of that day. Later days count normally. If learning steps are off,
- * the first day contains only the `wasNew` review and contributes nothing.
+ * The first review of a new card is never counted. While the card is still
+ * inside its new-card learning steps, every follow-up review belongs to the
+ * same learning flow, even when the flow spans several local days (for
+ * example a 1m/10m step resumed the next day). That flow contributes only
+ * its latest follow-up review: Hard counts 1, Again keeps its configured
+ * weight, and Good/Easy ends the failing run. Once the card graduates, later
+ * review failures count normally again.
+ *
+ * For a card that is no longer in that flow, the legacy rule still applies:
+ * the first local day contributes at most the newest follow-up review, and
+ * later days count normally. If learning steps are off, the first review is
+ * counted normally too.
  */
 export function childFailingScore(
     logs: readonly ScoredReview[],
     againScore = 2,
     learningStepsEnabled = true,
+    learningFlowActive = false,
 ): number {
     // Without learning steps a new card only appears once on its first day;
     // count that review normally. The slow-answer cap still keeps one slow
     // failure from reaching the child threshold by itself.
     if (!learningStepsEnabled) return childScore(logs, againScore);
+    if (learningFlowActive) {
+        const latest = logs.find((log) => !log.wasNew);
+        return latest ? childScore([latest], againScore) : 0;
+    }
     const firstNew = logs.find((log) => log.wasNew);
     const firstDay = firstNew ? localDay(firstNew.at) : null;
     let keptFirstDayReview = false;
