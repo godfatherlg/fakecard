@@ -64,6 +64,17 @@ export function slowPointsPerStep(settings: FakeCardSettings): number {
 export const MAX_SLOW_STEPS_PER_REVIEW = 2;
 
 /**
+ * Ratio at which the clock display freezes.
+ *
+ * It has to wait for the last scoreable slow step, otherwise the badge stops
+ * at the first step (+0.5 by default) and never shows the second (+1) even
+ * though the rating still records it.
+ */
+export function slowStopRatio(settings: FakeCardSettings): number {
+    return Math.max(1.5, 1 + slowStep(settings) * MAX_SLOW_STEPS_PER_REVIEW);
+}
+
+/**
  * Failing points a recall at `ratio` times the budget has earned.
  *
  * One step is `answerTimeSlowStep` budgets past the first: with the defaults

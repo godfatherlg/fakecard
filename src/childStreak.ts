@@ -103,25 +103,36 @@ export function childScore(
  * the first local day contributes at most the newest follow-up review, and
  * later days count normally. If learning steps are off, the first review is
  * counted normally too.
+ *
+ * `resetAt` is a per-card manual cutoff: reviews at or before it are ignored,
+ * so "reset the failing score" starts a fresh count without touching history.
  */
 export function childFailingScore(
     logs: readonly ScoredReview[],
     againScore = 2,
     learningStepsEnabled = true,
     learningFlowActive = false,
+    resetAt?: string,
 ): number {
+    const resetTime = resetAt ? Date.parse(resetAt) : NaN;
+    const recent = Number.isFinite(resetTime)
+        ? logs.filter((log) => {
+            const at = log.at ? Date.parse(log.at) : NaN;
+            return Number.isFinite(at) && at > resetTime;
+        })
+        : logs;
     // Without learning steps a new card only appears once on its first day;
     // count that review normally. The slow-answer cap still keeps one slow
     // failure from reaching the child threshold by itself.
-    if (!learningStepsEnabled) return childScore(logs, againScore);
+    if (!learningStepsEnabled) return childScore(recent, againScore);
     if (learningFlowActive) {
-        const latest = logs.find((log) => !log.wasNew);
+        const latest = recent.find((log) => !log.wasNew);
         return latest ? childScore([latest], againScore) : 0;
     }
-    const firstNew = logs.find((log) => log.wasNew);
+    const firstNew = recent.find((log) => log.wasNew);
     const firstDay = firstNew ? localDay(firstNew.at) : null;
     let keptFirstDayReview = false;
-    const counted = logs.filter((log) => {
+    const counted = recent.filter((log) => {
         if (log.wasNew) return false;
         if (!firstDay || localDay(log.at) !== firstDay) return true;
         if (keptFirstDayReview) return false;

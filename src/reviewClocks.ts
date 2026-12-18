@@ -3,7 +3,7 @@ import { setIcon } from 'obsidian';
 import type { AnswerTimeBreakdown } from './answerTime';
 import type { CardRecord } from './card';
 import { tt, ttf } from './i18n';
-import { assistedBudgetSeconds, formatClock, pointsForRatio, recallBudget, slowStep } from './reviewClock';
+import { assistedBudgetSeconds, formatClock, pointsForRatio, recallBudget, slowStopRatio } from './reviewClock';
 import { setFakecardTooltip } from './ui';
 import type FakeCardPlugin from '../main';
 
@@ -392,7 +392,7 @@ export class ReviewClocks {
         let frozen = false;
         let lastBudget = Math.max(1, budgetForDisplay());
         if (stopWhenRevealed) this.questionStartedAt = startedAt;
-        const stopAt = Math.max(1.5, 1 + slowStep(this.plugin.settings));
+        const stopAt = slowStopRatio(this.plugin.settings);
 
         const tick = (): void => {
             // A repaint replaces the pill; this closure belongs to the old one.

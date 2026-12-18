@@ -8,9 +8,13 @@ import { clozeGroups } from './cloze';
 import { ImagePanelModal } from './imagePanel';
 import { joinQa, splitQa } from './qaDoc';
 import { MAX_SLOW_STEPS_PER_REVIEW, slowPointsPerStep } from './reviewClock';
-import { tt } from './i18n';
+import { tt, ttf } from './i18n';
 import { setFakecardTooltip } from './ui';
 import type FakeCardPlugin from '../main';
+
+function formatFailingScore(score: number): string {
+    return String(Math.round(score * 100) / 100);
+}
 
 /**
  * The child-card flow: turning a card that keeps failing into a simpler
@@ -68,17 +72,49 @@ export class ReviewChildCards {
             this.plugin.settings.childAgainScore,
             this.plugin.settings.learningStepsEnabled,
             learningFlowActive,
+            card.childScoreResetAt,
         );
     }
 
-    /** Colour the button once the card has failed often enough to deserve one. */
+    /**
+     * Colour the button once the card has failed often enough to deserve one.
+     * The highlight and score badge are kept on every later showing until the
+     * score falls below the threshold or is manually reset.
+     */
     async markArmed(button: HTMLButtonElement, card: CardRecord): Promise<void> {
         const target = Math.max(1, this.plugin.settings.childHardStreak);
         const score = await this.failingScore(card);
-        if (score < target || !button.isConnected) return;
+        if (!button.isConnected) return;
+
+        if (score < target) {
+            button.removeClass('is-armed');
+            button.querySelector('.fakecard-child-score-badge')?.remove();
+            setFakecardTooltip(button, tt('Pause this card and study it through a simpler stand-in'));
+            return;
+        }
 
         button.addClass('is-armed');
-        setFakecardTooltip(button, tt('This card keeps failing - build a child card now'));
+        let badge = button.querySelector<HTMLElement>('.fakecard-child-score-badge');
+        if (!badge) badge = button.createSpan({ cls: 'fakecard-child-score-badge' });
+        badge.setText(`${formatFailingScore(score)}/${target}`);
+        setFakecardTooltip(button, ttf(
+            'Failing score: {score} / {target} - click to build a child card or reset',
+            { score: formatFailingScore(score), target },
+        ));
+    }
+
+    /** Start counting this card's failing score over from the current moment. */
+    async resetScore(card: CardRecord): Promise<boolean> {
+        const previous = card.childScoreResetAt;
+        card.childScoreResetAt = new Date().toISOString();
+        const saved = await this.plugin.store.save(card);
+        if (saved) {
+            new Notice(tt('Failing score reset - counting starts over.'));
+            return true;
+        }
+        if (previous === undefined) delete card.childScoreResetAt;
+        else card.childScoreResetAt = previous;
+        return false;
     }
 
     /** Failing score before a rating, used to detect a fresh threshold crossing. */
@@ -129,6 +165,12 @@ export class ReviewChildCards {
                 finish(false);
             },
             true,
+            () => {
+                void this.resetScore(parent).finally(() => {
+                    this.finishBusy();
+                    finish(false);
+                });
+            },
         ).open();
         return true;
     }
@@ -141,12 +183,14 @@ export class ReviewChildCards {
     async request(parent: CardRecord, event: MouseEvent): Promise<void> {
         if (!this.plugin.settings.childCardsEnabled) return;
         this.setBusy(true);
+        const current = event.currentTarget as Element | null;
+        const button = current?.instanceOf(HTMLButtonElement) ? current : null;
         const at = { x: event.clientX, y: event.clientY };
         const target = Math.max(1, this.plugin.settings.childHardStreak);
         const score = await this.failingScore(parent);
 
         if (score >= target) {
-            this.chooseType(parent, at);
+            this.chooseType(parent, at, undefined, button);
             return;
         }
 
@@ -172,6 +216,7 @@ export class ReviewChildCards {
         parent: CardRecord,
         at: { x: number; y: number },
         onFinished?: (created: boolean) => void,
+        resetButton?: HTMLButtonElement | null,
     ): void {
         if (!this.plugin.settings.childCardsEnabled) {
             this.finishBusy();
@@ -212,6 +257,20 @@ export class ReviewChildCards {
             .setTitle(tt('Image occlusion child card'))
             .setIcon('image')
             .onClick(choose('image')));
+        if (resetButton) {
+            menu.addSeparator();
+            menu.addItem((item) => item
+                .setTitle(tt('Reset failing score'))
+                .setIcon('refresh-cw')
+                .onClick(() => {
+                    void this.resetScore(parent).then((saved) => {
+                        if (saved && resetButton.isConnected) {
+                            void this.markArmed(resetButton, parent);
+                        }
+                        finish(false);
+                    });
+                }));
+        }
         menu.showAtPosition(at);
     }
 

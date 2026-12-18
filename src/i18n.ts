@@ -562,6 +562,10 @@ const UI_ZH: Record<string, string> = {
     'My answer': '我的作答',
     'Paste your answer here, or attach a photo or voice transcription.': '在这里粘贴你的作答，或附上手写照片 / 语音转写。',
     'This card keeps failing - build a child card now': '这张卡反复出错 - 现在就建一张子卡',
+    'Failing score: {score} / {target} - click to build a child card or reset':
+        '失败分：{score} / {target} - 点击可建子卡或重新计数',
+    'Reset failing score': '重新计数失败分',
+    'Failing score reset - counting starts over.': '失败分已重新计数，从现在开始重新累计。',
     'Q&A child card': '问答子卡',
     'Cloze child card': '填空子卡',
     'Image occlusion child card': '图片挖空子卡',

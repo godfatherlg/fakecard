@@ -128,6 +128,12 @@ export interface CardRecord {
     buriedUntil?: string;
     /** Child card finished its run: kept with history, no longer asked. */
     graduated?: boolean;
+    /**
+     * Manual cutoff for the child-card failing score. Reviews at or before
+     * this ISO time are ignored, so the count starts over without deleting
+     * review history or changing the schedule.
+     */
+    childScoreResetAt?: string;
     /** FSRS scheduling state. Absent until the card is first reviewed. */
     fsrs?: FsrsCard;
     /**

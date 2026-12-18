@@ -24,11 +24,14 @@ export class ChildCardPromptModal extends Modal {
         private onCancel?: () => void,
         /** True when this rating just crossed the threshold. */
         private qualified = false,
+        /** Offered when this rating just crossed the threshold. */
+        private onReset?: () => void,
     ) {
         super(app);
     }
 
     private confirmed = false;
+    private reset = false;
 
     onOpen(): void {
         this.titleEl.setText(tt('Build a child card?'));
@@ -64,6 +67,13 @@ export class ChildCardPromptModal extends Modal {
 
         const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
         buttons.createEl('button', { text: tt('Cancel') }).addEventListener('click', () => this.close());
+        if (this.qualified && this.onReset) {
+            buttons.createEl('button', { text: tt('Reset failing score') }).addEventListener('click', () => {
+                this.reset = true;
+                this.close();
+                this.onReset?.();
+            });
+        }
         const confirm = buttons.createEl('button', {
             cls: 'mod-cta',
             text: this.qualified ? tt('Build child card') : tt('Continue'),
@@ -77,6 +87,6 @@ export class ChildCardPromptModal extends Modal {
 
     onClose(): void {
         this.contentEl.empty();
-        if (!this.confirmed) this.onCancel?.();
+        if (!this.confirmed && !this.reset) this.onCancel?.();
     }
 }

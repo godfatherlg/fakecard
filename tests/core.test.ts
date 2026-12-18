@@ -19,7 +19,7 @@ import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, ex
 import { answerTimeBreakdown } from '../src/answerTime';
 import { childFailingScore, childScore, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
-import { formatClock, pointsForRatio } from '../src/reviewClock';
+import { formatClock, pointsForRatio, slowStopRatio } from '../src/reviewClock';
 import { UndoStack } from '../src/reviewUndo';
 import { matchesQuery, type SearchContext } from '../src/search';
 import type { FakeCardSettings } from '../src/settings';
@@ -447,6 +447,23 @@ describe('child score', () => {
             { rating: 2, wasNew: true, at: first },
         ], 2, true, true)).toBe(0);
     });
+
+    it('ignores reviews at or before a manual failing-score reset', () => {
+        const before = new Date(2026, 11, 18, 9, 0).toISOString();
+        const reset = new Date(2026, 11, 18, 10, 0).toISOString();
+        const after = new Date(2026, 11, 18, 11, 0).toISOString();
+
+        expect(childFailingScore([
+            { rating: 2, wasNew: false, at: after },
+            { rating: 2, wasNew: false, at: reset },
+            { rating: 1, wasNew: false, at: before },
+        ], 2, true, false, reset)).toBe(1);
+
+        expect(childFailingScore([
+            { rating: 2, wasNew: false, at: reset },
+            { rating: 1, wasNew: false, at: before },
+        ], 2, true, false, reset)).toBe(0);
+    });
 });
 
 describe('search', () => {
@@ -504,6 +521,14 @@ describe('review clock', () => {
 
     it('turns scoring off at zero points per step', () => {
         expect(pointsForRatio(3, { ...settings, answerTimeSlowPoints: 0 } as FakeCardSettings)).toBe(0);
+    });
+
+    it('does not freeze the clock before the second slow step can show', () => {
+        expect(slowStopRatio(settings)).toBe(2);
+        expect(pointsForRatio(1.5, settings)).toBe(0.5);
+        expect(pointsForRatio(2, settings)).toBe(1);
+        expect(slowStopRatio({ ...settings, answerTimeSlowStep: 1 } as FakeCardSettings)).toBe(3);
+        expect(slowStopRatio({ ...settings, answerTimeSlowStep: 0.1 } as FakeCardSettings)).toBe(1.5);
     });
 });
 

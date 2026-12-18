@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.100';
+export const WHATS_NEW_VERSION = '1.0.101';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,8 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Child-card failing scores now treat a new card\'s custom learning flow as one unit even when it spans several days: only the last follow-up rating of that flow is scored. The first review still never counts, Again keeps its configured weight, Good/Easy ends the failing run, and normal review failures after graduation count as before. Scheduling and learning-step intervals are unchanged.',
-        zh: '子卡失败计分现在会把新卡的自定义学习流程当作一个整体，即使流程跨天也只按最后一条跟进评分计算：首次评分仍不计分，Again 保留设置的权重，Good/Easy 结束失败累计；学习流程结束后的正常复习失败仍按原规则累计。调度和学习步骤间隔未改变。',
+        en: 'Once a card reaches the child-card failing threshold, its child button now stays red with a score badge (for example 4/4) across refreshes and later showings; the prompt still appears immediately after the rating that crosses the threshold. The prompt and the red button menu now also offer "Reset failing score", which stores a per-card cutoff so counting starts over without deleting review history or changing statistics or scheduling.',
+        zh: '失败分达到上限后，建子卡按钮现在会持续红色并显示分数徽标（例如 4/4），刷新或下次再看到这张卡也不会消失；刚越过阈值的那次评分后仍会立即弹出提示。弹窗和红色按钮菜单里新增「重新计数失败分」：只为这张卡保存一个新的计数起点，从 0 重新累计，不删除复习记录，也不改变统计和排程。',
+    },
+    {
+        en: 'The answer-side overtime badge now keeps updating through both scored slow steps: +0.5 at 1.5x the budget and +1 at 2x, instead of freezing at +0.5. The score recorded on rating already followed the real elapsed time and now matches what the badge shows.',
+        zh: '答案侧超时徽标现在会完整显示两档慢答加分：1.5 倍预算显示 +0.5，达到 2 倍预算更新为 +1，不再提前停在 +0.5；评分时实际写入的分数原本就按真实超时计算，现在与显示保持一致。',
     },
 ];
 

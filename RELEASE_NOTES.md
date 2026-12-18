@@ -1,37 +1,29 @@
-# 1.0.100
+# 1.0.101
 
 ## 中文
 
-这一版只调整了子卡失败计分：开启新卡学习步骤（例如 `1m 10m`）后，同一段学习流程即使跨天也只保留最后一次评分，不再按自然日重复累计。
+这一版包含两项体验修复：
 
-- 新卡第一次评分仍然不计入子卡失败分；
-- 新卡仍在自定义学习流程中时，同一流程跨天也只按最后一条跟进评分计算：
-  - 最后是 Hard：记 1 分，加上该次评分的超时分；
-  - 最后是 Again：保留设置里的 Again 权重，加上该次评分的超时分；
-  - 最后是 Good / Easy：按通过结束失败累计；
-- 卡片毕业后再进入正常复习，失败仍按原规则逐条累计；
-- 调度、学习步骤间隔、队列等其他逻辑保持不变。
+- **子卡失败提示改为常驻**：失败分达到上限后，「建子卡」按钮会持续显示红色并带分数徽标（例如 `4/4`），刷新或下次再看到这张卡也不会消失；刚越过阈值的那次评分后仍会立即弹出建子卡提示。
+- **可重新计数失败分**：在越线弹窗或已变红按钮的菜单里选择「重新计数失败分」，只为当前卡片保存一个新的计数起点，之后从 0 重新累计；不删除复习记录，也不改变统计和排程。
+- **修正超时加分显示**：记忆答案超时的徽标现在会先显示 `+0.5`（1.5 倍预算），继续超到 2 倍预算后更新为 `+1`，不会提前停在 `+0.5`；实际评分记录与显示一致。
 
 **请测试**
 
-1. 用 `1m 10m` 学习步骤的新卡：第一次评 Hard 后关闭，第二天卡片仍处于学习中再评 Hard，确认子卡失败分只算最后一次 Hard，不会把两天叠加；
-2. 若流程最后一条评 Again，确认仍按设置的 Again 权重计分；
-3. 若流程最后一条评 Good，确认失败累计清零；卡片毕业后继续出现复习失败时，正常逐条累计。
+1. 让一张卡的失败分到达上限，确认当次评分后仍立即弹窗；取消后按钮保持红色并显示分数徽标；
+2. 在弹窗或红色按钮菜单中重新计数，确认红色状态消失、失败分从 0 开始，复习历史和排程未变；
+3. 记忆答案时分别超过预算约 1.5 倍和 2 倍，确认提示从 `+0.5` 变为 `+1`。
 
 ## English
 
-This release only changes the child-card failing score: with new-card learning steps (for example `1m 10m`), a single learning flow is scored by its last follow-up rating even when the flow spans multiple days, instead of accumulating once per local day.
+This release includes two usability fixes:
 
-- The first rating of a new card still never counts towards the child-card failing score;
-- While the new card is still inside its custom learning flow, the whole flow counts only its latest follow-up rating, even across days:
-  - ending on Hard adds 1 point plus that review's slow points;
-  - ending on Again keeps the configured Again weight plus that review's slow points;
-  - ending on Good / Easy ends the failing run;
-- After the card graduates and returns to normal reviews, failures accumulate one by one as before;
-- Scheduling, learning-step intervals, queues and other logic are unchanged.
+- **Child-card failing hint stays visible**: Once the failing score reaches the threshold, the child-card button stays red with a score badge (for example `4/4`) across refreshes and later showings of the card; the prompt still appears immediately after the rating that crosses the threshold.
+- **Reset failing score**: Choose "Reset failing score" in the threshold prompt or the red button menu to store a new per-card counting start point. The score starts again from zero without deleting review history or changing statistics or scheduling.
+- **Fix slow-answer badge display**: The answer-side overtime badge now shows `+0.5` at 1.5x the budget and updates to `+1` at 2x instead of freezing early at `+0.5`; the recorded score matches the display.
 
 **Please test**
 
-1. With a new card using `1m 10m` steps: rate it Hard once and close the app, then rate it Hard again the next day while it is still in learning; confirm the child-card failing score counts only the final Hard instead of adding both days;
-2. If the flow ends on Again, confirm it still uses the configured Again weight;
-3. If the flow ends on Good, confirm the failing score clears; after graduation, confirm normal review failures accumulate as before.
+1. Let a card's failing score reach the threshold; confirm the prompt still appears immediately after that rating and, after canceling, the button stays red with its score badge;
+2. Reset the failing score from the prompt or the red button menu; confirm the red state clears, the score starts from zero, and review history and scheduling are untouched;
+3. Exceed the answer-side budget by roughly 1.5x and then 2x; confirm the badge changes from `+0.5` to `+1`.
