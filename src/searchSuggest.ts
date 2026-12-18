@@ -37,6 +37,7 @@ const KEYS: ReadonlyArray<{ key: string; hint: string }> = [
     { key: 'deck:', hint: 'Deck' },
     { key: 'tag:', hint: 'Tag' },
     { key: 'type:', hint: 'Type' },
+    { key: 'id:', hint: 'Card ID' },
     { key: 'front:', hint: 'Question' },
     { key: 'back:', hint: 'Answer' },
     { key: 'prop:', hint: 'due, interval, difficulty …' },

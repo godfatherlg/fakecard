@@ -22,7 +22,8 @@ export const BROWSE_VIEW_TYPE = 'fakecard-browse';
  * Anki-style Browse view: a searchable card list and a preview of the selected
  * card.
  *
- * Search matches the front, the back, the cloze body and the source path.
+ * Search matches the front, the back, the cloze body, the source path and an
+ * exact pasted card ID.
  * The preview is read-only. Deck and tags are edited inline and saved at once;
  * the text opens in Obsidian's own editor, so the card looks there exactly like
  * it will in review.
@@ -557,7 +558,7 @@ export class BrowseView extends ItemView {
 
         const search = searchWrap.createEl('input', { cls: 'fakecard-browse-search' });
         search.type = 'search';
-        search.placeholder = tt('Search… (deck:deckname tag:tag is:due is:child -tag:x prop:due<7)');
+        search.placeholder = tt('Search… (deck:deckname tag:tag is:due is:child -tag:x prop:due<7, or paste a card ID)');
         search.value = this.query;
         search.addEventListener('input', () => {
             this.query = search.value;

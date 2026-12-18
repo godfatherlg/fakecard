@@ -9,6 +9,7 @@ import { isBuried, type CardRecord } from './card';
  *   deck:方剂            deck contains the value
  *   tag:麻黄             tag equals the value
  *   type:qa|cloze|image
+ *   id:c_123_abc         exact card ID
  *   is:new|learning|review|relearning|due|child|paused|graduated|orphan
  *   front:text / back:text
  *   added:7              created in the last N days
@@ -18,10 +19,11 @@ import { isBuried, type CardRecord } from './card';
  *   prop:difficulty>=7   FSRS difficulty 1..10 (decimals allowed)
  *   prop:reps>5 / prop:lapses>0
  *   -tag:xxx             negated term
- *   plain words          full-text match
+ *   plain words          full-text match, or an exact pasted card ID
  *
  * Everything that is not a known key falls through to full text, so a plain
- * search keeps working.
+ * search keeps working. An exact card ID is accepted directly as a plain term
+ * too, so a copied ID can be pasted into the search box without a prefix.
  */
 export interface SearchContext {
     /** cardId -> how many days ago it was last reviewed (0 = today). */
@@ -139,6 +141,8 @@ function matchesToken(card: CardRecord, token: Token, ctx: SearchContext): boole
             return (card.tags ?? []).some((tag) => tag.toLowerCase() === value);
         case 'type':
             return card.type === value;
+        case 'id':
+            return card.id.toLowerCase() === value;
         case 'front':
             return card.front.toLowerCase().includes(value);
         case 'back':
@@ -160,7 +164,7 @@ function matchesToken(card: CardRecord, token: Token, ctx: SearchContext): boole
         case 'prop':
             return matchesProp(card, value, ctx);
         default:
-            return text.includes(value);
+            return card.id.toLowerCase() === value || text.includes(value);
     }
 }
 

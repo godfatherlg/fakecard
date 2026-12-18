@@ -1346,7 +1346,7 @@ export default class FakeCardPlugin extends Plugin {
             leaf = this.app.workspace.getLeaf('tab');
             await leaf.setViewState({ type: BROWSE_VIEW_TYPE, active: true });
         }
-        void this.app.workspace.revealLeaf(leaf);
+        await this.app.workspace.revealLeaf(leaf);
         const view = leaf.view;
         if (!(view instanceof BrowseView)) return;
         await view.reload();

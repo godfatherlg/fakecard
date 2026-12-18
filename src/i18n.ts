@@ -769,7 +769,7 @@ const UI_ZH: Record<string, string> = {
     '{count} card(s) deleted.': '已删除 {count} 张卡片。',
     'Saved {saved} of {total} cards - see the console for the rest.':
         '已保存 {saved} / {total} 张卡，其余见控制台。',
-    'Search… (deck:deckname tag:tag is:due is:child -tag:x prop:due<7)': '搜索…（deck:牌组名 tag:标签 is:due is:child -tag:x prop:due<7）',
+    'Search… (deck:deckname tag:tag is:due is:child -tag:x prop:due<7, or paste a card ID)': '搜索…（deck:牌组名 tag:标签 is:due is:child -tag:x prop:due<7，或直接输入卡片 ID）',
     '{count} selected': '已选 {count} 张',
     'Move to…': '移动到…',
     'Delete selected': '删除所选',
@@ -816,6 +816,7 @@ const UI_ZH: Record<string, string> = {
     'Source block not found - the note may have been edited or deleted.':
         '来源段落找不到了，笔记可能已被修改或删除。',
     'Source: {path}': '来源：{path}',
+    'Locate in Browse': '在浏览中定位',
     '↗ Open at source': '↗ 在原文打开',
     'Could not locate the source block - the note may have been edited. Opening the note instead.':
         '找不到来源块 - 笔记可能已被修改，改为打开整篇笔记。',

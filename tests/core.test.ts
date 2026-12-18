@@ -564,6 +564,19 @@ describe('search', () => {
         expect(matchesQuery(buried, 'is:due', context())).toBe(false);
         expect(matchesQuery(buried, '-is:buried', context())).toBe(false);
     });
+
+    it('finds one card by exact card ID, with or without the id: prefix', () => {
+        const byId = card({ id: 'c_123_abc', front: 'unrelated question', back: 'unrelated answer' });
+        expect(matchesQuery(byId, 'c_123_abc', context())).toBe(true);
+        expect(matchesQuery(byId, 'C_123_ABC', context())).toBe(true);
+        expect(matchesQuery(byId, 'id:c_123_abc', context())).toBe(true);
+        expect(matchesQuery(byId, 'id:C_123_ABC', context())).toBe(true);
+        expect(matchesQuery(byId, 'id:c_123', context())).toBe(false);
+        expect(matchesQuery(byId, 'c_123', context())).toBe(false);
+        expect(matchesQuery(due, 'id:c_123_abc', context())).toBe(false);
+        expect(matchesQuery(due, 'c_123_abc', context())).toBe(false);
+        expect(matchesQuery(byId, 'unrelated question', context())).toBe(true);
+    });
 });
 
 describe('review clock', () => {

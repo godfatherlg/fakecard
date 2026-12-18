@@ -10,7 +10,9 @@ import type FakeCardPlugin from '../main';
  *
  * Uses the same renderer as review (front first, Show answer reveals the
  * answer) but deliberately has no rating buttons, edit buttons or deck
- * actions: jumping to a card from a note must never change its schedule.
+ * actions: jumping to a card from a note must never change its schedule. The
+ * Locate in Browse button hands the card over to Browse, where editing is a
+ * deliberate next step.
  */
 export class CardReadOnlyModal extends Modal {
     private cards: CardRecord[];
@@ -131,6 +133,10 @@ export class CardReadOnlyModal extends Modal {
                 this.render();
             });
         }
+        footer.createEl('button', { text: tt('Locate in Browse') }).addEventListener('click', () => {
+            this.close();
+            void this.plugin.openBrowse(card.id);
+        });
         if (card.source.path) {
             footer.createEl('button', { text: tt('↗ Open at source') }).addEventListener('click', () => {
                 void jumpToCardSource(this.app, card).then((jumped) => {

@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.105';
+export const WHATS_NEW_VERSION = '1.0.106';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Revealed image occlusion masks now stay as translucent overlays: the asked group uses a lighter version of the cloze-answer green, other groups become a translucent grey shadow, and the picture stays readable. Masks remain opaque before reveal, and the "mask all groups" setting still controls other groups.',
-        zh: '图片蒙版揭开后不再直接消失，而是显示透明底色：当前组使用比填空答案更淡的绿色，其他组使用透明灰色阴影，图片内容清晰可读；揭开前仍保持不透明遮挡，“遮盖全部组”设置继续控制其他组是否显示。',
+        en: 'The read-only card preview opened from a source badge now has a "Locate in Browse" button. It closes the preview, switches to Browse, clears old search text and deck filters, selects and scrolls to the card, and shows its preview with the edit button ready; the card and its schedule are not changed.',
+        zh: '阅读模式点击来源图标打开的只读卡片预览新增“在浏览中定位”按钮：点击后关闭预览并切换到浏览页，清空原有搜索词和牌组筛选，选中并滚动到当前卡片，右侧显示预览和编辑按钮，方便继续编辑；不会修改卡片或影响复习计划。',
     },
     {
-        en: 'The review toolbar now has a "Move this card to the end of today\'s queue" button (also a command). It only changes the current session\'s display order: no rating or review log is written, FSRS and the original order stay untouched, and rebuilding the queue restores the normal today order.',
-        zh: '复习界面顶部工具栏新增“把这张卡移到今天最后”按钮（命令面板也可执行）：只调整当前复习会话的显示顺序，不评分、不写复习记录，也不改变 FSRS 与原有排序；重新加载队列后会恢复正常的今日排序。',
+        en: 'Browse search now accepts a full card ID directly, or as id:<cardId>, and matches it case-insensitively to find exactly that card. Partial IDs do not match, and full-text search for questions, answers, decks and tags keeps working as before.',
+        zh: '浏览页搜索框现在可以直接粘贴完整卡片 ID，或使用 id:卡片ID 写法，不区分大小写，精确搜出这一张卡；输入部分 ID 不会误匹配，原有的题目、答案、牌组、标签等全文搜索保持不变。',
     },
 ];
 
