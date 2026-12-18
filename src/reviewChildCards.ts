@@ -78,8 +78,9 @@ export class ReviewChildCards {
 
     /**
      * Colour the button once the card has failed often enough to deserve one.
-     * The highlight and score badge are kept on every later showing until the
-     * score falls below the threshold or is manually reset.
+     * Only the colour changes: the button keeps its fixed icon size so the
+     * toolbar never reflows when the highlight turns on or off. The current
+     * score is still available from the tooltip and the reset menu item.
      */
     async markArmed(button: HTMLButtonElement, card: CardRecord): Promise<void> {
         const target = Math.max(1, this.plugin.settings.childHardStreak);
@@ -88,15 +89,11 @@ export class ReviewChildCards {
 
         if (score < target) {
             button.removeClass('is-armed');
-            button.querySelector('.fakecard-child-score-badge')?.remove();
             setFakecardTooltip(button, tt('Pause this card and study it through a simpler stand-in'));
             return;
         }
 
         button.addClass('is-armed');
-        let badge = button.querySelector<HTMLElement>('.fakecard-child-score-badge');
-        if (!badge) badge = button.createSpan({ cls: 'fakecard-child-score-badge' });
-        badge.setText(`${formatFailingScore(score)}/${target}`);
         setFakecardTooltip(button, ttf(
             'Failing score: {score} / {target} - click to build a child card or reset',
             { score: formatFailingScore(score), target },

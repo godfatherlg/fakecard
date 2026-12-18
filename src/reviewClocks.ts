@@ -3,7 +3,15 @@ import { setIcon } from 'obsidian';
 import type { AnswerTimeBreakdown } from './answerTime';
 import type { CardRecord } from './card';
 import { tt, ttf } from './i18n';
-import { assistedBudgetSeconds, formatClock, pointsForRatio, recallBudget, slowStopRatio } from './reviewClock';
+import {
+    assistedBudgetSeconds,
+    formatClock,
+    MAX_SLOW_STEPS_PER_REVIEW,
+    pointsForRatio,
+    recallBudget,
+    slowPointsPerStep,
+    slowStopRatio,
+} from './reviewClock';
 import { setFakecardTooltip } from './ui';
 import type FakeCardPlugin from '../main';
 
@@ -493,6 +501,20 @@ export class ReviewClocks {
         setFakecardTooltip(chip, this.budgetTooltip(base));
 
         const badge = chip.createSpan({ cls: 'fakecard-recall-badge' });
+        const badgeText = badge.createSpan({ cls: 'fakecard-recall-badge-text' });
+        // Every scoreable step is stacked in the badge's grid as a hidden
+        // sizer so switching from +0.5 to +1 changes only the text, never the
+        // badge width or the capsule's surrounding layout.
+        const perStep = slowPointsPerStep(this.plugin.settings);
+        for (let step = 1; step <= MAX_SLOW_STEPS_PER_REVIEW; step += 1) {
+            badge.createSpan({
+                cls: 'fakecard-recall-badge-sizer',
+                text: ttf('Too slow: +{points} Hard', {
+                    points: String(Math.round(step * perStep * 100) / 100),
+                }),
+                attr: { 'aria-hidden': 'true' },
+            });
+        }
         badge.hide();
 
         const restart = this.runClock(
@@ -506,7 +528,7 @@ export class ReviewClocks {
             (ratio) => {
                 const points = pointsForRatio(ratio, this.plugin.settings);
                 if (points > 0) {
-                    badge.setText(ttf('Too slow: +{points} Hard', { points: String(points) }));
+                    badgeText.setText(ttf('Too slow: +{points} Hard', { points: String(points) }));
                     badge.show();
                 } else {
                     badge.hide();

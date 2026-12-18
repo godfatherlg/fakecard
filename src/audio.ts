@@ -294,7 +294,12 @@ export function renderAudioRecorderButton(
     });
     const recordIcon = record.createSpan({ cls: 'fakecard-audio-record-icon' });
     setIcon(recordIcon, 'mic');
-    const recordLabel = record.createSpan({ text: tt('Record') });
+    const recordLabel = record.createSpan({
+        cls: 'fakecard-audio-record-label',
+        attr: { 'aria-hidden': 'true' },
+    });
+    recordLabel.createSpan({ cls: 'fakecard-audio-record-label-idle', text: tt('Record') });
+    recordLabel.createSpan({ cls: 'fakecard-audio-record-label-active', text: tt('Stop recording') });
     let recorder: ClipRecorder | null = null;
     let starting = false;
     let started = false;
@@ -303,7 +308,6 @@ export function renderAudioRecorderButton(
     const reset = (): void => {
         record.removeClass('is-recording');
         setIcon(recordIcon, 'mic');
-        recordLabel.setText(tt('Record'));
         record.setAttr('aria-label', tt('Record'));
     };
 
@@ -344,7 +348,6 @@ export function renderAudioRecorderButton(
                 options.onStart?.();
                 record.addClass('is-recording');
                 setIcon(recordIcon, 'square');
-                recordLabel.setText(tt('Stop recording'));
                 record.setAttr('aria-label', tt('Stop recording'));
             } finally {
                 starting = false;

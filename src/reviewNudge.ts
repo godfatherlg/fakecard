@@ -84,9 +84,20 @@ export function renderRatingNudge(
     if (opts.revealed) {
         const mark = content.createEl('button', {
             cls: 'fakecard-nudge-button fakecard-nudge-mark',
+        });
+        mark.createSpan({
+            cls: 'fakecard-nudge-mark-text',
             text: opts.mixedCount === null
                 ? tt('Mixed-up mark')
                 : ttf('Mixed-up mark ({count})', { count: opts.mixedCount }),
+        });
+        // The review log query returns at most 100 entries, so reserving the
+        // 100-count width keeps the button from widening when the async count
+        // arrives (or when it grows later).
+        mark.createSpan({
+            cls: 'fakecard-nudge-mark-sizer',
+            text: ttf('Mixed-up mark ({count})', { count: 100 }),
+            attr: { 'aria-hidden': 'true' },
         });
         mark.setAttr('aria-pressed', String(opts.mixedMarked));
         mark.toggleClass('is-active', opts.mixedMarked);

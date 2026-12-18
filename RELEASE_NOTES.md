@@ -1,29 +1,35 @@
-# 1.0.101
+# 1.0.102
 
 ## 中文
 
-这一版包含两项体验修复：
+这一版主要修复界面动态变化时的布局抖动，并改进答案底部学习笔记的展开体验：
 
-- **子卡失败提示改为常驻**：失败分达到上限后，「建子卡」按钮会持续显示红色并带分数徽标（例如 `4/4`），刷新或下次再看到这张卡也不会消失；刚越过阈值的那次评分后仍会立即弹出建子卡提示。
-- **可重新计数失败分**：在越线弹窗或已变红按钮的菜单里选择「重新计数失败分」，只为当前卡片保存一个新的计数起点，之后从 0 重新累计；不删除复习记录，也不改变统计和排程。
-- **修正超时加分显示**：记忆答案超时的徽标现在会先显示 `+0.5`（1.5 倍预算），继续超到 2 倍预算后更新为 `+1`，不会提前停在 `+0.5`；实际评分记录与显示一致。
+- **动态按钮和胶囊不再挤压布局**：
+  - 建子卡按钮失败分达到上限变红时，保持固定 `26×26` 尺寸，不再插入分数徽标；失败分仍可在悬停提示和按钮菜单中查看；
+  - 计时胶囊变橙、变红以及显示 `超时：Hard +0.5` / `+1` 时宽度和高度保持不变，加分提示改为胶囊下方不参与布局的小标签；
+  - 录音按钮、记混卡标记按钮、浏览页排序表头和页面导航按钮都会预留状态切换后的空间，切换文案、次数或箭头时不再撑宽或挤压相邻内容。
+- **展开路径点 / 鉴别点自动滚动**：在长答案底部展开学习笔记时，正文会自动向下滚动；短笔记滚到完整可见，长笔记回到标题和开头，收起笔记不影响当前滚动位置。
 
 **请测试**
 
-1. 让一张卡的失败分到达上限，确认当次评分后仍立即弹窗；取消后按钮保持红色并显示分数徽标；
-2. 在弹窗或红色按钮菜单中重新计数，确认红色状态消失、失败分从 0 开始，复习历史和排程未变；
-3. 记忆答案时分别超过预算约 1.5 倍和 2 倍，确认提示从 `+0.5` 变为 `+1`。
+1. 复习一张答案较长的卡片，确认计时胶囊变红时工具栏和正文不跳动，`+0.5` 和 `+1` 正常显示；
+2. 让一张卡的失败分到达上限，确认建子卡按钮变红但尺寸不变，悬停提示和菜单仍能看到分数与重新计数；
+3. 在录音、记混卡标记出现次数、浏览页切换排序、统计/浏览切换页签时，确认按钮和相邻内容不抖动；
+4. 在长答案底部展开「路径点」或「鉴别点」，确认正文自动滚动并显示展开内容；收起时不会改变滚动位置。
 
 ## English
 
-This release includes two usability fixes:
+This release focuses on layout stability when controls change state and on reading notes near the bottom of the answer:
 
-- **Child-card failing hint stays visible**: Once the failing score reaches the threshold, the child-card button stays red with a score badge (for example `4/4`) across refreshes and later showings of the card; the prompt still appears immediately after the rating that crosses the threshold.
-- **Reset failing score**: Choose "Reset failing score" in the threshold prompt or the red button menu to store a new per-card counting start point. The score starts again from zero without deleting review history or changing statistics or scheduling.
-- **Fix slow-answer badge display**: The answer-side overtime badge now shows `+0.5` at 1.5x the budget and updates to `+1` at 2x instead of freezing early at `+0.5`; the recorded score matches the display.
+- **Dynamic buttons and the countdown capsule no longer squeeze the layout**:
+  - When the child-card failing score reaches the threshold, the button turns red at a fixed `26×26` size without inserting a score badge; the failing score remains available in the tooltip and reset menu;
+  - The countdown capsule keeps the same width and height while it turns orange or red and shows `Too slow: +0.5 Hard` / `+1`; the overtime hint is now a small tag attached below the capsule and does not participate in layout;
+  - The record button, mixed-up mark button, browse sort headers, and page-tab buttons reserve space for their changing labels, counts, or arrows, so switching states no longer widens or squeezes neighboring content.
+- **Auto-scroll when opening recall path / differentiation notes**: Opening a study note near the bottom of a long answer scrolls the reading pane down automatically; short notes scroll just enough to show the whole note, long notes bring their heading and beginning back to the top, and closing a note leaves the scroll position unchanged.
 
 **Please test**
 
-1. Let a card's failing score reach the threshold; confirm the prompt still appears immediately after that rating and, after canceling, the button stays red with its score badge;
-2. Reset the failing score from the prompt or the red button menu; confirm the red state clears, the score starts from zero, and review history and scheduling are untouched;
-3. Exceed the answer-side budget by roughly 1.5x and then 2x; confirm the badge changes from `+0.5` to `+1`.
+1. Review a card with a long answer; confirm the toolbar and body stay put when the countdown capsule turns red and that `+0.5` and `+1` appear correctly;
+2. Let a card's failing score reach the threshold; confirm the child-card button turns red at the same size and the tooltip and menu still show the score and reset action;
+3. Toggle recording, let mixed-up mark counts load, change the browse sort column, and switch between Stats/Browse tabs; confirm buttons and neighboring content do not jump;
+4. Expand "Recall path" or "Differentiation point" near the bottom of a long answer; confirm the pane scrolls to show the opened content and closing it does not move the scroll position.

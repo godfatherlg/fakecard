@@ -945,13 +945,18 @@ export class BrowseView extends ItemView {
             // A second click is also how the default order comes back.
             const addSortable = (label: string, key: SortKey): void => {
                 const cell = head.createEl('th');
+                const active = this.sortKey === key;
                 const button = cell.createEl('button', {
-                    cls: `fakecard-sort${this.sortKey === key ? ' is-active' : ''}`,
+                    cls: `fakecard-sort${active ? ' is-active' : ''}`,
                 });
                 button.createSpan({ text: tt(label) });
-                if (this.sortKey === key) {
-                    button.createSpan({ cls: 'fakecard-sort-arrow', text: this.sortAsc ? '▲' : '▼' });
-                }
+                // Always keep the arrow slot so sorting never changes the
+                // header column widths.
+                button.createSpan({
+                    cls: 'fakecard-sort-arrow',
+                    text: active ? (this.sortAsc ? '▲' : '▼') : '▲',
+                    attr: { 'aria-hidden': 'true' },
+                });
                 button.addEventListener('click', () => {
                     if (this.sortKey === key) this.sortAsc = !this.sortAsc;
                     else {

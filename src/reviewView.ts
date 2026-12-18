@@ -325,9 +325,9 @@ export class ReviewView extends ItemView {
         void this.plugin.reviews.recentForCard(card.id, 100, 730).then((logs) => {
             if (this.cards[this.index]?.id !== card.id) return;
             this.mixedCount = logs.filter((log) => log.mixed).length;
-            const button = this.contentEl.querySelector<HTMLElement>('.fakecard-nudge-mark');
-            if (button) {
-                button.setText(ttf('Mixed-up mark ({count})', { count: this.mixedCount }));
+            const label = this.contentEl.querySelector<HTMLElement>('.fakecard-nudge-mark-text');
+            if (label) {
+                label.setText(ttf('Mixed-up mark ({count})', { count: this.mixedCount }));
             }
         }).catch(() => {
             // The mark still works; only the historical count is unavailable.
@@ -984,7 +984,41 @@ export class ReviewView extends ItemView {
                 note.value ?? '',
                 `${card.id}:${note.key}`,
             );
+            details.addEventListener('toggle', () => {
+                if (details.open) this.revealStudyNote(details);
+            });
         }
+    }
+
+    /**
+     * A study note near the bottom of a long answer opens below the fold, so
+     * pull the scrolling body down with it. Short notes scroll just enough to
+     * show their bottom edge; notes taller than the body bring their summary
+     * back to the top so reading starts at the beginning.
+     */
+    private revealStudyNote(details: HTMLDetailsElement): void {
+        window.requestAnimationFrame(() => {
+            if (!details.isConnected || !details.open) return;
+            const body = details.closest<HTMLElement>('.fakecard-review-body');
+            if (!body || body.scrollHeight <= body.clientHeight) return;
+
+            const view = body.getBoundingClientRect();
+            const note = details.getBoundingClientRect();
+            const margin = 16;
+            const shortNote = note.height <= view.height - margin * 2;
+            const delta = shortNote
+                ? note.bottom - (view.bottom - margin)
+                : note.top - (view.top + margin);
+            // Only scroll down to reveal the opened text; never pull the view
+            // back up when the note is already visible.
+            if (delta <= 1) return;
+
+            const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            body.scrollTo({
+                top: body.scrollTop + delta,
+                behavior: reduceMotion ? 'auto' : 'smooth',
+            });
+        });
     }
 
     private onKeyDown(event: KeyboardEvent): void {
