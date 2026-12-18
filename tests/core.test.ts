@@ -317,6 +317,21 @@ describe('outline', () => {
         expect(findQuestionNode(root, 1)?.text).toBe('b{{c1::x}}');
         expect(outlineGroups(root)).toEqual([1]);
     });
+
+    it('splits a whole-node hole as one masked piece with its note', () => {
+        const tree = parseOutline('- {{c1::整节点::提示}}\n  - 子节点');
+        const node = tree.children[0];
+        expect(node.wholeHole).toBe(1);
+        expect(findQuestionNode(tree, 1)).toBe(node);
+        expect(splitNodeText(node.text, new Set([1]))).toEqual([{
+            text: '整节点',
+            masked: true,
+            group: 1,
+            hint: '提示',
+            from: 0,
+            to: node.text.length,
+        }]);
+    });
 });
 
 describe('answer time', () => {

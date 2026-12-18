@@ -1,35 +1,30 @@
-# 1.0.102
+# 1.0.103
+
 
 ## 中文
 
-这一版主要修复界面动态变化时的布局抖动，并改进答案底部学习笔记的展开体验：
+这一版修复了思维导图卡揭示时的闪烁，统一了整节点挖空的遮盖样式，并防止已被分组编辑删除的卡片在复习中被旧快照写回：
 
-- **动态按钮和胶囊不再挤压布局**：
-  - 建子卡按钮失败分达到上限变红时，保持固定 `26×26` 尺寸，不再插入分数徽标；失败分仍可在悬停提示和按钮菜单中查看；
-  - 计时胶囊变橙、变红以及显示 `超时：Hard +0.5` / `+1` 时宽度和高度保持不变，加分提示改为胶囊下方不参与布局的小标签；
-  - 录音按钮、记混卡标记按钮、浏览页排序表头和页面导航按钮都会预留状态切换后的空间，切换文案、次数或箭头时不再撑宽或挤压相邻内容。
-- **展开路径点 / 鉴别点自动滚动**：在长答案底部展开学习笔记时，正文会自动向下滚动；短笔记滚到完整可见，长笔记回到标题和开头，收起笔记不影响当前滚动位置。
+- **思维导图看答案不再闪烁**：揭示答案时导图会在浏览器绘制前同步完成居中与视图恢复，不再先闪出一帧未定位的导图；
+- **整节点挖空样式统一**：整节点挖空不再显示独立问号节点和虚线外框，改为与普通挖空一致的 `[___]` 蓝色方块；有提示时显示 `[提示]`，显示答案后使用同样的绿色高亮，遮盖全部组时非提问组显示中性灰色；
+- **已删除/合并的分组卡不会复活**：编辑思维导图或挖空卡合并分组后，复习界面会自动移除被删除的当前卡并跳到下一张；评分、编辑和撤销评分前都会检查存储中的最新卡片，不会再用已删除的旧快照写回卡片文件。
 
 **请测试**
 
-1. 复习一张答案较长的卡片，确认计时胶囊变红时工具栏和正文不跳动，`+0.5` 和 `+1` 正常显示；
-2. 让一张卡的失败分到达上限，确认建子卡按钮变红但尺寸不变，悬停提示和菜单仍能看到分数与重新计数；
-3. 在录音、记混卡标记出现次数、浏览页切换排序、统计/浏览切换页签时，确认按钮和相邻内容不抖动；
-4. 在长答案底部展开「路径点」或「鉴别点」，确认正文自动滚动并显示展开内容；收起时不会改变滚动位置。
+1. 复习一张思维导图卡并点击显示答案，确认导图不再在居中前闪烁一帧；
+2. 检查整节点挖空（含提示）和节点内局部挖空的遮盖样式是否一致，显示答案后的高亮是否正确；
+3. 在复习到某张分组卡时修改导图并合并它的分组，确认复习界面自动跳到下一张，且评分/撤销后旧卡不会重新出现。
 
 ## English
 
-This release focuses on layout stability when controls change state and on reading notes near the bottom of the answer:
+This release fixes the one-frame flash when revealing mind map cards, unifies whole-node cloze masking with regular cloze styling, and prevents cards removed by group edits from being written back from stale review snapshots:
 
-- **Dynamic buttons and the countdown capsule no longer squeeze the layout**:
-  - When the child-card failing score reaches the threshold, the button turns red at a fixed `26×26` size without inserting a score badge; the failing score remains available in the tooltip and reset menu;
-  - The countdown capsule keeps the same width and height while it turns orange or red and shows `Too slow: +0.5 Hard` / `+1`; the overtime hint is now a small tag attached below the capsule and does not participate in layout;
-  - The record button, mixed-up mark button, browse sort headers, and page-tab buttons reserve space for their changing labels, counts, or arrows, so switching states no longer widens or squeezes neighboring content.
-- **Auto-scroll when opening recall path / differentiation notes**: Opening a study note near the bottom of a long answer scrolls the reading pane down automatically; short notes scroll just enough to show the whole note, long notes bring their heading and beginning back to the top, and closing a note leaves the scroll position unchanged.
+- **No more flash when revealing a mind map answer**: the map now centres and restores its view synchronously before the browser paints, instead of showing one frame of the unpositioned canvas first;
+- **Whole-node cloze masking matches regular cloze**: a whole-node hole no longer draws a separate question-mark card and dashed box; it uses the same blue `[___]` mask as a regular hole, shows `[提示]` when it has a hint, uses the same green highlight for the answer, and shows neutral grey for other groups when all groups are masked;
+- **Deleted or merged group cards cannot come back**: after editing a mind map or cloze card merges groups, the review view drops the removed current card and moves to the next one; rating, editing, and undoing a rating all check the latest stored card, so a stale snapshot can no longer recreate a removed card file.
 
 **Please test**
 
-1. Review a card with a long answer; confirm the toolbar and body stay put when the countdown capsule turns red and that `+0.5` and `+1` appear correctly;
-2. Let a card's failing score reach the threshold; confirm the child-card button turns red at the same size and the tooltip and menu still show the score and reset action;
-3. Toggle recording, let mixed-up mark counts load, change the browse sort column, and switch between Stats/Browse tabs; confirm buttons and neighboring content do not jump;
-4. Expand "Recall path" or "Differentiation point" near the bottom of a long answer; confirm the pane scrolls to show the opened content and closing it does not move the scroll position.
+1. Review a mind map card and reveal the answer; confirm the map no longer flashes one unpositioned frame before centring;
+2. Check that whole-node holes (with and without hints) look consistent with inline holes, and that the answer highlight is correct;
+3. While reviewing a group card, edit the map and merge its group; confirm the review view moves to the next card and the old card does not reappear after rating or undoing.

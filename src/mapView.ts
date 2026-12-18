@@ -220,67 +220,58 @@ export async function renderMindmap(
     /**
      * Draw a node from scratch. Reused elements skip this entirely: their spans,
      * classes and listeners are the ones the previous render made.
+     *
+     * A node wrapped whole in a hole is just one piece of masked text: it draws
+     * the same bracketed cloze mask as a partial hole, with no separate
+     * question-mark card.
      */
-    const drawNode = (entry: NodeEntry, node: OutlineNode, whole: boolean): void => {
+    const drawNode = (entry: NodeEntry, node: OutlineNode): void => {
         const el = entry.el;
         if (node.depth === 0) el.addClass('is-root');
-        if (whole) {
-            el.addClass('is-whole-mask');
-            if (options.askedGroup !== undefined && node.wholeHole !== options.askedGroup) {
-                el.addClass('is-other');
-            }
-            el.createSpan({ cls: 'fakecard-map-question', text: '?' });
-            entry.masked = el;
-        } else {
-            // A whole node that was the answer shows as one green block.
-            if (node.wholeHole !== undefined && options.highlightGroups?.has(node.wholeHole)) {
-                el.addClass('is-whole-answer');
-            }
-            for (const piece of splitNodeText(node.text, options.maskGroups)) {
-                // One span per raw piece, carrying its offsets: that is what
-                // turns a selection in the rendered node back into text.
-                const span = el.createSpan();
-                span.dataset.from = String(piece.from);
-                span.dataset.to = String(piece.to);
-                if (piece.masked) {
-                    // The answer must not be readable through the mask, and
-                    // the hole must occupy the same kind of line box as the
-                    // words it replaces. A fixed `[___]` reflowed the node,
-                    // and an inline-block of a set height made the line
-                    // taller (blank space above and below); plain spaces
-                    // keep the exact metrics of the surrounding text.
-                    span.addClass('fakecard-map-hole');
-                    if (options.askedGroup !== undefined && piece.group !== options.askedGroup) {
-                        span.addClass('is-other');
-                    }
-                    // Text inside the hole, not an empty box: a box with
-                    // padding and no content has no reliable metrics, and
-                    // this also matches what a cloze mask looks like.
-                    if (piece.hint) span.addClass('has-hint');
-                    span.setText(piece.hint ? `[${piece.hint}]` : '[___]');
-                    if (options.onMaskClick) {
-                        span.addClass('is-editable');
-                        // The entry, not this node: a repaint parses the
-                        // outline again and the mask must open the line as
-                        // it reads now.
-                        span.addEventListener('click', (event) => {
-                            event.stopPropagation();
-                            state.options.onMaskClick?.(entry.node, span);
-                        });
-                    }
-                    entry.masked ??= span;
-                    continue;
+        for (const piece of splitNodeText(node.text, options.maskGroups)) {
+            // One span per raw piece, carrying its offsets: that is what
+            // turns a selection in the rendered node back into text.
+            const span = el.createSpan();
+            span.dataset.from = String(piece.from);
+            span.dataset.to = String(piece.to);
+            if (piece.masked) {
+                // The answer must not be readable through the mask, and
+                // the hole must occupy the same kind of line box as the
+                // words it replaces. A fixed `[___]` reflowed the node,
+                // and an inline-block of a set height made the line
+                // taller (blank space above and below); plain spaces
+                // keep the exact metrics of the surrounding text.
+                span.addClass('fakecard-map-hole');
+                if (options.askedGroup !== undefined && piece.group !== options.askedGroup) {
+                    span.addClass('is-other');
                 }
-                // The words that were hidden are marked as the answer once
-                // revealed - the same green a cloze card gives its holes.
-                if (piece.group !== undefined && options.highlightGroups?.has(piece.group)) {
-                    span.addClass('fakecard-map-answer');
+                // Text inside the hole, not an empty box: a box with
+                // padding and no content has no reliable metrics, and
+                // this also matches what a cloze mask looks like.
+                if (piece.hint) span.addClass('has-hint');
+                span.setText(piece.hint ? `[${piece.hint}]` : '[___]');
+                if (options.onMaskClick) {
+                    span.addClass('is-editable');
+                    // The entry, not this node: a repaint parses the
+                    // outline again and the mask must open the line as
+                    // it reads now.
+                    span.addEventListener('click', (event) => {
+                        event.stopPropagation();
+                        state.options.onMaskClick?.(entry.node, span);
+                    });
                 }
-                // Fallback drawing first, so the node is never blank while
-                // Obsidian's renderer is still working on it.
-                span.dataset.raw = piece.text;
-                renderInlineMd(span, piece.text);
+                entry.masked ??= span;
+                continue;
             }
+            // The words that were hidden are marked as the answer once
+            // revealed - the same green a cloze card gives its holes.
+            if (piece.group !== undefined && options.highlightGroups?.has(piece.group)) {
+                span.addClass('fakecard-map-answer');
+            }
+            // Fallback drawing first, so the node is never blank while
+            // Obsidian's renderer is still working on it.
+            span.dataset.raw = piece.text;
+            renderInlineMd(span, piece.text);
         }
         if (options.onNodeClick || options.onNodeFocus || options.onNodeEdit) {
             el.addClass('is-clickable');
@@ -392,7 +383,7 @@ export async function renderMindmap(
                     masked: null,
                     settled: false,
                 };
-                drawNode(entry, node, whole);
+                drawNode(entry, node);
             }
             nextEntries.set(node.id, entry);
             if (options.app && options.sourcePath && !entry.settled) pendingMarkdown.push(entry);
@@ -738,7 +729,10 @@ export async function renderMindmap(
         // somewhere sensible before the user takes over.
         centerOnQuestion();
     };
-    window.setTimeout(settle, 0);
+    // Settle synchronously before the browser paints this frame: the nodes are
+    // already placed, and waiting for a zero-delay timer let the un-centred
+    // canvas flash for one frame when a card was revealed or a map repainted.
+    settle();
     window.setTimeout(settle, 60);
 
     return {

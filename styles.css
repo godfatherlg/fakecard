@@ -2915,19 +2915,6 @@ body.theme-dark .fakecard-image-mask-label {
   font-weight: 600;
 }
 
-.fakecard-map-node.is-whole-mask {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--color-blue) 55%, transparent);
-  background: color-mix(in srgb, var(--color-blue) 20%, transparent);
-  color: var(--text-normal);
-  min-width: 40px;
-  text-align: center;
-}
-
-.fakecard-map-question {
-  font-weight: 700;
-}
-
 /* The same blue a cloze hole uses: a mask is a mask, whatever the card type. */
 .fakecard-map-hole {
   /* Same shape as a cloze mask: inline text in brackets on a blue field. Text,
@@ -2943,12 +2930,6 @@ body.theme-dark .fakecard-image-mask-label {
 /* Another group's hole, when everything is masked: neutral, the way a cloze
    card draws the groups it is not asking about. */
 .fakecard-map-hole.is-other {
-  background: var(--background-modifier-border);
-  color: var(--text-muted);
-}
-
-.fakecard-map-node.is-whole-mask.is-other {
-  border-color: var(--background-modifier-border);
   background: var(--background-modifier-border);
   color: var(--text-muted);
 }
@@ -3218,10 +3199,7 @@ body.theme-dark .fakecard-image-mask-label {
   color: var(--text-normal);
 }
 
-.fakecard-map-node.is-whole-answer {
-  border-color: color-mix(in srgb, var(--color-green) 45%, transparent);
-  background: color-mix(in srgb, var(--color-green) 22%, transparent);
-}
+
 
 
 

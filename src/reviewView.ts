@@ -704,29 +704,76 @@ export class ReviewView extends ItemView {
      * Repaint the card on screen after it was edited elsewhere (the editor
      * split). The queue position and the side being read are left alone - a
      * card is painted, not restarted.
+     *
+     * Editing a map or cloze card can merge groups and remove the card on
+     * screen. Drop such cards (and any other removed card) from the queue and
+     * move on to the next surviving card instead of keeping the stale snapshot.
      */
     refreshCurrentCard(): void {
         const current = this.cards[this.index];
         if (!current) return;
         void this.plugin.store.list().then((all) => {
-            const fresh = all.find((entry) => entry.id === current.id);
-            if (!fresh) return;
-            const at = this.cards.findIndex((entry) => entry.id === fresh.id);
-            if (at < 0) return;
-            this.cards[at] = fresh;
+            // Another edit/refresh may already have moved the queue on.
+            if (this.cards[this.index]?.id !== current.id) return;
+            const live = new Map(all.map((entry) => [entry.id, entry]));
+            const next = this.cards.slice(this.index + 1).find((entry) => live.has(entry.id));
+            this.cards = this.cards
+                .map((entry) => live.get(entry.id))
+                .filter((entry): entry is CardRecord => entry !== undefined);
+
+            const at = this.cards.findIndex((entry) => entry.id === current.id);
+            if (at >= 0) {
+                this.index = at;
+                this.render();
+                return;
+            }
+
+            // The card on screen no longer exists: show the next survivor.
+            const nextAt = next ? this.cards.findIndex((entry) => entry.id === next.id) : -1;
+            this.index = nextAt >= 0 ? nextAt : this.cards.length;
+            if (this.index < this.cards.length) this.resetCardState();
             this.render();
         });
+    }
+
+    /** Start the card at `this.index` from its question side. */
+    private resetCardState(): void {
+        this.revealed = false;
+        this.mixedMarked = false;
+        this.mixedCount = null;
+        this.mixedCountCardId = '';
+        this.cardShownAt = Date.now();
+    }
+
+    /**
+     * Remove the current slot from the session without rating it. Used when
+     * the card was deleted by a group edit elsewhere while still on screen.
+     */
+    private skipRemovedCurrent(): void {
+        this.cards.splice(this.index, 1);
+        this.resetCardState();
+        this.render();
     }
 
     /** Command: open the editor for the card currently on screen. */
     editCurrentCard(): void {
         if (this.blockWhileRecording()) return;
-        const card = this.cards[this.index];
-        if (!card) {
+        const shown = this.cards[this.index];
+        if (!shown) {
             new Notice(tt('No card on screen.'));
             return;
         }
-        void openCardEditor(this.app, this.plugin, card, () => this.refreshCurrentCard());
+        void (async () => {
+            const live = (await this.plugin.store.list()).find((entry) => entry.id === shown.id);
+            if (this.cards[this.index]?.id !== shown.id) return;
+            if (!live) {
+                this.skipRemovedCurrent();
+                new Notice(tt('This card was removed or merged and is no longer in the deck.'));
+                return;
+            }
+            this.cards[this.index] = live;
+            await openCardEditor(this.app, this.plugin, live, () => this.refreshCurrentCard());
+        })();
     }
 
     /** Pauses the answer clock while clips play and charges the listened time. */
@@ -747,8 +794,20 @@ export class ReviewView extends ItemView {
     }
 
     private async rate(rating: Rating): Promise<void> {
-        const card = this.cards[this.index];
-        if (!card || this.blockWhileRecording()) return;
+        const shown = this.cards[this.index];
+        if (!shown || this.blockWhileRecording()) return;
+        // The queue holds snapshots. A map/cloze group edit may have changed or
+        // removed this card since it was shown; rate the stored card so a stale
+        // snapshot can neither miss the edit nor recreate a removed group card.
+        const live = (await this.plugin.store.list()).find((entry) => entry.id === shown.id);
+        if (this.cards[this.index]?.id !== shown.id) return;
+        if (!live) {
+            this.skipRemovedCurrent();
+            new Notice(tt('This card was removed or merged and is no longer in the deck.'));
+            return;
+        }
+        this.cards[this.index] = live;
+        const card = live;
         if (this.consolidation && this.isPracticeOnly(card)) {
             new Notice(tt('This card was reviewed in the last 24 hours; this session is practice only.'));
             return;
@@ -905,8 +964,11 @@ export class ReviewView extends ItemView {
             return;
         }
 
+        const existing = new Set((await this.plugin.store.list()).map((card) => card.id));
         for (const snapshot of entry.snapshots) {
             const record = JSON.parse(snapshot.json) as CardRecord;
+            // Undo puts a rating back, not a card a later group edit removed.
+            if (!existing.has(record.id)) continue;
             const at = this.cards.findIndex((card) => card.id === record.id);
             if (at >= 0) this.cards[at] = record;
             await this.plugin.store.save(record);

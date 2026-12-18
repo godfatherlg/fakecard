@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.102';
+export const WHATS_NEW_VERSION = '1.0.103';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Buttons and badges that change state no longer resize toolbars or squeeze the surrounding layout: the child-card button turns red at a fixed 26x26 size (its failing score stays in the tooltip and reset menu), the countdown capsule keeps the same width and height while it turns orange or red and shows +0.5/+1 in a small tag attached below it, and the record, mixed-up mark, browse sort, and page-tab buttons reserve space for their changing labels or arrows.',
-        zh: '会动态切换状态的按钮和徽标不再撑宽工具栏或挤压布局：建子卡按钮变红时保持固定 26×26 尺寸（失败分仍可在悬停提示和重新计数菜单查看），计时胶囊变橙、变红以及在下方附加小标签显示 +0.5/+1 时宽度和高度保持不变，录音、记混卡标记、浏览排序表头和页面导航按钮也会预先为变化的文案、次数或箭头保留空间。',
+        en: 'Revealing a mind map answer no longer flashes an unpositioned frame: the map now centres and restores its view before the browser paints.',
+        zh: '思维导图看答案不再闪烁：导图会在浏览器绘制前同步完成居中与视图恢复，不会先闪出一帧未定位的画面。',
     },
     {
-        en: 'Opening a recall path or differentiation point near the bottom of the answer now scrolls the reading pane down automatically: short notes scroll just enough to show the whole opened note, while notes taller than the pane bring their heading back to the top so reading starts at the beginning. Closing a note leaves the scroll position alone.',
-        zh: '在答案底部展开路径点或鉴别点时，阅读区域现在会自动向下滚动：短笔记会刚好滚动到展开内容完整可见，内容超过一屏的长笔记会把标题带回顶部从头显示；收起笔记不会改变当前滚动位置。',
+        en: 'Whole-node cloze holes now use the same blue [___] mask as regular holes (with hints shown as [hint] and the same green answer highlight), instead of a separate question-mark card and dashed box.',
+        zh: '整节点挖空改为与普通挖空一致的蓝色 [___] 遮盖（有提示时显示 [提示]，答案使用同样的绿色高亮），不再显示独立问号节点和虚线外框。',
+    },
+    {
+        en: 'After editing a mind map or cloze card and merging groups, the review view now drops resulting deleted cards and rating, editing, or undoing can no longer write a removed card back from a stale snapshot.',
+        zh: '编辑思维导图或挖空卡并合并分组后，复习界面会自动移除被删除的卡片；评分、编辑和撤销评分前都会读取最新卡片，不再把已删除的旧卡写回磁盘。',
     },
 ];
 

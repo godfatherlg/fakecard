@@ -485,6 +485,7 @@ const UI_ZH: Record<string, string> = {
     'Easy': '简单',
     'Open the review view first.': '请先打开复习页。',
     'No card on screen.': '当前没有卡片。',
+    'This card was removed or merged and is no longer in the deck.': '这张卡已被删除或合并，不再出现在牌组中。',
     'Copy question': '复制题目',
     'Copy mind map': '复制导图',
     'Copy card ID': '复制卡片 ID',
