@@ -134,6 +134,8 @@ export interface CardRecord {
     buriedUntil?: string;
     /** Child card finished its run: kept with history, no longer asked. */
     graduated?: boolean;
+    /** When the child graduated; used to start the parent's failing score fresh. */
+    graduatedAt?: string;
     /**
      * Manual cutoff for the child-card failing score. Reviews at or before
      * this ISO time are ignored, so the count starts over without deleting

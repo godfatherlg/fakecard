@@ -3,7 +3,7 @@ import { State } from 'ts-fsrs';
 
 import type { CardRecord } from './card';
 import { ChildCardPromptModal } from './childPrompt';
-import { childFailingScore, isGraduatable } from './childStreak';
+import { childFailingScore, effectiveChildScoreReset, isGraduatable } from './childStreak';
 import { clozeGroups } from './cloze';
 import { ImagePanelModal } from './imagePanel';
 import { joinQa, splitQa } from './qaDoc';
@@ -67,12 +67,13 @@ export class ReviewChildCards {
         const learningFlowActive = this.plugin.settings.learningStepsEnabled
             && card.fsrs?.state === State.Learning
             && card.lstep !== undefined;
+        const resetAt = effectiveChildScoreReset(card, await this.plugin.store.list());
         return childFailingScore(
             bounded,
             this.plugin.settings.childAgainScore,
             this.plugin.settings.learningStepsEnabled,
             learningFlowActive,
-            card.childScoreResetAt,
+            resetAt,
         );
     }
 
@@ -424,7 +425,8 @@ export class ReviewChildCards {
 
     /**
      * After rating a child: a run of Good ratings graduates it; once every
-     * child of the parent has graduated, the parent comes back.
+     * child of the parent has graduated, the parent comes back with its
+     * failing score reset, so the old misses do not arm the red button again.
      */
     async checkChild(child: CardRecord): Promise<{ id: string; json: string } | null> {
         if (!child.childOf) return null;
@@ -433,7 +435,9 @@ export class ReviewChildCards {
         const logs = await this.plugin.reviews.recentForCard(child.id, streak);
         if (!isGraduatable(logs.map((log) => log.rating), streak)) return null;
 
+        const graduatedAt = new Date().toISOString();
         child.graduated = true;
+        child.graduatedAt = graduatedAt;
         await this.plugin.store.save(child);
 
         const all = await this.plugin.store.list();
@@ -446,6 +450,7 @@ export class ReviewChildCards {
         // must put the parent back to paused if it was.
         const snapshot = { id: parent.id, json: JSON.stringify(parent) };
         parent.suspended = false;
+        parent.childScoreResetAt = graduatedAt;
         await this.plugin.store.save(parent);
         return snapshot;
     }

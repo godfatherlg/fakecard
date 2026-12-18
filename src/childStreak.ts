@@ -5,6 +5,33 @@
  * Ratings arrive newest first, as returned by `ReviewStore.recentForCard()`:
  * 1 = Again, 2 = Hard, 3 = Good, 4 = Easy.
  */
+import type { CardRecord } from './card';
+
+/**
+ * The cutoff a parent card's failing score counts from.
+ *
+ * A parent that returns after its child cards graduate starts over from the
+ * last graduation, so the misses that justified the child flow are not held
+ * against it again. New graduations also write `childScoreResetAt`, which
+ * keeps the reset even if the graduated children are later removed; older
+ * data without `graduatedAt` falls back to the child's `updated` time.
+ */
+export function effectiveChildScoreReset(
+    card: Pick<CardRecord, 'id' | 'childScoreResetAt'>,
+    cards: readonly CardRecord[],
+): string | undefined {
+    let reset = card.childScoreResetAt;
+    const manual = reset ? Date.parse(reset) : NaN;
+    let best = Number.isFinite(manual) ? manual : -Infinity;
+    for (const child of cards) {
+        if (child.childOf !== card.id || !child.graduated) continue;
+        const at = Date.parse(child.graduatedAt ?? child.updated);
+        if (!Number.isFinite(at) || at <= best) continue;
+        best = at;
+        reset = new Date(at).toISOString();
+    }
+    return reset;
+}
 
 /** The last `streak` ratings are all Good or Easy. */
 export function isGraduatable(

@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.106';
+export const WHATS_NEW_VERSION = '1.0.107';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The read-only card preview opened from a source badge now has a "Locate in Browse" button. It closes the preview, switches to Browse, clears old search text and deck filters, selects and scrolls to the card, and shows its preview with the edit button ready; the card and its schedule are not changed.',
-        zh: '阅读模式点击来源图标打开的只读卡片预览新增“在浏览中定位”按钮：点击后关闭预览并切换到浏览页，清空原有搜索词和牌组筛选，选中并滚动到当前卡片，右侧显示预览和编辑按钮，方便继续编辑；不会修改卡片或影响复习计划。',
-    },
-    {
-        en: 'Browse search now accepts a full card ID directly, or as id:<cardId>, and matches it case-insensitively to find exactly that card. Partial IDs do not match, and full-text search for questions, answers, decks and tags keeps working as before.',
-        zh: '浏览页搜索框现在可以直接粘贴完整卡片 ID，或使用 id:卡片ID 写法，不区分大小写，精确搜出这一张卡；输入部分 ID 不会误匹配，原有的题目、答案、牌组、标签等全文搜索保持不变。',
+        en: 'When the last child card graduates and its parent returns, the parent\'s failing score now starts over from that moment, so the misses that led to the child flow no longer keep the red child-card button highlighted. Parents whose children graduated before this fix are handled automatically as well, with no manual reset needed; scheduling and review history stay unchanged.',
+        zh: '最后一张子卡毕业、父卡恢复时，父卡的失败分现在会从毕业时刻重新开始累计，之前导致创建子卡的旧失败记录不再让子卡按钮保持红色；本次修复前已有子卡毕业的父卡也会自动按毕业时间重置，无需手动操作，排期和复习历史保持不变。',
     },
 ];
 

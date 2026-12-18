@@ -17,7 +17,7 @@ import {
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
 import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes } from '../src/rules';
 import { answerTimeBreakdown, imageAnswerCharacters, imageGroupCharacters } from '../src/answerTime';
-import { childFailingScore, childScore, hardStreakScore, hasHardStreak } from '../src/childStreak';
+import { childFailingScore, childScore, effectiveChildScoreReset, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
 import { formatClock, pointsForRatio, slowStopRatio } from '../src/reviewClock';
 import { UndoStack } from '../src/reviewUndo';
@@ -529,6 +529,65 @@ describe('child score', () => {
             { rating: 2, wasNew: false, at: reset },
             { rating: 1, wasNew: false, at: before },
         ], 2, true, false, reset)).toBe(0);
+    });
+
+    it('starts a parent over from its last graduated child', () => {
+        const parent = card({ id: 'parent', childScoreResetAt: undefined });
+        const graduated = card({
+            id: 'child',
+            childOf: 'parent',
+            graduated: true,
+            graduatedAt: '2026-12-18T18:00:00.000Z',
+        });
+        const before = new Date(2026, 10, 20, 11, 25).toISOString();
+        const after = new Date(2026, 11, 19, 9, 0).toISOString();
+        const logs = [
+            { rating: 2, wasNew: false, at: after },
+            { rating: 2, wasNew: false, at: before },
+            { rating: 2, wasNew: false, at: before },
+            { rating: 2, wasNew: false, at: before },
+        ];
+
+        // The parent returns after graduation; old Hard ratings are ignored.
+        expect(effectiveChildScoreReset(parent, [parent, graduated]))
+            .toBe('2026-12-18T18:00:00.000Z');
+        expect(childFailingScore(
+            logs,
+            2,
+            true,
+            false,
+            effectiveChildScoreReset(parent, [parent, graduated]),
+        )).toBe(1);
+
+        // Older data has no graduatedAt: updated marks the graduation.
+        const legacyChild = card({
+            id: 'legacy-child',
+            childOf: 'parent',
+            graduated: true,
+            updated: '2026-12-18T18:15:50.342Z',
+        });
+        expect(effectiveChildScoreReset(parent, [parent, legacyChild]))
+            .toBe('2026-12-18T18:15:50.342Z');
+
+        // A later manual reset wins; unrelated or ungraduated children do not.
+        const resetLater = card({
+            id: 'parent',
+            childScoreResetAt: '2026-12-19T10:00:00.000Z',
+        });
+        const otherParentChild = card({
+            id: 'other-child',
+            childOf: 'other',
+            graduated: true,
+            graduatedAt: '2026-12-19T12:00:00.000Z',
+        });
+        const activeChild = card({
+            id: 'active-child',
+            childOf: 'parent',
+            graduated: false,
+            updated: '2026-12-19T12:00:00.000Z',
+        });
+        expect(effectiveChildScoreReset(resetLater, [resetLater, graduated, legacyChild, otherParentChild, activeChild]))
+            .toBe('2026-12-19T10:00:00.000Z');
     });
 });
 

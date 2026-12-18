@@ -1,31 +1,31 @@
-# 1.0.106
+# 1.0.107
 
 ## 中文
 
-这一版新增了从阅读模式的卡片预览直达浏览页定位，以及按卡片 ID 搜索：
+这一版修复了子卡毕业后父卡仍显示红色“建子卡”提示的问题：
 
-- **卡片预览新增“在浏览中定位”**：在阅读模式下点击来源图标打开“卡片预览”后，底部按钮栏新增“在浏览中定位”。点击后会关闭预览并切换到 FakeCard 的“浏览”标签页，自动清空原有的搜索词和牌组筛选，选中并滚动到当前卡片，右侧直接显示这张卡的内容和编辑按钮（如“✎ 编辑问答”），之后可以继续编辑；这个按钮本身不会修改卡片或影响复习计划；
-- **多卡片预览定位当前卡**：如果同一个来源块有多张卡，并且在预览中通过上一张/下一张切到了其中一张，定位的就是当前正在查看的那张卡；
-- **浏览页支持按卡片 ID 搜索**：在浏览页搜索框直接输入完整卡片 ID（例如 `c_1766000000000_abc123`）即可精确搜出这一张卡；也支持 `id:卡片ID` 的写法，匹配不区分大小写；搜索框占位提示和搜索条件联想中也加入了卡片 ID 的说明；
-- **原有全文搜索保持不变**：卡片 ID 只匹配完整 ID，输入部分 ID 不会误匹配；题目、答案、牌组、标签等全文搜索继续正常工作。
+- **子卡毕业后父卡失败分自动重置**：当最后一张子卡毕业、父卡恢复出现时，会以毕业时间作为父卡失败分的新起点，之前导致创建子卡的旧 Hard/Again 记录不再计入，父卡的子卡按钮不会一恢复就继续标红；
+- **兼容已经毕业的旧数据**：对于本次修复前子卡已毕业的父卡，会按已毕业子卡的毕业时间（旧数据使用子卡的更新时间）重新确定失败分起点，现有的问题卡片不需要手动修改或重置；
+- **以后重新累计**：重置只清除毕业前的旧失败记录；父卡恢复后再次连续失败达到阈值时，仍会正常重新提示；
+- **不影响复习历史与排期**：不会修改 FSRS 状态、到期时间或复习记录，撤销子卡评分时也会正确还原父卡原状态。
 
 **请测试**
 
-1. 在阅读模式下点击带有卡片的来源图标打开卡片预览，点击底部的“在浏览中定位”，确认预览关闭并跳转到“浏览”标签页，原有搜索词和牌组筛选被清空，目标卡片被选中并滚动到可视位置，右侧显示该卡内容和编辑按钮；点击编辑按钮确认可以进入编辑；
-2. 如果同一个来源块有多张卡，在卡片预览中切换到其中一张后点击“在浏览中定位”，确认定位的是当前查看的那张卡；
-3. 在浏览页搜索框直接粘贴完整卡片 ID，确认只显示这张卡并选中预览；再尝试 `id:` 前缀和大写 ID，确认同样可以搜到；输入部分 ID 确认不会误匹配；最后测试普通关键词搜索仍然正常。
+1. 打开一张已经历子卡毕业、之前子卡按钮显示红色的父卡（例如 `8120d693-e2ce-4178-97a7-0ff31363ee36`），确认在复习界面中子卡按钮不再显示红色，也不再提示高失败分；
+2. 创建一张新的子卡并连续评 Good 使其毕业，确认最后一张子卡毕业、父卡恢复时，父卡子卡按钮不标红；之后如果父卡再次连续失败达到阈值，确认红色提示会正常重新出现；
+3. 确认复习排期、到期时间、复习次数和撤销行为没有异常。
 
 ## English
 
-This release adds a direct jump from the reading-mode card preview to the card in Browse, plus search by card ID:
+This release fixes the parent card still showing the red child-card prompt after its child cards graduate:
 
-- **Locate in Browse from the card preview**: after clicking a source badge in reading mode to open the read-only card preview, the footer now has a "Locate in Browse" button. Clicking it closes the preview, switches to the FakeCard Browse tab, clears any existing search text and deck filter, selects and scrolls to the card, and shows its preview with the edit button (such as "Edit Q&A") ready for further editing. The button itself never edits the card or changes its schedule;
-- **Multi-card previews locate the shown card**: when a source block has several cards and you navigated to one with the previous/next controls in the preview, Browse locates that currently shown card;
-- **Search by card ID in Browse**: paste a full card ID (for example `c_1766000000000_abc123`) straight into the search box to find exactly that card. The `id:<cardId>` form is also supported and matching is case-insensitive. The search placeholder and filter suggestions now mention card IDs as well;
-- **Existing full-text search is unchanged**: a card ID only matches the complete ID, so a partial ID will not match. Searching question, answer, deck, tag, and other text continues to work as before.
+- **Parent failing score resets when its children graduate**: when the last child card graduates and the parent returns, graduation time becomes the new starting point for the parent's failing score. The old Hard/Again misses that led to the child flow are no longer counted, so the child button does not stay red the moment the parent comes back;
+- **Existing graduated data is handled too**: for parents whose children graduated before this fix, the latest graduated child's graduation time (or the child's update time on older data) is used as the score cutoff, so existing affected cards need no manual reset;
+- **Counting starts fresh**: the reset only ignores old misses from before graduation; if the parent fails repeatedly again after returning and crosses the threshold, the red prompt will still come back normally;
+- **Review history and schedule are untouched**: FSRS state, due dates, and review logs are not changed, and undoing the child rating still restores the parent's previous state.
 
 **Please test**
 
-1. In reading mode, click a source badge with cards to open the card preview, then click "Locate in Browse" at the bottom. Confirm the preview closes, the Browse tab opens, any existing search text and deck filter are cleared, the target card is selected and scrolled into view, and its preview with the edit button appears on the right; click the edit button to confirm editing opens;
-2. If one source block has several cards, switch to another card in the preview and click "Locate in Browse"; confirm Browse locates the card currently being viewed;
-3. Paste a full card ID directly into the Browse search box and confirm only that card is shown and selected; try the `id:` prefix and an uppercase ID to confirm they also work; enter a partial ID and confirm it does not match; finally confirm normal keyword search still works.
+1. Open a parent card whose child cards have already graduated and that used to show the red child button (for example `8120d693-e2ce-4178-97a7-0ff31363ee36`); confirm the child button in review is no longer red and no high failing score is reported;
+2. Create a new child card and rate it Good until it graduates; confirm the parent returns with its child button not red, and that failing the parent repeatedly again after returning brings the red prompt back normally;
+3. Confirm scheduling, due dates, review counts, and undo behavior are unaffected.
