@@ -1,33 +1,29 @@
-# 1.0.104
-
-
+# 1.0.105
 
 ## 中文
 
-这一版统一了普通挖空、思维导图挖空和图片蒙版的编辑保存规则，并为图片蒙版新增了按参考字框面积估算复习时间的选项：
+这一版优化了图片蒙版揭开后的显示效果，并新增只调整今日队列显示顺序的“移到今天最后”操作：
 
-- **编辑分组不再丢复习进度**：普通挖空、思维导图挖空和图片蒙版在改组号、修改挖空外的文字或提示、调整顺序后，原卡片的 FSRS 会跟着相同的挖空内容/分组继续保留；合并分组时保留复习历史更多的卡片，另一张先备份到 `fakecard/backup/sync-removed-*.json` 再删除；拆分或新增分组的新卡不复制旧 FSRS，从头开始；
-- **删除或合并卡片不再被旧快照写回**：编辑面板保存后会重新读取最新卡片，复习和编辑中合并/删除当前分组时，旧快照不会把已移除的卡片重新写回；
-- **图片蒙版支持框选参考字计时**：图片蒙版面板新增“框选参考字”按钮。不框选时仍按设置里的默认整图字数 × 遮盖面积计算；框选一个字后，遮盖内容字数改为按“遮盖区域面积 ÷ 参考字框面积”估算，每个蒙版仍保留原来的 3 字固定成本，并在面板中实时显示估算结果；
-- **参考字框随图片卡保存**：同一张图片的所有分组卡共享参考字框，重新打开面板、拆分或新增分组时会自动继承；可随时“重选参考字”或“改用默认字数”恢复默认计算，旧卡没有参考字框时继续使用默认逻辑。
+- **图片蒙版揭开后显示透明底色**：揭开答案后蒙版不再直接消失，而是保留为透明叠加层：当前组使用与填空答案相近的淡绿色，其他组使用透明灰色阴影；揭开前仍保持不透明遮挡，翻开后图片内容清晰可读；
+- **同组与其他组一眼区分**：当前组绿色底色比 cloze 答案更淡，非当前组使用低调的灰色阴影，不会抢注意力；“遮盖全部组”设置继续保持原来的控制方式（开启时其他组以灰色阴影显示，关闭时只显示当前组答案区域），复习、浏览预览和图片放大查看表现一致；
+- **把当前卡移到今天队列最后**：复习界面顶部工具栏新增“把这张卡移到今天最后”按钮，也可从命令面板执行同一命令。点击后当前卡移到本轮队列末尾并立即显示下一张。此操作不评分、不写复习记录，也不改变 FSRS、到期时间或卡片原有排序；只调整当前复习会话的显示顺序，重新加载队列或开始新会话后仍按正常排期排序；
+- **揭开答案后移动也不会影响下一张**：揭开答案后点击移动，会回到正面重新开始下一张卡；如果当前卡已经是今天最后一张，会给出提示而不会改动队列。
 
 **请测试**
 
-1. 分别编辑普通挖空、思维导图挖空和图片蒙版，改组号、改挖空外文字、合并或拆分分组，确认原卡片的 FSRS 没有重置，被删除的卡片能在 `fakecard/backup/` 找到备份；
-2. 打开图片蒙版面板，先确认默认计算仍按设置里的整图字数显示；点击“框选参考字”并框住图上一个字，确认面板提示和估算字数切换为按字框面积计算；保存、重新打开、拆分分组后确认参考字框仍在；点击“改用默认字数”并保存后恢复默认计算；
-3. 在复习一张分组卡时编辑并合并它的分组，确认复习界面自动跳到下一张，且旧卡不会重新出现。
+1. 打开一张有多个分组的图片遮挡卡，揭开答案前确认各组仍被不透明蒙版遮挡；揭开后确认当前组显示淡绿色透明底色、其他组显示透明灰色阴影，且图片仍然可读；切换“遮盖全部组”设置，确认其他组阴影相应显示或隐藏；
+2. 在复习界面点击顶部工具栏的“把这张卡移到今天最后”按钮（或从命令面板执行“把这张卡移到今天最后”），确认当前卡移到队列最后、下一张显示正面；确认卡片复习次数、到期时间和复习记录均未改变；尝试在揭开答案后移动，确认下一张从正面开始；重新加载复习队列，确认恢复原有今日排序。
 
 ## English
 
-This release unifies how regular cloze, mind map cloze, and image masks preserve groups when editing, and adds an optional reference-character frame for image-mask review timing:
+This release improves how revealed image occlusion masks look and adds a "move to the end of today's queue" action that only changes the display order of the current review session:
 
-- **Editing groups no longer loses review progress**: renumbering groups, changing text outside holes or hints, or reordering keeps each surviving card's FSRS attached to the same hidden content/group. When groups merge, the card with more review history survives and the other is backed up to `fakecard/backup/sync-removed-*.json` before removal. Split or newly added groups start fresh without copying old FSRS;
-- **Removed or merged cards cannot be written back from stale snapshots**: panels re-read the latest stored card after syncing, and editing/review no longer recreates a card that was removed by a merge or deletion;
-- **Image masks can time by a framed reference character**: the image mask panel now has a "Frame a character" button. Without it, timing still uses the default whole-picture character count × covered area. Frame one character to estimate covered content as masked area ÷ framed character area instead (each mask keeps the existing 3-character fixed cost), with a live estimate shown in the panel;
-- **The reference character frame is saved with the image card**: all group cards for the same picture share it, and it survives reopening the panel, splitting, or adding groups. You can re-frame it or switch back to the default count at any time; older cards without a frame keep the default behavior.
+- **Revealed image masks show translucent tints**: instead of disappearing when the answer is shown, masks stay as a transparent overlay. The asked group uses a lighter version of the cloze-answer green, while other groups use a translucent grey shadow. Masks remain opaque before reveal, so the picture stays hidden until you check your answer;
+- **Clear distinction between current and other groups**: the asked group's green tint matches cloze answers but is lighter, and non-current groups appear as a subtle grey shadow. The "mask all groups" setting still controls whether other groups are shown (on: grey shadows; off: only the asked group's answer area), consistently across review, browse preview, and image zoom;
+- **Move the current card to the end of today's queue**: the review toolbar now has a "Move this card to the end of today's queue" button, also available as a command. Clicking it moves the current card to the end of this session's queue and shows the next card immediately. No rating or review log is written, and FSRS, due dates, and the card's original order are untouched; only the current session's display order changes, and rebuilding the queue or starting a new session returns to the normal schedule order;
+- **Moving after revealing stays clean for the next card**: moving after the answer is shown opens the next card on its question side; trying to move the last card gives a notice without changing the queue.
 
 **Please test**
 
-1. Edit regular cloze, mind map cloze, and image mask cards: renumber groups, change surrounding text, merge and split groups; confirm surviving cards keep their FSRS and removed cards are backed up under `fakecard/backup/`;
-2. Open the image mask panel and confirm the default timing still uses the whole-picture count from settings. Click "Frame a character", frame one character, and confirm the panel hint and estimate switch to area-ratio timing. Save, reopen, and split a group to confirm the frame persists. Click "Use default count" and save to confirm the default calculation returns;
-3. While reviewing a group card, edit and merge its group; confirm the review view advances to the next card and the removed card does not reappear.
+1. Open an image occlusion card with multiple groups and confirm masks are opaque before reveal; after reveal, confirm the asked group has a light green translucent tint and other groups have a translucent grey shadow while the picture remains readable; toggle "mask all groups" to confirm other group shadows show or hide accordingly;
+2. In the review view, click the "Move this card to the end of today's queue" toolbar button (or run "Move this card to the end of today's queue" from the command palette) and confirm the current card moves to the end and the next card opens on its question side; verify review count, due date, and review log are unchanged; move a card after revealing the answer and confirm the next card starts on its front side; reload the review queue and confirm the original today's order is restored.

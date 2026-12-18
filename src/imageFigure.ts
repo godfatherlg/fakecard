@@ -1,11 +1,27 @@
-﻿import { App } from 'obsidian';
-import type { CardRecord } from './card';
+﻿import type { App } from 'obsidian';
+import type { CardRecord, ImageMask } from './card';
+
+/** Class list for one overlay box; revealed masks are tinted, not opaque. */
+export function imageMaskClass(
+    isAsked: boolean,
+    shape: ImageMask['shape'],
+    revealed: boolean,
+): string {
+    const classes = ['fakecard-image-mask'];
+    if (revealed) classes.push('is-revealed');
+    if (isAsked) classes.push('is-current');
+    if (shape === 'ellipse') classes.push('is-ellipse');
+    return classes.join(' ');
+}
 
 /**
  * An occlusion card's picture with its masks on top.
  *
  * Shared by the review view, the browse preview and the zoom dialog, so a mask
  * can never be drawn one way in one place and another way somewhere else.
+ * Before reveal masks are opaque; after reveal they become translucent answer
+ * tints (asked group) and neutral shadows (other groups), keeping the picture
+ * readable while showing what was hidden.
  */
 export function buildImageFigure(
     app: App,
@@ -20,18 +36,19 @@ export function buildImageFigure(
     const img = wrap.createEl('img', { cls: 'fakecard-image' });
     img.src = app.vault.adapter.getResourcePath(image.path);
 
-    if (revealed || image.groups.length === 0) return wrap;
+    if (image.groups.length === 0) return wrap;
 
     const firstId = image.groups[0].id;
     const overlay = wrap.createDiv({ cls: 'fakecard-image-overlay is-static' });
     for (const group of image.groups) {
         const isAsked = group.id === firstId;
-        // The asked group is always hidden; other groups are hidden too unless
-        // "mask all groups" is switched off.
+        // The asked group is always shown; other groups are shown too unless
+        // "mask all groups" is switched off. On reveal they switch from opaque
+        // hiding masks to transparent answer/shadow tints.
         if (!isAsked && !maskAll) continue;
         for (const mask of group.masks) {
             const maskEl = overlay.createDiv({
-                cls: `fakecard-image-mask${isAsked ? ' is-current' : ''}${mask.shape === 'ellipse' ? ' is-ellipse' : ''}`,
+                cls: imageMaskClass(isAsked, mask.shape, revealed),
             });
             maskEl.style.left = `${mask.x * 100}%`;
             maskEl.style.top = `${mask.y * 100}%`;

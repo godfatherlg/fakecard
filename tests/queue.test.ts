@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { State } from 'ts-fsrs';
 import type { CardRecord } from '../src/card';
-import { buildQueueCounts, buildReviewQueue } from '../src/queue';
+import { buildQueueCounts, buildReviewQueue, moveQueueItemToEnd } from '../src/queue';
 
 const DAY = 86400000;
 
@@ -38,6 +38,26 @@ function plugin(cards: CardRecord[], settings: Partial<Record<string, unknown>> 
 }
 
 const past = new Date(Date.now() - DAY).toISOString();
+
+describe('queue display order', () => {
+    it('moves the current card to the end and keeps the others in order', () => {
+        const cards = ['a', 'b', 'c'];
+        expect(moveQueueItemToEnd(cards, 0)).toBe(true);
+        expect(cards).toEqual(['b', 'c', 'a']);
+        expect(moveQueueItemToEnd(cards, 1)).toBe(true);
+        expect(cards).toEqual(['b', 'a', 'c']);
+    });
+
+    it('does nothing when the card is already last or the index is outside the queue', () => {
+        const last = ['a', 'b'];
+        expect(moveQueueItemToEnd(last, 1)).toBe(false);
+        expect(last).toEqual(['a', 'b']);
+        expect(moveQueueItemToEnd(last, 2)).toBe(false);
+        expect(moveQueueItemToEnd(last, -1)).toBe(false);
+        expect(moveQueueItemToEnd(last, 1)).toBe(false);
+        expect(last).toEqual(['a', 'b']);
+    });
+});
 
 describe('queue counts', () => {
     const cards = [

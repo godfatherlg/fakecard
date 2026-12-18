@@ -13,7 +13,7 @@ import type { CardRecord } from './card';
 import { daysLeft, nextExamPlan } from './examPlan';
 import { tt, ttf } from './i18n';
 import { RatingKeys, keyLabel, matchesKey } from './keys';
-import { buildReviewQueue, ReviewQueue } from './queue';
+import { buildReviewQueue, moveQueueItemToEnd, ReviewQueue } from './queue';
 import { ReviewCardRenderer } from './reviewRender';
 import { ReviewChildCards } from './reviewChildCards';
 import { ReviewClocks } from './reviewClocks';
@@ -555,6 +555,13 @@ export class ReviewView extends ItemView {
                 );
             });
         }
+        if (!this.consolidation && !this.ahead) {
+            iconButton(
+                'arrow-down',
+                tt('Move this card to the end of today\'s queue (schedule unchanged)'),
+                () => this.moveCurrentCardToEnd(),
+            );
+        }
         iconButton('log-out', this.consolidation
             ? tt('Exit consolidation without rating')
             : tt('Exit review without rating'), () => {
@@ -753,6 +760,25 @@ export class ReviewView extends ItemView {
         this.cards.splice(this.index, 1);
         this.resetCardState();
         this.render();
+    }
+
+    /**
+     * Move the current card to the end of today's queue for this session.
+     *
+     * No rating or review log is written: FSRS, due date and history stay
+     * untouched. Rebuilding the queue (a new session) still uses the normal
+     * scheduled order.
+     */
+    moveCurrentCardToEnd(): void {
+        if (this.blockWhileRecording()) return;
+        if (!this.cards[this.index]) return;
+        if (!moveQueueItemToEnd(this.cards, this.index)) {
+            new Notice(tt('This card is already last in today\'s queue.'));
+            return;
+        }
+        this.resetCardState();
+        this.render();
+        new Notice(tt('Moved to the end of today\'s queue. Its schedule is unchanged.'));
     }
 
     /** Command: open the editor for the card currently on screen. */

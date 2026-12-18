@@ -270,6 +270,13 @@ export default class FakeCardPlugin extends Plugin {
             },
         });
         this.addCommand({
+            id: 'review-move-current-to-end',
+            name: tt('Move this card to the end of today\'s queue'),
+            callback: () => {
+                this.requireReviewView()?.moveCurrentCardToEnd();
+            },
+        });
+        this.addCommand({
             id: 'browse-cards',
             name: tt('Browse and edit cards'),
             callback: () => {

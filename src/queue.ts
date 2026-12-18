@@ -397,6 +397,19 @@ function selectDeckDue(
 }
 
 /**
+ * Move one queue slot to the end without rating the card.
+ *
+ * Only the display order of the current session changes; the card itself and
+ * its schedule are not touched. Returns false when there is nothing to move.
+ */
+export function moveQueueItemToEnd<T>(cards: T[], index: number): boolean {
+    if (index < 0 || index >= cards.length - 1) return false;
+    const [item] = cards.splice(index, 1);
+    cards.push(item);
+    return true;
+}
+
+/**
  * Builds the queue for one deck filter.
  *
  * Shared by the review view and the status bar so the pane and the bar can

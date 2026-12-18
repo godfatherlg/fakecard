@@ -1475,6 +1475,21 @@ body.theme-dark .fakecard-image-mask {
   border-color: #9a9a9a;
 }
 
+/* Revealed answer overlay: translucent so the picture stays readable. The
+   asked group uses the same green as a cloze answer but lighter; other groups
+   become a neutral grey shadow. */
+body.theme-light .fakecard-image-mask.is-revealed,
+body.theme-dark .fakecard-image-mask.is-revealed {
+  background: color-mix(in srgb, var(--text-muted) 18%, transparent);
+  border-color: color-mix(in srgb, var(--text-muted) 28%, transparent);
+}
+
+body.theme-light .fakecard-image-mask.is-revealed.is-current,
+body.theme-dark .fakecard-image-mask.is-revealed.is-current {
+  background: color-mix(in srgb, var(--color-green) 16%, transparent);
+  border-color: color-mix(in srgb, var(--color-green) 30%, transparent);
+}
+
 /* Ellipse masks (rect is the default) */
 .fakecard-image-mask.is-ellipse {
   border-radius: 50%;
