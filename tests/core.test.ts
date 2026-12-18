@@ -16,7 +16,7 @@ import {
 } from '../src/cloze';
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
 import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes } from '../src/rules';
-import { answerTimeBreakdown } from '../src/answerTime';
+import { answerTimeBreakdown, imageAnswerCharacters, imageGroupCharacters } from '../src/answerTime';
 import { childFailingScore, childScore, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
 import { formatClock, pointsForRatio, slowStopRatio } from '../src/reviewClock';
@@ -373,6 +373,57 @@ describe('answer time', () => {
             memoryWeight: 20,
         });
         expect(hard.seconds).toBeGreaterThan(neutral.seconds);
+    });
+
+    it('uses the default whole-picture count for image cards without a framed character', () => {
+        const imageCard = card({
+            type: 'image',
+            image: { path: 'img.png', groups: [{ id: 1, masks: [{ x: 0, y: 0, w: 1, h: 1 }] }] },
+        });
+        expect(imageAnswerCharacters(imageCard)).toBe(203);
+        const breakdown = answerTimeBreakdown(imageCard, 10, {
+            secondsPerChunk: 10,
+            passes: 3,
+            firstPassSeconds: 20,
+            historyWeight: 0,
+            memoryWeight: 0,
+        });
+        expect(breakdown.characters).toBe(203);
+        expect(breakdown.lengthSeconds).toBeCloseTo(203 / 40 * 10);
+    });
+
+    it('sizes the masked area from one framed character instead of the default count', () => {
+        const charBox = { x: 0, y: 0, w: 0.02, h: 0.02 };
+        expect(imageGroupCharacters([{ x: 0.2, y: 0.2, w: 0.1, h: 0.2 }], charBox, 200)).toBe(53);
+        // Overlapping masks count their union once, not twice.
+        expect(imageGroupCharacters([
+            { x: 0.2, y: 0.2, w: 0.1, h: 0.1 },
+            { x: 0.2, y: 0.2, w: 0.1, h: 0.1 },
+        ], charBox, 200)).toBe(31);
+        // A tiny mask smaller than the old 5% grid cell is still measured exactly.
+        expect(imageGroupCharacters([{ x: 0.111, y: 0.111, w: 0.01, h: 0.01 }], charBox, 200)).toBe(4);
+        // Without the reference frame, the default whole-picture share is unchanged.
+        expect(imageGroupCharacters([{ x: 0.2, y: 0.2, w: 0.1, h: 0.2 }], undefined, 200)).toBe(7);
+    });
+
+    it('feeds the framed-character estimate into the answer time breakdown', () => {
+        const imageCard = card({
+            type: 'image',
+            image: {
+                path: 'img.png',
+                groups: [{ id: 1, masks: [{ x: 0.2, y: 0.2, w: 0.1, h: 0.2 }] }],
+                charBox: { x: 0, y: 0, w: 0.02, h: 0.02 },
+            },
+        });
+        const breakdown = answerTimeBreakdown(imageCard, 10, {
+            secondsPerChunk: 10,
+            passes: 1,
+            firstPassSeconds: 0,
+            historyWeight: 0,
+            memoryWeight: 0,
+        });
+        expect(breakdown.characters).toBe(53);
+        expect(breakdown.lengthSeconds).toBeCloseTo(53 / 40 * 10);
     });
 });
 

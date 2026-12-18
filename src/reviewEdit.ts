@@ -99,9 +99,12 @@ export async function openCardPanel(
         // the groups of every card made from it - otherwise saving would treat
         // the other groups as deleted and take their cards with them.
         const all = await plugin.store.list();
-        const groups = all
-            .filter((entry) => entry.type === 'image' && entry.image?.path === image.path)
-            .flatMap((entry) => entry.image?.groups ?? []);
+        const cardsForImage = all
+            .filter((entry) => entry.type === 'image' && entry.image?.path === image.path);
+        const groups = cardsForImage.flatMap((entry) => entry.image?.groups ?? []);
+        const charBox = cardsForImage
+            .map((entry) => entry.image?.charBox)
+            .find((entry) => entry !== undefined);
         openPanel(new ImagePanelModal(
             app,
             plugin,
@@ -111,6 +114,7 @@ export async function openCardPanel(
             refresh,
             undefined,
             groups,
+            charBox,
         ), onClosed);
         return;
     }

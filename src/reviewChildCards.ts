@@ -323,6 +323,8 @@ export class ReviewChildCards {
                 undefined,
                 onSaved,
                 parent.id,
+                undefined,
+                parent.image?.charBox,
             ), () => {
                 // ImagePanelModal closes just before onSaved runs; give the
                 // save callback one tick to mark this close as a save.

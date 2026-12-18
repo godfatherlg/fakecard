@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.103';
+export const WHATS_NEW_VERSION = '1.0.104';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,20 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Revealing a mind map answer no longer flashes an unpositioned frame: the map now centres and restores its view before the browser paints.',
-        zh: '思维导图看答案不再闪烁：导图会在浏览器绘制前同步完成居中与视图恢复，不会先闪出一帧未定位的画面。',
+        en: 'Editing regular cloze, mind map cloze, and image mask groups now keeps FSRS with the same hidden content when groups are renumbered or surrounding text changes. Merging keeps the card with more history and backs up the other; splits and new groups start fresh.',
+        zh: '编辑普通挖空、思维导图挖空和图片蒙版分组时，改组号或修改周围文字会让 FSRS 跟着相同的挖空内容保留；合并分组保留复习历史更多的卡片并备份另一张；拆分或新增分组的新卡从头开始，不复制旧 FSRS。',
     },
     {
-        en: 'Whole-node cloze holes now use the same blue [___] mask as regular holes (with hints shown as [hint] and the same green answer highlight), instead of a separate question-mark card and dashed box.',
-        zh: '整节点挖空改为与普通挖空一致的蓝色 [___] 遮盖（有提示时显示 [提示]，答案使用同样的绿色高亮），不再显示独立问号节点和虚线外框。',
+        en: 'Saving an edited panel now re-reads the latest stored card, so merging or removing a group never lets an old snapshot resurrect a deleted card; removed cards are backed up before deletion.',
+        zh: '编辑面板保存后会重新读取最新卡片，合并或删除分组时不会再让旧快照把已删除的卡片写回来；被删除的卡片在删除前会自动备份。',
     },
     {
-        en: 'After editing a mind map or cloze card and merging groups, the review view now drops resulting deleted cards and rating, editing, or undoing can no longer write a removed card back from a stale snapshot.',
-        zh: '编辑思维导图或挖空卡并合并分组后，复习界面会自动移除被删除的卡片；评分、编辑和撤销评分前都会读取最新卡片，不再把已删除的旧卡写回磁盘。',
+        en: 'The image mask panel can now frame one reference character for timing: without a frame it keeps the default whole-picture count × covered area; with a frame, covered content is estimated as masked area ÷ framed character area instead.',
+        zh: '图片蒙版面板新增“框选参考字”：不框选时仍按默认整图字数 × 遮盖面积计算；框住一个字后，遮盖内容字数改为按遮盖面积 ÷ 参考字框面积估算。',
+    },
+    {
+        en: 'The reference character frame is shared by all group cards of the same picture and survives reopening, splitting, and adding groups. You can re-frame it or switch back to the default count at any time.',
+        zh: '参考字框会随图片卡保存，同一张图的所有分组卡共享，重新打开、拆分或新增分组都会继承；可随时重选参考字或改用默认字数恢复默认计算。',
     },
 ];
 

@@ -1521,6 +1521,44 @@ body.theme-dark .fakecard-image-mask {
   border-style: dashed;
 }
 
+/* Calibration frame: one reference character used for timing estimates. */
+.fakecard-image-char-button.is-active {
+  border-color: var(--interactive-accent);
+  color: var(--interactive-accent);
+}
+
+.fakecard-image-char-info {
+  margin: 4px 0 8px;
+}
+
+.fakecard-image-char-box {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px dashed var(--interactive-accent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+  pointer-events: none;
+}
+
+.fakecard-image-char-box.is-drawing {
+  border-style: dotted;
+}
+
+.fakecard-image-char-box-label {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  margin-bottom: 2px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
 .fakecard-image-mask-label {
   position: absolute;
   top: 2px;

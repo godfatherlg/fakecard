@@ -104,7 +104,7 @@ const EN = {
     'recovery.load.name': 'Size the day from yesterday\'s result',
     'recovery.load.desc': 'When yesterday\'s Good/Easy share was under 70%, today queues 20% fewer cards; above 90%, 10% more. It only changes how much is queued today, never a card\'s schedule, and waits for at least 10 reviews before acting.',
     'review.answerImageChars.name': 'Masked picture: characters per full image',
-    'review.answerImageChars.desc': 'An occlusion card has no text to measure, so its boxes are read as an area: a completely masked picture counts as this many characters, and the masked share of it is the answer. Each mask adds a little on top.',
+    'review.answerImageChars.desc': 'An occlusion card has no text to measure, so its boxes are read as an area: a completely masked picture counts as this many characters, and the masked share of it is the answer. Each mask adds a little on top. If one character is framed in the image mask panel, that frame is used as one character instead of this default.',
     'review.keys.desc': 'Pressed in review once the answer is shown. "Space" means the space bar; digits work on the number row and on the numpad. Clear the field to drop that shortcut.',
     'review.keyAgain.name': 'Shortcut: Again',
     'review.keyHard.name': 'Shortcut: Hard',
@@ -297,7 +297,7 @@ const ZH: Record<UiTextKey, string> = {
     'recovery.load.name': '按昨天的成功率决定今天放多少张',
     'recovery.load.desc': '昨天评 Good / Easy 的比例低于 70%，今天少放 20% 的卡；高于 90%，多放 10%。它只改变今天排多少张，不改任何卡的排期；复习记录少于 10 条时不动。',
     'review.answerImageChars.name': '图片挖空：整张图折合多少字',
-    'review.answerImageChars.desc': '图片挖空卡没有文字可量，于是把挖空当面积读：整张图完全被挖空时折合这么多字，实际只按被挖空的比例计算；每个挖空再额外记一点。',
+    'review.answerImageChars.desc': '图片挖空卡没有文字可量，于是把挖空当面积读：整张图完全被挖空时折合这么多字，实际只按被挖空的比例计算；每个挖空再额外记一点。若在图片蒙版面板中框选了一个参考字，则按该字的面积估算，不再使用这里的默认整图字数。',
     'review.keys.desc': '显示答案后按这个键评分。"Space" 表示空格键；数字键在字母区上方和小键盘上都有效。清空输入框即可取消这个快捷键。',
     'review.keyAgain.name': 'Again 快捷键',
     'review.keyHard.name': 'Hard 快捷键',
@@ -1019,6 +1019,21 @@ const UI_ZH: Record<string, string> = {
     'Shape: Rect': '形状：矩形',
     'Shape: Ellipse': '形状：椭圆',
     'Remove selected': '删除所选',
+    'Frame a character': '框选参考字',
+    'Reframe character': '重选参考字',
+    'Cancel framing': '取消框选',
+    'Use default count': '改用默认字数',
+    'Frame one character; timing will use that area as one character instead of the default whole-picture count.':
+        '框选一个字；时间会按该字框的面积估算遮盖内容，不再使用默认整图字数。',
+    'Drag on the picture to frame one character; the area of that frame will stand for one character.':
+        '在图片上框选一个字；之后会把这个字框的面积当作 1 个字来估算遮盖内容。',
+    'Timing: default whole-picture count ({chars} characters) by covered area; this group ≈ {count} characters.':
+        '时间计算：默认整图 {chars} 字，按遮盖面积折算；当前分组约 {count} 字。',
+    'Timing: framed character; this group ≈ {count} characters.':
+        '时间计算：参考字；当前分组遮盖约 {count} 字。',
+    'The framed area is too small - draw around one whole character.':
+        '框选区域太小了，请框住一个完整的字。',
+    '1 char': '1字',
     'Paste an image (Ctrl/Cmd+V), drop a file here, or choose one from disk. It is copied into the library folder.':
         '粘贴图片（Ctrl/Cmd+V）、把文件拖到这里，或从磁盘选择。图片会复制到卡片库文件夹。',
     'Paste from clipboard': '从剪贴板粘贴',

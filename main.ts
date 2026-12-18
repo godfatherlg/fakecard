@@ -1,5 +1,5 @@
 import { App, Component, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownRenderer, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TAbstractFile, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
-import type { CardImage, CardRecord } from './src/card';
+import type { CardImage, CardRecord, ImageGroup } from './src/card';
 import { clozeGroups, highlightToCloze, renderCloze, renderClozeHtml, selectionToClozeText } from './src/cloze';
 import { bindInternalLinks } from './src/internalLinks';
 import { MapPanelModal } from './src/mapPanel';
@@ -29,7 +29,8 @@ import { CardDraft, ClozeSplitMode, extractClozeLists, extractClozeScopeDrafts, 
 import { DEFAULT_SETTINGS, FakeCardSettings, FakeCardSettingTab } from './src/settings';
 import { findSourceTargets } from './src/sourceLocate';
 import { CardReadOnlyModal } from './src/cardViewer';
-import { syncClozeGroup as syncClozeGroupImpl } from './src/sourceSync';
+import { syncClozeGroup as syncClozeGroupImpl, syncMapGroup as syncMapGroupImpl } from './src/sourceSync';
+import { saveImageGroups as saveImageGroupsImpl } from './src/imageSync';
 import { CardStore } from './src/store';
 import { TempEditor } from './src/tempEdit';
 import type { FakeCardPage } from './src/viewNav';
@@ -1578,7 +1579,12 @@ export default class FakeCardPlugin extends Plugin {
             deck: this.settings.defaultDeck || 'default',
             front: embed,
             back: embed,
-            image: { path: image.path, groups: [group] },
+            image: {
+                path: image.path,
+                groups: [group],
+                ...(image.zoom !== undefined ? { zoom: image.zoom } : {}),
+                ...(image.charBox ? { charBox: { ...image.charBox } } : {}),
+            },
             source: { path: sourcePath, snapshot: image.path },
             tags: [],
             created: now,
@@ -1669,39 +1675,16 @@ export default class FakeCardPlugin extends Plugin {
     }
 
     async syncMapGroup(card: CardRecord, mapText: string): Promise<boolean> {
-        let ok = true;
-        const all = await this.store.list();
-        const groupId = card.mapGroupId;
-        const siblings = all.filter((entry) => entry.type === 'map'
-            && (groupId ? entry.mapGroupId === groupId : entry.id === card.id));
-        const groups = outlineGroups(parseOutline(mapText));
-        const wanted = groups.length > 0 ? groups : [1];
-        const plain = mapText.replace(/\{\{c\d+::([\s\S]*?)(?:::[^}]*?)?\}\}/g, '$1');
-        const now = new Date().toISOString();
+        return syncMapGroupImpl(this, card, mapText);
+    }
 
-        for (const group of wanted) {
-            const existing = siblings.find((entry) => entry.mapGroup === group);
-            if (existing) {
-                existing.mapText = mapText;
-                existing.front = plain;
-                existing.back = plain;
-                existing.updated = now;
-                if (!await this.store.save(existing)) ok = false;
-                continue;
-            }
-            const [fresh] = this.createMapCards(mapText, card.source.path, undefined, card.deck)
-                .filter((entry) => entry.mapGroup === group);
-            if (!fresh) continue;
-            fresh.mapGroupId = groupId ?? card.id;
-            fresh.tags = [...card.tags];
-            if (!await this.store.save(fresh)) ok = false;
-        }
-
-        for (const sibling of siblings) {
-            if (wanted.includes(sibling.mapGroup ?? 1)) continue;
-            if (!await this.store.remove(sibling.id)) ok = false;
-        }
-        return ok;
+    async saveImageGroups(
+        sourceCard: CardRecord,
+        image: CardImage,
+        plan: Array<{ oldId: number; group: ImageGroup }>,
+        sourcePath: string,
+    ): Promise<boolean> {
+        return saveImageGroupsImpl(this, sourceCard, image, plan, sourcePath);
     }
 
     createCards(draft: CardDraft, sourcePath: string): CardRecord[] {

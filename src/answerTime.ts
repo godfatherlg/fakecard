@@ -1,4 +1,4 @@
-import type { CardRecord } from './card';
+import type { CardRecord, ImageMask } from './card';
 import { parseCloze } from './cloze';
 
 /**
@@ -132,23 +132,102 @@ export function visibleAnswerLength(text: string): number {
 /** Grid resolution used to union mask areas: 5% cells, 400 of them. */
 const AREA_GRID = 20;
 
+/**
+ * Finer grid for calibrated timing, where a mask covering one character can be
+ * much smaller than a 5% cell. Rectangles use exact union area below; this
+ * backs up the ellipse path.
+ */
+const CALIBRATED_AREA_GRID = 256;
+
 /** Extra characters charged per box: switching between boxes costs a moment. */
 const CHARS_PER_MASK = 3;
+
+interface RectBounds {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+}
+
+function rectBounds(mask: ImageMask): RectBounds | null {
+    const x = Number(mask.x);
+    const y = Number(mask.y);
+    const w = Number(mask.w);
+    const h = Number(mask.h);
+    if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return null;
+    const left = Math.min(1, Math.max(0, x));
+    const right = Math.min(1, Math.max(0, x + w));
+    const top = Math.min(1, Math.max(0, y));
+    const bottom = Math.min(1, Math.max(0, y + h));
+    if (right <= left || bottom <= top) return null;
+    return { left, right, top, bottom };
+}
+
+/** Exact normalized area of one mask, clipped to the picture. */
+function maskArea(mask: ImageMask): number {
+    const bounds = rectBounds(mask);
+    if (!bounds) return 0;
+    const area = (bounds.right - bounds.left) * (bounds.bottom - bounds.top);
+    return mask.shape === 'ellipse' ? area * Math.PI / 4 : area;
+}
+
+/** Exact union area of normalized rectangles, without grid rounding. */
+function rectUnionArea(masks: readonly ImageMask[]): number {
+    const rects = masks
+        .map((entry) => rectBounds(entry))
+        .filter((entry): entry is RectBounds => entry !== null);
+    if (rects.length === 0) return 0;
+    const xs = [...new Set(rects.flatMap((entry) => [entry.left, entry.right]))].sort((a, b) => a - b);
+    let area = 0;
+    for (let index = 0; index < xs.length - 1; index++) {
+        const left = xs[index];
+        const right = xs[index + 1];
+        if (right <= left) continue;
+        const middle = (left + right) / 2;
+        const intervals = rects
+            .filter((entry) => entry.left < middle && entry.right > middle)
+            .map((entry) => [entry.top, entry.bottom] as const)
+            .sort((a, b) => a[0] - b[0]);
+        let covered = 0;
+        let start: number | null = null;
+        let end = 0;
+        for (const [top, bottom] of intervals) {
+            if (start === null) {
+                start = top;
+                end = bottom;
+            } else if (top > end) {
+                covered += end - start;
+                start = top;
+                end = bottom;
+            } else if (bottom > end) {
+                end = bottom;
+            }
+        }
+        if (start !== null) covered += end - start;
+        area += covered * (right - left);
+    }
+    return area;
+}
 
 /**
  * Area of the masked region, as a share of the whole picture (0..1).
  *
  * Union, not sum: overlapping boxes must not be counted twice. A coarse grid is
  * enough for a time estimate and handles ellipses without any geometry code -
- * for each cell, ask whether its centre falls inside any of the boxes.
+ * for each cell, ask whether its centre falls inside any of the boxes. `grid`
+ * overrides the resolution for calibrated estimates.
  */
-export function maskedArea(masks: ReadonlyArray<{ x: number; y: number; w: number; h: number; shape?: string }>): number {
+export function maskedArea(
+    masks: ReadonlyArray<{ x: number; y: number; w: number; h: number; shape?: string }>,
+    grid = AREA_GRID,
+): number {
     if (masks.length === 0) return 0;
-    const cell = 1 / AREA_GRID;
+    const resolution = Math.max(1, Math.min(1000, Math.round(grid)));
+    const cell = 1 / resolution;
     let hit = 0;
-    for (let row = 0; row < AREA_GRID; row++) {
+    for (let row = 0; row < resolution; row++) {
         const y = (row + 0.5) * cell;
-        for (let column = 0; column < AREA_GRID; column++) {
+        for (let column = 0; column < resolution; column++) {
             const x = (column + 0.5) * cell;
             for (const mask of masks) {
                 if (mask.shape === 'ellipse') {
@@ -167,27 +246,53 @@ export function maskedArea(masks: ReadonlyArray<{ x: number; y: number; w: numbe
             }
         }
     }
-    return hit / (AREA_GRID * AREA_GRID);
+    return hit / (resolution * resolution);
+}
+
+/**
+ * How many characters a masked region is worth.
+ *
+ * Default: the whole picture is worth `fullImageChars` characters (200 by
+ * default - a figure, not a page), and the covered share of it is what has to
+ * be recalled. Each box adds a small fixed cost, because finding the next one
+ * is work too.
+ *
+ * Calibrated: when the card has a framed reference character, that frame's
+ * area stands for one character instead. The covered area divided by the
+ * framed area is the character count, without using the default whole-picture
+ * count; the per-box fixed cost still applies.
+ */
+export function imageGroupCharacters(
+    masks: readonly ImageMask[],
+    referenceChar?: ImageMask,
+    fullImageChars = DEFAULT_IMAGE_CHARS,
+): number {
+    if (masks.length === 0) return 0;
+    const charArea = referenceChar ? maskArea(referenceChar) : 0;
+    if (charArea > 0) {
+        const area = masks.every((mask) => mask.shape !== 'ellipse')
+            ? rectUnionArea(masks)
+            : maskedArea(masks, CALIBRATED_AREA_GRID);
+        if (area <= 0) return 0;
+        return Math.max(1, Math.round(area / charArea)) + CHARS_PER_MASK * masks.length;
+    }
+    const area = maskedArea(masks);
+    if (area <= 0) return 0;
+    return Math.round(area * Math.max(20, fullImageChars)) + CHARS_PER_MASK * masks.length;
 }
 
 /**
  * How many characters an occlusion card's hidden region is worth.
  *
- * There is no text to measure, so the boxes are read as text: the whole picture
- * is worth `fullImageChars` characters (200 by default - a figure, not a page),
- * and the covered share of it is what has to be recalled. Each box adds a small
- * fixed cost, because finding the next one is work too.
+ * Only the group this card asks is hidden on its own front, so only that
+ * group's boxes are what the answer consists of.
  */
 export function imageAnswerCharacters(
     card: CardRecord,
     fullImageChars = DEFAULT_IMAGE_CHARS,
 ): number {
-    // Only the group this card asks is hidden on its own front, so only that
-    // group's boxes are what the answer consists of.
     const masks = card.image?.groups[0]?.masks ?? [];
-    const area = maskedArea(masks);
-    if (area <= 0) return 0;
-    return Math.round(area * Math.max(20, fullImageChars)) + CHARS_PER_MASK * masks.length;
+    return imageGroupCharacters(masks, card.image?.charBox, fullImageChars);
 }
 
 /** The text the user has to read back: the back side, or the hidden holes. */

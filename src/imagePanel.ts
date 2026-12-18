@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Setting } from 'obsidian';
+import { DEFAULT_IMAGE_CHARS, imageGroupCharacters } from './answerTime';
 import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import { saveAllOrRollback } from './batchSave';
 import type { CardImage, CardRecord, ImageGroup, ImageMask } from './card';
@@ -35,6 +36,13 @@ export class ImagePanelModal extends Modal {
     private shapeButton!: HTMLButtonElement;
     /** Puts the selected boxes into the group the dropdown points at. */
     private assignButton!: HTMLButtonElement;
+    /** Reference frame around one character, used for calibrated timing. */
+    private charBox: ImageMask | undefined;
+    /** True while the next drag frames that reference character. */
+    private calibrating = false;
+    private charButton!: HTMLButtonElement;
+    private clearCharButton!: HTMLButtonElement;
+    private charInfoEl!: HTMLElement;
     private history!: HistoryStack<ImageGroup[]>;
     /** Display zoom of the image (1 = fit width). Masks stay fractional. */
     private scale = 1;
@@ -66,12 +74,16 @@ export class ImagePanelModal extends Modal {
          * their cards.
          */
         allGroups?: ImageGroup[],
+        /** Existing reference-character frame; defaults to the card's own. */
+        initialCharBox?: ImageMask,
     ) {
         super(app);
         const existing = allGroups && allGroups.length > 0 ? allGroups : card?.image?.groups;
         this.groups = existing && existing.length > 0
             ? existing.map((group) => ({ id: group.id, masks: group.masks.map((mask) => ({ ...mask })) }))
             : [{ id: 1, masks: [] }];
+        const reference = initialCharBox ?? card?.image?.charBox;
+        this.charBox = reference ? { ...reference } : undefined;
     }
 
     onOpen(): void {
@@ -163,6 +175,24 @@ export class ImagePanelModal extends Modal {
             this.shapeButton.textContent = this.currentShape === 'rect' ? tt('Shape: Rect') : tt('Shape: Ellipse');
         });
 
+        this.charButton = toolbar.createEl('button', { cls: 'fakecard-image-char-button' });
+        this.charButton.addEventListener('click', () => {
+            if (this.calibrating) {
+                this.cancelCalibration();
+                return;
+            }
+            this.calibrating = true;
+            this.drawn?.remove();
+            this.drawn = null;
+            this.dragStart = null;
+            this.renderMasks();
+        });
+        this.clearCharButton = toolbar.createEl('button', {
+            cls: 'fakecard-image-char-clear',
+            text: tt('Use default count'),
+        });
+        this.clearCharButton.addEventListener('click', () => this.clearCharBox());
+
         toolbar.createEl('button', { text: tt('Remove selected') }).addEventListener('click', () => {
             this.removeSelected();
         });
@@ -179,6 +209,7 @@ export class ImagePanelModal extends Modal {
         zoomIn.addEventListener('click', () => this.setScale(this.scale + 0.2));
         // The picture editor was the one panel without the shared fill toggle.
         addFillScreenButton(this);
+        this.charInfoEl = contentEl.createEl('p', { cls: 'fakecard-help fakecard-image-char-info' });
 
         this.scrollEl = contentEl.createDiv({ cls: 'fakecard-image-scroll' });
         this.scrollEl.addEventListener('wheel', (event: WheelEvent) => {
@@ -334,6 +365,49 @@ export class ImagePanelModal extends Modal {
         this.assignButton.disabled = this.selection.length === 0;
     }
 
+    private cancelCalibration(): void {
+        this.calibrating = false;
+        this.drawn?.remove();
+        this.drawn = null;
+        this.dragStart = null;
+        this.renderMasks();
+    }
+
+    private clearCharBox(): void {
+        this.charBox = undefined;
+        this.calibrating = false;
+        this.drawn?.remove();
+        this.drawn = null;
+        this.dragStart = null;
+        this.renderMasks();
+    }
+
+    private updateCharControls(): void {
+        if (!this.charButton) return;
+        this.charButton.classList.toggle('is-active', this.calibrating);
+        this.charButton.setText(this.calibrating
+            ? tt('Cancel framing')
+            : this.charBox ? tt('Reframe character') : tt('Frame a character'));
+        this.charButton.title = tt('Frame one character; timing will use that area as one character instead of the default whole-picture count.');
+        if (this.clearCharButton) {
+            this.clearCharButton.style.display = this.charBox ? '' : 'none';
+        }
+        if (!this.charInfoEl) return;
+        if (this.calibrating) {
+            this.charInfoEl.setText(tt('Drag on the picture to frame one character; the area of that frame will stand for one character.'));
+            return;
+        }
+        const masks = this.groups.find((group) => group.id === this.currentGroup)?.masks ?? [];
+        const fullChars = this.plugin.settings?.answerTimeImageChars ?? DEFAULT_IMAGE_CHARS;
+        const count = imageGroupCharacters(masks, this.charBox, fullChars);
+        this.charInfoEl.setText(this.charBox
+            ? ttf('Timing: framed character; this group ≈ {count} characters.', { count })
+            : ttf('Timing: default whole-picture count ({chars} characters) by covered area; this group ≈ {count} characters.', {
+                chars: fullChars,
+                count,
+            }));
+    }
+
     /** Highlight every box of one group. */
     private selectGroup(groupId: number): void {
         for (const entry of this.selection) entry.el.classList.remove('is-selected');
@@ -433,7 +507,9 @@ export class ImagePanelModal extends Modal {
         if (!point) return;
         event.preventDefault();
         this.dragStart = point;
-        this.drawn = this.overlayEl.createDiv({ cls: 'fakecard-image-mask is-drawing' });
+        this.drawn = this.overlayEl.createDiv({
+            cls: this.calibrating ? 'fakecard-image-char-box is-drawing' : 'fakecard-image-mask is-drawing',
+        });
     }
 
     private onDragMove(event: MouseEvent): void {
@@ -485,6 +561,18 @@ export class ImagePanelModal extends Modal {
         this.drawn.remove();
         this.drawn = null;
         this.dragStart = null;
+
+        if (this.calibrating) {
+            if (mask.w < 0.002 || mask.h < 0.002) {
+                new Notice(tt('The framed area is too small - draw around one whole character.'));
+                this.renderMasks();
+                return;
+            }
+            this.charBox = mask;
+            this.calibrating = false;
+            this.renderMasks();
+            return;
+        }
 
         // Ignore accidental tiny rectangles (a click, not a drag).
         if (mask.w < 0.005 || mask.h < 0.005) {
@@ -562,6 +650,7 @@ export class ImagePanelModal extends Modal {
                 el.createSpan({ cls: 'fakecard-image-mask-label', text: `c${group.id}` });
                 el.dataset.groupId = String(group.id);
                 el.addEventListener('mousedown', (event) => {
+                    if (this.calibrating) return;
                     event.stopPropagation();
                     if (event.button !== 0) return;
                     const record = { groupId: group.id, mask, el };
@@ -579,6 +668,7 @@ export class ImagePanelModal extends Modal {
                 for (const dir of RESIZE_DIRECTIONS) {
                     const handle = el.createDiv({ cls: `fakecard-image-mask-handle is-${dir}` });
                     handle.addEventListener('mousedown', (event) => {
+                        if (this.calibrating) return;
                         if (event.button !== 0) return;
                         event.preventDefault();
                         event.stopPropagation();
@@ -589,8 +679,14 @@ export class ImagePanelModal extends Modal {
                 }
             }
         }
+        if (this.charBox) {
+            const reference = this.overlayEl.createDiv({ cls: 'fakecard-image-char-box' });
+            this.positionMask(reference, this.charBox);
+            reference.createSpan({ cls: 'fakecard-image-char-box-label', text: tt('1 char') });
+        }
         if (drawing) this.overlayEl.appendChild(drawing);
         this.updateAssignButton();
+        this.updateCharControls();
     }
 
     /** Masks currently selected, with the element that draws each one. */
@@ -690,14 +786,16 @@ export class ImagePanelModal extends Modal {
             groups: plan.map((entry) => entry.group),
             zoom: this.card?.image?.zoom,
         };
-
-        // One card per group (Anki model): each group schedules separately.
-        const cards = this.plugin.createImageCards(image, this.sourcePath);
-        if (this.childOf) {
-            for (const card of cards) card.childOf = this.childOf;
+        if (this.charBox) {
+            image.charBox = { ...this.charBox };
         }
 
+        // One card per group (Anki model): each group schedules separately.
         if (!this.card) {
+            const cards = this.plugin.createImageCards(image, this.sourcePath);
+            if (this.childOf) {
+                for (const card of cards) card.childOf = this.childOf;
+            }
             // A set of groups is one card creation: either all of it lands or
             // none does. A partial save would leave the panel holding groups
             // that are already in the vault, and the next press would create
@@ -719,54 +817,12 @@ export class ImagePanelModal extends Modal {
             return;
         }
 
-        // Reconcile with the cards that already exist for this picture, one per
-        // group: a group that survives keeps its card id and FSRS history, a new
-        // group gets a card of its own, a group that lost every box takes its
-        // card with it. Replacing the lot would reset every group's schedule just
-        // because one box changed.
-        const all = await this.plugin.store.list();
-        const known = new Map<number, CardRecord>();
-        for (const entry of all) {
-            if (entry.type !== 'image' || entry.image?.path !== image.path) continue;
-            const groupId = entry.image.groups[0]?.id;
-            if (groupId !== undefined) known.set(groupId, entry);
-        }
+        // Reconcile with the existing cards for this picture: surviving groups
+        // keep their FSRS identity, merges keep the card with more history, new
+        // groups start fresh and removed cards are backed up before deletion.
+        if (!await this.plugin.saveImageGroups(this.card, image, plan, this.sourcePath)) return;
 
-        // A new group is the same picture and the same knowledge, so it takes
-        // over the deck, tags and schedule of the card being edited - only the id
-        // is new. The due date is pulled to today, otherwise a region nobody has
-        // seen yet would inherit a date weeks away and never show up.
-        const source = this.card;
-        const inherit = (card: CardRecord): void => {
-            card.deck = source.deck;
-            card.tags = [...(source.tags ?? [])];
-            if (source.childOf) card.childOf = source.childOf;
-            if (source.fsrs) {
-                card.fsrs = { ...source.fsrs, due: new Date() };
-            }
-        };
-
-        const kept = new Set<number>();
-        for (const [index, entry] of plan.entries()) {
-            const card = cards[index];
-            kept.add(entry.oldId);
-            const existing = known.get(entry.oldId);
-            if (!existing) {
-                inherit(card);
-                if (!await this.plugin.store.save(card)) return;
-                continue;
-            }
-            existing.image = card.image;
-            existing.front = card.front;
-            existing.back = card.back;
-            existing.updated = new Date().toISOString();
-            if (!await this.plugin.store.save(existing)) return;
-        }
-        for (const [groupId, entry] of known) {
-            if (!kept.has(groupId) && !await this.plugin.store.remove(entry.id)) return;
-        }
-
-        new Notice(ttf('Saved {count} image card(s).', { count: cards.length }));
+        new Notice(ttf('Saved {count} image card(s).', { count: plan.length }));
         this.close();
         this.onSaved?.();
     }

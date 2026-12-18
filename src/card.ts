@@ -46,6 +46,12 @@ export interface CardImage {
     path: string;
     groups: ImageGroup[];
     /**
+     * One framed character on the picture (fractions of the image), used as
+     * the timing unit when the card does not use the default whole-picture
+     * character count. Absent means the default area-share estimate.
+     */
+    charBox?: ImageMask;
+    /**
      * Size the picture is drawn at, as a multiple of "fits the pane".
      *
      * Set by Ctrl+wheel while reviewing, so the size a card was last read at

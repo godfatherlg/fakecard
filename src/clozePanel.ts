@@ -337,18 +337,28 @@ export class ClozePanelModal extends Modal {
         }
         card.deck = this.deckEl.value || card.deck;
         card.tags = parseTags(this.tagsEl.value);
-        await this.plugin.syncClozeGroup(card, text);
-        await this.plugin.store.save(card);
+        if (!await this.plugin.syncClozeGroup(card, text)) return;
+        const fresh = (await this.plugin.store.list()).find((entry) => entry.id === card.id);
         this.close();
-        await this.plugin.tempEdit.open(card, 'clozeText', undefined, () => {
+        if (!fresh) {
+            // The edited group was merged or removed, so this card snapshot no
+            // longer exists; never save it back over the new group cards.
+            this.onSaved?.();
+            return;
+        }
+        fresh.deck = card.deck;
+        fresh.tags = [...card.tags];
+        if (!await this.plugin.store.save(fresh)) return;
+        const freshId = fresh.id;
+        await this.plugin.tempEdit.open(fresh, 'clozeText', undefined, () => {
             void this.plugin.store.list().then((all) => {
-                const fresh = all.find((entry) => entry.id === card.id);
-                if (!fresh) return;
+                const reopened = all.find((entry) => entry.id === freshId);
+                if (!reopened) return;
                 new ClozePanelModal(
                     this.app,
                     this.plugin,
                     this.sourcePath,
-                    fresh,
+                    reopened,
                     undefined,
                     this.onSaved,
                 ).open();
@@ -631,11 +641,17 @@ export class ClozePanelModal extends Modal {
 
         if (this.card) {
             // Update every card that belongs to this cloze group (each group
-            // is its own card with its own schedule).
+            // is its own card with its own schedule). The edited card may have
+            // been removed by a merge, so re-read it instead of saving the old
+            // snapshot back.
+            const id = this.card.id;
             if (!await this.plugin.syncClozeGroup(this.card, text)) return;
-            this.card.deck = deck;
-            this.card.tags = tags;
-            if (!await this.plugin.store.save(this.card)) return;
+            const live = (await this.plugin.store.list()).find((entry) => entry.id === id);
+            if (live) {
+                live.deck = deck;
+                live.tags = tags;
+                if (!await this.plugin.store.save(live)) return;
+            }
         } else {
             const cards = this.plugin.createClozeCards(text, this.sourcePath, undefined, deck);
             let saved = 0;
