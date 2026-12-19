@@ -3,6 +3,7 @@ import { State } from 'ts-fsrs';
 import { isBuried, type CardRecord } from './card';
 import { dayStreak, lastDays } from './reviews';
 import type { ReviewLog } from './reviews';
+import { offsetStudyDayKey, studyDayKey, studyDayStart } from './studyDay';
 import { tt, ttf } from './i18n';
 import { setFakecardTooltip } from './ui';
 import { renderViewNav } from './viewNav';
@@ -58,8 +59,9 @@ export class StatsView extends ItemView {
         ]);
         this.cards = cards;
         this.history = history;
-        this.recent = lastDays(history, 90);
-        this.streak = dayStreak(history);
+        const hour = this.plugin.settings.dayStartHour;
+        this.recent = lastDays(history, 90, hour);
+        this.streak = dayStreak(history, hour);
         this.loading = false;
         this.render();
     }
@@ -84,7 +86,8 @@ export class StatsView extends ItemView {
                 void this.plugin.newCard();
             });
 
-        const todayKey = this.dayKey(new Date());
+        const hour = this.plugin.settings.dayStartHour;
+        const todayKey = studyDayKey(new Date(), hour);
         const todayLogs = this.recent.get(todayKey) ?? [];
         // Ratings / retention are windowed to the last 30 days.
         const last30Keys = Array.from(this.recent.keys()).slice(-30);
@@ -209,13 +212,11 @@ export class StatsView extends ItemView {
         const today = new Date();
         const forecast = new Map<string, number>();
         for (let offset = 0; offset < 30; offset++) {
-            const date = new Date(today);
-            date.setDate(today.getDate() + offset);
-            forecast.set(this.dayKey(date), 0);
+            forecast.set(offsetStudyDayKey(today, offset, hour), 0);
         }
         for (const card of this.cards) {
             if (!card.fsrs || card.fsrs.state === State.New) continue;
-            const key = this.dayKey(new Date(card.fsrs.due));
+            const key = studyDayKey(new Date(card.fsrs.due), hour);
             if (forecast.has(key)) forecast.set(key, (forecast.get(key) ?? 0) + 1);
         }
 
@@ -391,8 +392,7 @@ export class StatsView extends ItemView {
 
     /** One entry per day from the first day on record up to today. */
     private heatmapSeries(): Array<[string, number]> {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = studyDayStart(new Date(), this.plugin.settings.dayStartHour);
 
         const start = new Date(today);
         const first = Array.from(this.history.keys()).sort()[0];
@@ -432,7 +432,8 @@ export class StatsView extends ItemView {
         const grid = scroll.createDiv({ cls: 'fakecard-heatmap' });
 
         // Pad the first column so every column holds Sunday..Saturday.
-        const firstDay = new Date(`${entries[0]?.[0] ?? this.dayKey(new Date())}T00:00:00`);
+        const fallback = studyDayKey(new Date(), this.plugin.settings.dayStartHour);
+        const firstDay = new Date(`${entries[0]?.[0] ?? fallback}T00:00:00`);
         for (let pad = 0; pad < firstDay.getDay(); pad++) {
             grid.createDiv({ cls: 'fakecard-heatmap-cell is-empty' });
         }

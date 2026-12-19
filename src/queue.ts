@@ -13,8 +13,9 @@ import type { ReviewLog } from './reviews';
  * the limit per deck so decks can carry their own daily caps.
  */
 export async function effectiveReviewLimit(plugin: FakeCardPlugin): Promise<number> {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
+    const now = new Date();
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
     const logs = plugin.settings.adaptiveDailyLoad
         ? (await plugin.reviews.forDay(yesterday)).filter((log) => !log.ahead)
         : [];

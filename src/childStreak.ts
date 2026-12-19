@@ -6,6 +6,7 @@
  * 1 = Again, 2 = Hard, 3 = Good, 4 = Easy.
  */
 import type { CardRecord } from './card';
+import { DEFAULT_DAY_START_HOUR, studyDayKey } from './studyDay';
 
 /**
  * The cutoff a parent card's failing score counts from.
@@ -85,11 +86,11 @@ export interface ScoredReview {
     slow?: boolean;
 }
 
-function localDay(at?: string): string | null {
+function localDay(at?: string, dayStartHour = DEFAULT_DAY_START_HOUR): string | null {
     if (!at) return null;
     const date = new Date(at);
     if (Number.isNaN(date.getTime())) return null;
-    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+    return studyDayKey(date, dayStartHour);
 }
 
 /**
@@ -140,6 +141,7 @@ export function childFailingScore(
     learningStepsEnabled = true,
     learningFlowActive = false,
     resetAt?: string,
+    dayStartHour = DEFAULT_DAY_START_HOUR,
 ): number {
     const resetTime = resetAt ? Date.parse(resetAt) : NaN;
     const recent = Number.isFinite(resetTime)
@@ -157,11 +159,11 @@ export function childFailingScore(
         return latest ? childScore([latest], againScore) : 0;
     }
     const firstNew = recent.find((log) => log.wasNew);
-    const firstDay = firstNew ? localDay(firstNew.at) : null;
+    const firstDay = firstNew ? localDay(firstNew.at, dayStartHour) : null;
     let keptFirstDayReview = false;
     const counted = recent.filter((log) => {
         if (log.wasNew) return false;
-        if (!firstDay || localDay(log.at) !== firstDay) return true;
+        if (!firstDay || localDay(log.at, dayStartHour) !== firstDay) return true;
         if (keptFirstDayReview) return false;
         keptFirstDayReview = true;
         return true;

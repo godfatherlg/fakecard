@@ -36,6 +36,8 @@ const EN = {
     'ahead.heading': 'Study ahead',
     'review.newPerDay.name': 'New cards per day',
     'review.newPerDay.desc': 'How many unseen cards are introduced per day. Held back while due cards exceed the daily limit.',
+    'review.dayStart.name': 'Daily refresh hour (0-23)',
+    'review.dayStart.desc': 'The local hour when the next study day begins. New-card and review quotas, today\'s stats, streaks and buried cards roll over at this hour. Default 4 (4:00 AM), like Anki, so studying at 1-3 AM still counts for the previous day.',
     'review.maxPerDay.name': 'Maximum reviews per day',
     'review.maxPerDay.desc': 'The day\'s base ceiling. "Add reviews" raises it for the current session only.',
     'review.deckLimits.name': 'Per-deck daily limits',
@@ -230,6 +232,8 @@ const ZH: Record<UiTextKey, string> = {
     'ahead.heading': '提前复习',
     'review.newPerDay.name': '每天新卡数量',
     'review.newPerDay.desc': '每天引入多少张尚未学过的新卡片；到期卡超过每日上限时会自动暂停。',
+    'review.dayStart.name': '每日刷新时间（0-23 点）',
+    'review.dayStart.desc': '每天几点切换新的一天：新卡和复习额度、今日统计、连续天数以及“埋藏到明天”都会在这个时刻刷新。默认 4（凌晨 4 点），与 Anki 一致，方便熬夜学习：凌晨 1 到 3 点学习仍算前一天。',
     'review.maxPerDay.name': '每天复习上限',
     'review.maxPerDay.desc': '单日复习的基础上限；「加复习」只在本次会话里临时提高它。',
     'review.deckLimits.name': '按牌组每日上限',
@@ -1057,11 +1061,11 @@ const UI_ZH: Record<string, string> = {
     'Question on the front, answer on the back.': '正面问题，背面答案。',
     'Anki {{c1::...}} masks, one or more groups.': 'Anki 风格的 {{c1::...}} 挖空，可有一个或多个分组。',
     'Cloze: independent list items': '填空：列表项独立成卡',
-    'Each list item becomes its own card. This is the default when generating from a note.':
-        '每个列表项各自成一张卡；从笔记自动生成时默认使用这种方式。',
+    'Each first-level list item becomes its own card (nested items stay inside it). This is the default when generating from a note.':
+        '每个一级列表项各自成一张卡（嵌套子项保留在这张卡里）；从笔记自动生成时默认使用这种方式。',
     'Cloze: one text with groups': '填空：一份文本按组分卡',
-    'Keep c1/c2/c3 groups in one text; each group becomes its own review card.':
-        '保留 c1/c2/c3 分组文本，每个组各成一张复习卡。',
+    'Keep c1/c2/c3 groups in one text. Each first-level list item is one group (nested items share it); each group becomes its own review card.':
+        '保留 c1/c2/c3 分组文本；每个一级列表项作为一组（嵌套子项共用这一组），每个组各成一张复习卡。',
     'Draw mask groups on an image (from the clipboard, or right-click any image).':
         '在图片上画挖空分组（可粘贴剪贴板图片，或右键任意图片）。',
     'Preview {count} card(s)': '预览 {count} 张卡片',

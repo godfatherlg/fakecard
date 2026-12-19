@@ -11,6 +11,7 @@ import { openCardEditor } from './reviewEdit';
 import { matchesQuery, SearchContext } from './search';
 import { suggestFor, type Suggestion } from './searchSuggest';
 import { jumpToCardSource } from './sourceJump';
+import { nextStudyDayStart, studyDayStart } from './studyDay';
 import { parseTags, setFakecardTooltip } from './ui';
 import { renderViewNav } from './viewNav';
 import type { SavedSearch } from './settings';
@@ -174,8 +175,7 @@ export class BrowseView extends ItemView {
         // Context for is:orphan / rated:N - how many days ago each card was
         // last reviewed, so rated:7 covers the whole week instead of today only.
         const recentLogs = await this.plugin.reviews.recent(90);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = studyDayStart(new Date(), this.plugin.settings.dayStartHour);
         const ratedAgo = new Map<string, number>();
         for (const [dayKey, logs] of recentLogs) {
             const [year, month, day] = dayKey.split('-').map(Number);
@@ -247,8 +247,7 @@ export class BrowseView extends ItemView {
 
     /** Hide a card from today's queue without touching its schedule. */
     private async setBuried(ids: Iterable<string>, buried: boolean): Promise<void> {
-        const end = new Date();
-        end.setHours(23, 59, 59, 999);
+        const end = nextStudyDayStart(new Date(), this.plugin.settings.dayStartHour);
         const all = await this.plugin.store.list();
         let changed = 0;
         for (const id of ids) {

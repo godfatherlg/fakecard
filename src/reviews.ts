@@ -1,5 +1,12 @@
 import { App, Notice, TFolder, TFile, normalizePath } from 'obsidian';
 import { ttf } from './i18n';
+import {
+    clampDayStartHour,
+    DEFAULT_DAY_START_HOUR,
+    offsetStudyDayKey,
+    recentStudyDayKeys,
+    studyDayKey,
+} from './studyDay';
 
 export interface ReviewLog {
     cardId: string;
@@ -34,12 +41,9 @@ export interface ReviewLog {
     ahead?: boolean;
 }
 
-/** YYYY-MM-DD in local time, the name of the day file. */
-export function dayKey(date: Date): string {
-    const y = date.getFullYear();
-    const m = date.getMonth() + 1;
-    const d = date.getDate();
-    return `${y}-${m < 10 ? '0' : ''}${m}-${d < 10 ? '0' : ''}${d}`;
+/** YYYY-MM-DD study-day label, the name of the day file. */
+export function dayKey(date: Date, dayStartHour = DEFAULT_DAY_START_HOUR): string {
+    return studyDayKey(date, dayStartHour);
 }
 
 /**
@@ -59,11 +63,107 @@ export class ReviewStore {
     /** Day files we just wrote; their vault event must keep the cache. */
     private writing = new Set<string>();
 
-    constructor(private app: App, private libraryFolder: string) {}
+    private dayStartHour: number;
+
+    constructor(
+        private app: App,
+        private libraryFolder: string,
+        dayStartHour = DEFAULT_DAY_START_HOUR,
+    ) {
+        this.dayStartHour = clampDayStartHour(dayStartHour);
+    }
 
     /** Drop the cached days (a vault-wide rebuild, or an external edit). */
     invalidate(): void {
         this.cache.clear();
+    }
+
+    private keyFor(date: Date): string {
+        return studyDayKey(date, this.dayStartHour);
+    }
+
+    /**
+     * Re-file existing logs by the current rollover hour.
+     *
+     * Timestamps are kept; only the day file each entry lives in changes, so
+     * switching the refresh hour (or upgrading from the old midnight boundary)
+     * immediately moves 00:00-03:59 reviews into the previous study day. All
+     * source files must parse; if any is corrupt it is left untouched and no
+     * file is rewritten, so logs can never be dropped by a repair.
+     */
+    async rebucketDays(): Promise<number> {
+        const folder = this.app.vault.getAbstractFileByPath(this.reviewsFolder);
+        if (!(folder instanceof TFolder)) return 0;
+        const files = folder.children.filter(
+            (child): child is TFile => child instanceof TFile && /^\d{4}-\d{2}-\d{2}\.json$/.test(child.name),
+        );
+        if (files.length === 0) return 0;
+
+        const originals = new Map<string, ReviewLog[]>();
+        for (const file of files) {
+            const day = file.name.slice(0, 10);
+            try {
+                const parsed = JSON.parse(await this.app.vault.cachedRead(file)) as ReviewLog[];
+                if (!Array.isArray(parsed)) return 0;
+                originals.set(day, parsed);
+            } catch {
+                // Preserve everything rather than rebuilding over a damaged day.
+                return 0;
+            }
+        }
+
+        const target = new Map<string, ReviewLog[]>();
+        let moved = 0;
+        for (const [sourceDay, logs] of originals) {
+            for (const log of logs) {
+                const date = log && typeof log.at === 'string' ? new Date(log.at) : null;
+                const usable = date !== null && Number.isFinite(date.getTime());
+                const targetDay = usable ? this.keyFor(date) : sourceDay;
+                if (targetDay !== sourceDay) moved++;
+                const list = target.get(targetDay) ?? [];
+                list.push(log);
+                target.set(targetDay, list);
+            }
+        }
+        if (moved === 0) return 0;
+
+        for (const list of target.values()) {
+            list.sort((a, b) => String(a?.at ?? '').localeCompare(String(b?.at ?? '')));
+        }
+
+        const keys = new Set([...originals.keys(), ...target.keys()]);
+        for (const day of keys) {
+            const before = originals.get(day);
+            const after = target.get(day) ?? [];
+            if (before && JSON.stringify(before) === JSON.stringify(after)) continue;
+            if (!before && after.length === 0) continue;
+            const path = this.dayPath(day);
+            const file = this.app.vault.getAbstractFileByPath(path);
+            const json = JSON.stringify(after, null, 2);
+            try {
+                if (file instanceof TFile) await this.app.vault.modify(file, json);
+                else await this.app.vault.create(path, json);
+            } catch (error) {
+                console.error('fakecard: could not re-file review day', path, error);
+                return moved;
+            }
+        }
+        this.cache.clear();
+        return moved;
+    }
+
+    /**
+     * Apply a changed rollover hour and re-file stored logs when it differs.
+     * Startup calls `rebucketDays` separately to migrate the old midnight
+     * layout into the default 4 AM layout even though the stored hour did not
+     * change (it simply had no value before).
+     */
+    async syncDayStartHour(dayStartHour: number): Promise<void> {
+        const next = clampDayStartHour(dayStartHour);
+        if (next === this.dayStartHour) return;
+        this.dayStartHour = next;
+        this.cache.clear();
+        await this.rebucketDays();
     }
 
     /**
@@ -138,7 +238,7 @@ export class ReviewStore {
 
     async append(log: ReviewLog): Promise<void> {
         await this.ensure();
-        const day = dayKey(new Date(log.at));
+        const day = this.keyFor(new Date(log.at));
         const path = this.dayPath(day);
         const file = this.app.vault.getAbstractFileByPath(path);
         let logs = this.cache.get(day);
@@ -184,7 +284,7 @@ export class ReviewStore {
 
         const byDay = new Map<string, ReviewLog[]>();
         for (const log of entries) {
-            const day = dayKey(new Date(log.at));
+            const day = this.keyFor(new Date(log.at));
             const list = byDay.get(day) ?? [];
             list.push(log);
             byDay.set(day, list);
@@ -244,7 +344,7 @@ export class ReviewStore {
      * the daily limits or the stats, so the log entry is removed again.
      */
     async remove(cardId: string, at: string): Promise<void> {
-        const day = dayKey(new Date(at));
+        const day = this.keyFor(new Date(at));
         const path = this.dayPath(day);
         const file = this.app.vault.getAbstractFileByPath(path);
         if (!(file instanceof TFile)) {
@@ -276,7 +376,10 @@ export class ReviewStore {
     }
 
     async forDay(date: Date): Promise<ReviewLog[]> {
-        const day = dayKey(date);
+        return this.forDayKey(this.keyFor(date));
+    }
+
+    private async forDayKey(day: string): Promise<ReviewLog[]> {
         const cached = this.cache.get(day);
         if (cached) return cached;
 
@@ -298,22 +401,16 @@ export class ReviewStore {
     }
 
     /**
-     * Last `days` days, oldest first, grouped by day key.
+     * Last `days` study days, oldest first, grouped by day key.
      *
      * The days are read in parallel: on a cold vault every miss costs a round
      * trip to the disk, and a page that waits for them one by one feels stuck.
      */
     async recent(days: number): Promise<Map<string, ReviewLog[]>> {
-        const dates: Date[] = [];
-        const today = new Date();
-        for (let offset = days - 1; offset >= 0; offset--) {
-            const date = new Date(today);
-            date.setDate(today.getDate() - offset);
-            dates.push(date);
-        }
-        const logs = await Promise.all(dates.map((date) => this.forDay(date)));
+        const keys = recentStudyDayKeys(new Date(), days, this.dayStartHour);
+        const logs = await Promise.all(keys.map((key) => this.forDayKey(key)));
         const out = new Map<string, ReviewLog[]>();
-        dates.forEach((date, index) => out.set(dayKey(date), logs[index]));
+        keys.forEach((key, index) => out.set(key, logs[index]));
         return out;
     }
 
@@ -362,11 +459,10 @@ export class ReviewStore {
      */
     async recentForCard(cardId: string, limit: number, maxDays = 30): Promise<ReviewLog[]> {
         const logs: ReviewLog[] = [];
-        const today = new Date();
+        const now = new Date();
         for (let offset = 0; offset < maxDays && logs.length < limit; offset++) {
-            const date = new Date(today);
-            date.setDate(today.getDate() - offset);
-            const entries = await this.forDay(date);
+            const key = offsetStudyDayKey(now, -offset, this.dayStartHour);
+            const entries = await this.forDayKey(key);
             for (let i = entries.length - 1; i >= 0 && logs.length < limit; i--) {
                 if (entries[i].cardId === cardId) logs.push(entries[i]);
             }
@@ -377,7 +473,7 @@ export class ReviewStore {
 }
 
 /**
- * The last `days` day keys, oldest first, filled from a history map.
+ * The last `days` study-day keys, oldest first, filled from a history map.
  *
  * Derived from a map that is already in memory: the statistics page needs the
  * whole history anyway, so nothing is read a second time to build its window.
@@ -385,26 +481,26 @@ export class ReviewStore {
 export function lastDays(
     history: Map<string, ReviewLog[]>,
     days: number,
+    dayStartHour = DEFAULT_DAY_START_HOUR,
+    now = new Date(),
 ): Map<string, ReviewLog[]> {
     const out = new Map<string, ReviewLog[]>();
-    const today = new Date();
-    for (let offset = days - 1; offset >= 0; offset--) {
-        const date = new Date(today);
-        date.setDate(today.getDate() - offset);
-        const key = dayKey(date);
+    for (const key of recentStudyDayKeys(now, days, dayStartHour)) {
         out.set(key, history.get(key) ?? []);
     }
     return out;
 }
 
-/** Consecutive days with at least one review, counting back from today. */
-export function dayStreak(history: Map<string, ReviewLog[]>): number {
+/** Consecutive study days with at least one review, counting back from today. */
+export function dayStreak(
+    history: Map<string, ReviewLog[]>,
+    dayStartHour = DEFAULT_DAY_START_HOUR,
+    now = new Date(),
+): number {
     let streak = 0;
-    const today = new Date();
     for (let offset = 0; offset < 3650; offset++) {
-        const date = new Date(today);
-        date.setDate(today.getDate() - offset);
-        if ((history.get(dayKey(date)) ?? []).length === 0) break;
+        const key = offsetStudyDayKey(now, -offset, dayStartHour);
+        if ((history.get(key) ?? []).length === 0) break;
         streak++;
     }
     return streak;

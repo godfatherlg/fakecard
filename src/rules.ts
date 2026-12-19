@@ -1,4 +1,4 @@
-import { clozeGroups, clozeToHighlight, highlightToCloze, renderCloze, selectionToClozeText } from './cloze';
+import { clozeGroups, clozeToHighlight, highlightToCloze, renderCloze, selectionToClozeText, splitMultilineHighlights } from './cloze';
 
 /**
  * Card generation rules.
@@ -12,11 +12,12 @@ import { clozeGroups, clozeToHighlight, highlightToCloze, renderCloze, selection
  *   Back  = the heading + everything until the next heading of the same or a
  *           higher level.
  *
- * Cloze - one LIST ITEM is one card:
+ * Cloze - one FIRST-LEVEL LIST ITEM is one card:
  *   - 解表剂：==麻黄==、桂枝
  *   - 主治：==外感风寒==
  *
- *   Each item with a highlight becomes its own card, so one list entry is one
+ *   Each first-level item with a highlight becomes its own card (including
+ *   any nested list items under it), so one top-level list entry is one
  *   question. Holes inside that item share GROUP 1; grouping a single item
  *   further happens later in the manual panel.
  */
@@ -252,9 +253,81 @@ export function extractClozeScopeRanges(markdown: string): ClozeScopeRange[] {
     }));
 }
 
+/**
+ * Convert highlights to cloze tokens with each first-level list item as one
+ * group.
+ *
+ * All highlights inside that item (nested child list items and indented
+ * continuations included) share the same cN group; the next first-level item
+ * with highlights gets the next group. Non-list lines keep the per-line
+ * grouping of `selectionToClozeText`.
+ */
+export function selectionToGroupedClozeText(selection: string): string {
+    const lines = splitMultilineHighlights(selection).split('\n');
+    const fenced = fencedLineMask(lines);
+    const out: string[] = [];
+    let nextGroup = 1;
+    let i = 0;
+    const convertLine = (line: string, group: number): string =>
+        selectionToClozeText(line).replace(/\{\{c\d+::/g, `{{c${group}::`);
+
+    while (i < lines.length) {
+        const line = lines[i];
+        if (fenced[i] || !LIST_RE.test(line)) {
+            if (/==[^=]+==/.test(line)) out.push(convertLine(line, nextGroup++));
+            else out.push(line);
+            i++;
+            continue;
+        }
+
+        const baseIndent = indentWidth(line);
+        const start = i;
+        i++;
+        while (i < lines.length) {
+            const next = lines[i];
+            if (fenced[i]) break;
+            if (LIST_RE.test(next)) {
+                if (indentWidth(next) <= baseIndent) break;
+                i++;
+                continue;
+            }
+            if (/^[ \t]*(```|~~~)/.test(next)) break;
+            if (next.trim() === '') {
+                let peek = i + 1;
+                while (peek < lines.length && lines[peek].trim() === '') peek++;
+                if (peek < lines.length
+                    && !fenced[peek]
+                    && !/^[ \t]*(```|~~~)/.test(lines[peek])
+                    && indentWidth(lines[peek]) > baseIndent) {
+                    i++;
+                    continue;
+                }
+                break;
+            }
+            if (/^[ \t]+\S/.test(next)) {
+                i++;
+                continue;
+            }
+            break;
+        }
+
+        const block = lines.slice(start, i);
+        if (!block.some((entry) => /==[^=]+==/.test(entry))) {
+            out.push(...block);
+            continue;
+        }
+        const group = nextGroup++;
+        for (const entry of block) {
+            if (/==[^=]+==/.test(entry)) out.push(convertLine(entry, group));
+            else out.push(entry);
+        }
+    }
+    return out.join('\n');
+}
+
 function ensureClozeTokens(text: string): string {
     if (!/==[^=]+==/.test(text)) return text;
-    if (!/\{\{c\d+::/.test(text)) return selectionToClozeText(text);
+    if (!/\{\{c\d+::/.test(text)) return selectionToGroupedClozeText(text);
     let next = Math.max(0, ...clozeGroups(text)) + 1;
     return text.split('\n').map((line) => {
         if (!/==[^=]+==/.test(line)) return line;
@@ -360,7 +433,7 @@ export function extractMarkedHeadings(
 
 /**
  * Independent list cards from text that was edited in Markdown. Both
- * `==highlight==` and `{{cN::...}}` input are accepted; the normal per-item
+ * `==highlight==` and `{{cN::...}}` input are accepted; the first-level item
  * splitter runs after normalising the latter back to highlights.
  */
 export function extractIndependentClozeDrafts(text: string): CardDraft[] {
@@ -393,14 +466,16 @@ export function extractMarkedHeadingScopes(markdown: string, markerSymbol: strin
 /**
  * Cloze drafts from highlighted list items and paragraphs.
  *
- * Each list item with at least one ==highlight== becomes its own card. Every
- * highlight inside that item goes into group 1 (a single group); the manual
- * panel is where that item gets split further if needed.
+ * Each first-level list item with at least one ==highlight== becomes its own
+ * card. Every highlight inside that item (including nested list items) goes
+ * into group 1 (a single group); the manual panel is where that item gets
+ * split further if needed.
  *
  * A list item may continue on indented lines. Those lines are part of the item
  * and must be read too, otherwise a multiline highlight that opens on one line
- * and closes on the next looks like it has no closing `==`. A nested list
- * marker starts the next item/card instead of joining the parent.
+ * and closes on the next looks like it has no closing `==`. Only a list marker
+ * at the same first-level indentation starts the next card; deeper nested
+ * lists stay inside their parent item.
  *
  * A highlighted paragraph that is not a list is accepted as well: "Generate
  * cloze cards from the whole note" should not silently ignore ordinary prose.
@@ -439,7 +514,7 @@ export function extractClozeLists(
     ): CardDraft[] => {
         const sourceText = block.join('\n');
         if (!/==[^=]+==/.test(sourceText)) return [];
-        const clozeText = selectionToClozeText(sourceText);
+        const clozeText = selectionToGroupedClozeText(sourceText);
         const groups = clozeGroups(clozeText);
         if (groups.length === 0) return [];
         const groupId = `g_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -471,6 +546,7 @@ export function extractClozeLists(
         }
 
         const blockStart = i;
+        const baseIndent = indentWidth(line);
         const block: string[] = [line];
         consumed.add(i);
         i++;
@@ -484,10 +560,33 @@ export function extractClozeLists(
                 i++;
                 continue;
             }
-            // Item mode: every bullet/number, including a nested one, starts
-            // its own card.
-            if (LIST_RE.test(next)) break;
-            if (next.trim() === '' || /^[ \t]*(```|~~~)/.test(next)) break;
+            if (LIST_RE.test(next)) {
+                // Item mode: only another first-level item starts a new card.
+                // Nested list items stay part of their parent's card.
+                if (indentWidth(next) <= baseIndent) break;
+                block.push(next);
+                consumed.add(i);
+                i++;
+                continue;
+            }
+            if (/^[ \t]*(```|~~~)/.test(next)) break;
+            if (next.trim() === '') {
+                if (mode === 'groups') break;
+                // A loose list item can have a blank line before its nested
+                // children or continuation; keep it only when indentation says
+                // the next line still belongs to this item.
+                let peek = i + 1;
+                while (peek <= to && lines[peek].trim() === '') peek++;
+                if (peek <= to
+                    && !/^[ \t]*(```|~~~)/.test(lines[peek])
+                    && indentWidth(lines[peek]) > baseIndent) {
+                    block.push(next);
+                    consumed.add(i);
+                    i++;
+                    continue;
+                }
+                break;
+            }
             // Indented continuation of this list item, including a multiline
             // highlight or its closing `==`.
             if (/^[ \t]+\S/.test(next)) {

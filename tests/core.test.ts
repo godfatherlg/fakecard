@@ -15,13 +15,23 @@ import {
     wrapSelection,
 } from '../src/cloze';
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
-import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes } from '../src/rules';
+import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, selectionToGroupedClozeText } from '../src/rules';
 import { answerTimeBreakdown, imageAnswerCharacters, imageGroupCharacters } from '../src/answerTime';
 import { childFailingScore, childScore, effectiveChildScoreReset, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
 import { formatClock, pointsForRatio, slowStopRatio } from '../src/reviewClock';
 import { UndoStack } from '../src/reviewUndo';
+import { dayStreak, lastDays } from '../src/reviews';
 import { matchesQuery, type SearchContext } from '../src/search';
+import {
+    clampDayStartHour,
+    DEFAULT_DAY_START_HOUR,
+    msUntilNextStudyDay,
+    offsetStudyDayKey,
+    recentStudyDayKeys,
+    studyDayKey,
+    studyDayStart,
+} from '../src/studyDay';
 import type { FakeCardSettings } from '../src/settings';
 
 function card(partial: Partial<CardRecord> = {}): CardRecord {
@@ -112,10 +122,43 @@ describe('cloze', () => {
         expect(drafts[1].clozeText).toBe('- {{c1::two}}');
     });
 
-    it('starts a new draft at a nested list item', () => {
+    it('keeps nested list items inside their first-level item card', () => {
         const drafts = extractClozeLists('- parent\n  - ==child==');
         expect(drafts).toHaveLength(1);
-        expect(drafts[0].clozeText).toBe('  - {{c1::child}}');
+        expect(drafts[0].clozeText).toBe('- parent\n  - {{c1::child}}');
+    });
+
+    it('splits only first-level items for ordered and unordered lists', () => {
+        const ordered = extractClozeLists([
+            '1. ==一级甲==',
+            '   - ==子项甲一==',
+            '   - ==子项甲二==',
+            '2. ==一级乙==',
+            '   - ==子项乙==',
+        ].join('\n'));
+        expect(ordered).toHaveLength(2);
+        expect(ordered[0].clozeText).toBe(
+            '1. {{c1::一级甲}}\n   - {{c1::子项甲一}}\n   - {{c1::子项甲二}}',
+        );
+        expect(ordered[1].clozeText).toBe('2. {{c1::一级乙}}\n   - {{c1::子项乙}}');
+
+        const unordered = extractClozeLists([
+            '- ==一级甲==',
+            '  1. ==子项甲==',
+            '- ==一级乙==',
+        ].join('\n'));
+        expect(unordered).toHaveLength(2);
+        expect(unordered[0].clozeText).toBe(
+            '- {{c1::一级甲}}\n  1. {{c1::子项甲}}',
+        );
+        expect(unordered[1].clozeText).toBe('- {{c1::一级乙}}');
+    });
+
+    it('keeps loose nested lists with their first-level item', () => {
+        const drafts = extractClozeLists('- parent\n\n  - ==child==\n- ==next==');
+        expect(drafts).toHaveLength(2);
+        expect(drafts[0].clozeText).toBe('- parent\n\n  - {{c1::child}}');
+        expect(drafts[1].clozeText).toBe('- {{c1::next}}');
     });
 
     it('can keep one grouped text and emit one draft per group', () => {
@@ -124,6 +167,54 @@ describe('cloze', () => {
         expect(drafts.map((draft) => draft.clozeGroup)).toEqual([1, 2]);
         expect(drafts[0].clozeGroupId).toBe(drafts[1].clozeGroupId);
         expect(drafts[0].clozeText).toBe('- {{c1::one}}\n- {{c2::two}}');
+    });
+
+    it('groups all highlights inside a first-level list item as one group', () => {
+        const markdown = [
+            '1. ==一级甲==',
+            '   - ==子项甲一==',
+            '   - ==子项甲二==',
+            '2. ==一级乙==',
+            '   - ==子项乙==',
+        ].join('\n');
+        const drafts = extractClozeLists(markdown, undefined, 'groups');
+        expect(drafts).toHaveLength(2);
+        expect(drafts.map((draft) => draft.clozeGroup)).toEqual([1, 2]);
+        expect(drafts[0].clozeGroupId).toBe(drafts[1].clozeGroupId);
+        expect(drafts[0].clozeText).toBe([
+            '1. {{c1::一级甲}}',
+            '   - {{c1::子项甲一}}',
+            '   - {{c1::子项甲二}}',
+            '2. {{c2::一级乙}}',
+            '   - {{c2::子项乙}}',
+        ].join('\n'));
+        expect(drafts[1].clozeText).toBe(drafts[0].clozeText);
+    });
+
+    it('assigns one group per first-level item when converting a selection', () => {
+        expect(selectionToGroupedClozeText([
+            '1. ==一级甲==',
+            '   - ==子项甲一==',
+            '   - ==子项甲二==',
+            '2. ==一级乙==',
+            '   - ==子项乙==',
+        ].join('\n'))).toBe([
+            '1. {{c1::一级甲}}',
+            '   - {{c1::子项甲一}}',
+            '   - {{c1::子项甲二}}',
+            '2. {{c2::一级乙}}',
+            '   - {{c2::子项乙}}',
+        ].join('\n'));
+
+        expect(selectionToGroupedClozeText([
+            '- ==无序一==',
+            '  1. ==有序子项==',
+            '- ==无序二==',
+        ].join('\n'))).toBe([
+            '- {{c1::无序一}}',
+            '  1. {{c1::有序子项}}',
+            '- {{c2::无序二}}',
+        ].join('\n'));
     });
 
     it('moves the hole under the cursor and reports an emptied group', () => {
@@ -179,6 +270,44 @@ describe('cloze', () => {
         ]);
     });
 
+    it('keeps nested list items inside the first-level card for edited selection text', () => {
+        const initial = selectionToGroupedClozeText(
+            '1. ==一级甲==\n   - ==子项甲==\n   - ==子项乙==\n2. ==一级乙==',
+        );
+        expect(initial).toBe(
+            '1. {{c1::一级甲}}\n   - {{c1::子项甲}}\n   - {{c1::子项乙}}\n2. {{c2::一级乙}}',
+        );
+        const drafts = extractIndependentClozeDrafts(initial);
+        expect(drafts).toHaveLength(2);
+        expect(drafts[0].clozeText).toBe(
+            '1. {{c1::一级甲}}\n   - {{c1::子项甲}}\n   - {{c1::子项乙}}',
+        );
+        expect(drafts[1].clozeText).toBe('2. {{c1::一级乙}}');
+    });
+
+    it('keeps nested sublists inside ordered first-level items for file drafts', () => {
+        const note = [
+            '1. 一级甲',
+            '   - ==子项甲==',
+            '2. 一级乙',
+            '   - ==子项乙==',
+        ].join('\n');
+        expect(extractClozeScopes(note)).toEqual([
+            '1. 一级甲\n   - ==子项甲==',
+            '2. 一级乙\n   - ==子项乙==',
+        ]);
+        const drafts = extractClozeScopeDrafts(note, 'items');
+        expect(drafts).toHaveLength(2);
+        expect(drafts[0].clozeText).toBe('1. 一级甲\n   - {{c1::子项甲}}');
+        expect(drafts[1].clozeText).toBe('2. 一级乙\n   - {{c1::子项乙}}');
+
+        const grouped = extractClozeScopeDrafts(note, 'groups');
+        expect(grouped).toHaveLength(2);
+        expect(grouped.map((draft) => draft.clozeGroup)).toEqual([1, 1]);
+        expect(grouped[0].clozeText).toBe('1. 一级甲\n   - {{c1::子项甲}}');
+        expect(grouped[1].clozeText).toBe('2. 一级乙\n   - {{c1::子项乙}}');
+    });
+
     it('converts highlights before an independent draft is edited', () => {
         const initial = selectionToClozeText('- ==one==\n- ==two==');
         expect(initial).toBe('- {{c1::one}}\n- {{c2::two}}');
@@ -215,10 +344,11 @@ describe('cloze', () => {
         expect(items[1].clozeText).toBe('- 桂枝汤\n  - 组成：{{c1::桂枝}}');
 
         const groups = extractClozeScopeDrafts(note, 'groups');
-        expect(groups.map((draft) => draft.clozeGroup)).toEqual([1, 2, 1]);
+        expect(groups.map((draft) => draft.clozeGroup)).toEqual([1, 1]);
         expect(groups[0].clozeText).toContain('{{c1::麻黄}}');
-        expect(groups[0].clozeText).toContain('{{c2::外感风寒}}');
+        expect(groups[0].clozeText).toContain('{{c1::外感风寒}}');
         expect(groups[0].clozeText).not.toContain('- 桂枝汤');
+        expect(groups[0].clozeGroupId).not.toBe(groups[1].clozeGroupId);
     });
 
     it('scopes highlighted prose to its lowest heading section', () => {
@@ -254,10 +384,10 @@ describe('cloze', () => {
             '  - 组成：==麻黄==',
             '  - 主治：==外感风寒==',
         ].join('\n');
-        const initial = extractClozeScopes(note).map((scope) => selectionToClozeText(scope)).join('\n\n');
-        expect(initial).toBe('- 麻黄汤\n  - 组成：{{c1::麻黄}}\n  - 主治：{{c2::外感风寒}}');
+        const initial = extractClozeScopes(note).map((scope) => selectionToGroupedClozeText(scope)).join('\n\n');
+        expect(initial).toBe('- 麻黄汤\n  - 组成：{{c1::麻黄}}\n  - 主治：{{c1::外感风寒}}');
         const groups = extractClozeScopeDrafts(initial, 'groups');
-        expect(groups.map((draft) => draft.clozeGroup)).toEqual([1, 2]);
+        expect(groups.map((draft) => draft.clozeGroup)).toEqual([1]);
         expect(groups[0].clozeText).not.toContain('# 总论');
     });
 
@@ -723,5 +853,54 @@ describe('bury', () => {
     it('treats a missing or unreadable deadline as not buried', () => {
         expect(isBuried(card(), Date.parse(deadline))).toBe(false);
         expect(isBuried(card({ buriedUntil: 'not a date' }), Date.parse(deadline))).toBe(false);
+    });
+});
+
+describe('study day rollover', () => {
+    it('rolls over at 4 AM by default, and at any configured hour', () => {
+        expect(DEFAULT_DAY_START_HOUR).toBe(4);
+        expect(studyDayKey(new Date(2026, 11, 19, 3, 59, 59))).toBe('2026-12-18');
+        expect(studyDayKey(new Date(2026, 11, 19, 4, 0, 0))).toBe('2026-12-19');
+        expect(studyDayKey(new Date(2026, 11, 19, 0, 5), 0)).toBe('2026-12-19');
+        expect(studyDayKey(new Date(2026, 11, 19, 22, 59), 23)).toBe('2026-12-18');
+        expect(studyDayKey(new Date(2026, 11, 19, 23, 0), 23)).toBe('2026-12-19');
+    });
+
+    it('clamps stored or hand-edited rollover hours', () => {
+        expect(clampDayStartHour(undefined)).toBe(4);
+        expect(clampDayStartHour('nope')).toBe(4);
+        expect(clampDayStartHour(-3)).toBe(0);
+        expect(clampDayStartHour(99)).toBe(23);
+        expect(clampDayStartHour(6.9)).toBe(6);
+    });
+
+    it('builds offsets, recent windows and the next boundary', () => {
+        const late = new Date(2026, 11, 31, 2, 0); // study day 2026-12-30 at 4 AM
+        expect(offsetStudyDayKey(late, -1)).toBe('2026-12-29');
+        expect(offsetStudyDayKey(late, 1)).toBe('2026-12-31');
+        expect(recentStudyDayKeys(late, 3)).toEqual([
+            '2026-12-28',
+            '2026-12-29',
+            '2026-12-30',
+        ]);
+        expect(msUntilNextStudyDay(new Date(2026, 11, 19, 3, 0), 4)).toBe(60 * 60 * 1000);
+        expect(msUntilNextStudyDay(new Date(2026, 11, 19, 4, 0), 4)).toBe(24 * 60 * 60 * 1000);
+        expect(msUntilNextStudyDay(new Date(2026, 11, 19, 23, 0), 0)).toBe(60 * 60 * 1000);
+        expect(studyDayStart(new Date(2026, 11, 19, 2, 0)).getDate()).toBe(18);
+    });
+
+    it('windows today and the streak around the configured study day', () => {
+        const now = new Date(2026, 11, 19, 2, 0); // study day 2026-12-18 under 4 AM
+        const entry = [{ cardId: 'c1', at: now.toISOString(), rating: 3, wasNew: false }];
+        const history = new Map([
+            ['2026-12-16', entry],
+            ['2026-12-17', entry],
+            ['2026-12-18', entry],
+            ['2026-12-19', entry],
+        ]);
+        expect([...lastDays(history, 2, 4, now).keys()]).toEqual(['2026-12-17', '2026-12-18']);
+        expect(dayStreak(history, 4, now)).toBe(3);
+        expect(dayStreak(history, 0, now)).toBe(4);
+        expect([...lastDays(history, 1, 0, now).keys()]).toEqual(['2026-12-19']);
     });
 });

@@ -25,7 +25,7 @@ import { ReviewView, REVIEW_VIEW_TYPE } from './src/reviewView';
 import { BrowseView, BROWSE_VIEW_TYPE } from './src/browseView';
 import { StatsView, STATS_VIEW_TYPE } from './src/statsView';
 import { ReviewStore } from './src/reviews';
-import { CardDraft, ClozeSplitMode, extractClozeLists, extractClozeScopeDrafts, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, extractMarkedHeadings, LineRange, splitHeadingSelection } from './src/rules';
+import { CardDraft, ClozeSplitMode, extractClozeLists, extractClozeScopeDrafts, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, extractMarkedHeadings, LineRange, selectionToGroupedClozeText, splitHeadingSelection } from './src/rules';
 import { DEFAULT_SETTINGS, FakeCardSettings, FakeCardSettingTab } from './src/settings';
 import { findSourceTargets } from './src/sourceLocate';
 import { CardReadOnlyModal } from './src/cardViewer';
@@ -35,6 +35,7 @@ import { CardStore } from './src/store';
 import { TempEditor } from './src/tempEdit';
 import type { FakeCardPage } from './src/viewNav';
 import { WHATS_NEW_VERSION, WhatsNewModal } from './src/whatsNew';
+import { clampDayStartHour, msUntilNextStudyDay, studyDayKey } from './src/studyDay';
 
 export default class FakeCardPlugin extends Plugin {
     settings: FakeCardSettings;
@@ -70,6 +71,10 @@ export default class FakeCardPlugin extends Plugin {
     private cardRefreshTimer: number | null = null;
     /** Timer that opens the "what is new" dialog after an update. */
     private whatsNewTimer: number | null = null;
+    /** Timer that refreshes queues when the configured study day rolls over. */
+    private rolloverTimer: number | null = null;
+    /** Study-day key last painted/seen, so focus can catch up after sleep. */
+    private studyDaySeen = '';
     /** Set by onunload, so delayed startup work does not run after unloading. */
     private unloaded = false;
     /** Settings existed before `lastSeenVersion` did: treat as one upgrade. */
@@ -78,10 +83,8 @@ export default class FakeCardPlugin extends Plugin {
     async onload() {
         await this.loadSettings();
         this.store = new CardStore(this.app, this.settings.libraryFolder);
-        this.reviews = new ReviewStore(this.app, this.settings.libraryFolder);
+        this.reviews = new ReviewStore(this.app, this.settings.libraryFolder, this.settings.dayStartHour);
         this.tempEdit = new TempEditor(this);
-
-
 
         // Warm the per-note index so the reading-view badges can be injected
         // synchronously (post processors cannot await).
@@ -223,7 +226,16 @@ export default class FakeCardPlugin extends Plugin {
         this.statusEl.addEventListener('click', () => {
             void this.openReview();
         });
+        this.scheduleDayRollover();
+        this.registerDomEvent(window, 'focus', () => {
+            if (!this.unloaded) this.refreshAfterDayChange();
+        });
         this.app.workspace.onLayoutReady(() => {
+            // Vault's file tree is guaranteed ready here; re-file any logs
+            // written under the old midnight boundary into the configured
+            // study day before the views settle on today's counts.
+            void this.migrateReviewDays();
+            this.refreshAfterDayChange();
             this.refreshStatusBar();
             // Scratch notes from a crashed editing session, now that the vault
             // is up (see TempEditor.sweep).
@@ -520,6 +532,8 @@ export default class FakeCardPlugin extends Plugin {
         if (this.refreshTimer !== null) window.clearTimeout(this.refreshTimer);
         if (this.statusTimer !== null) window.clearTimeout(this.statusTimer);
         if (this.cardRefreshTimer !== null) window.clearTimeout(this.cardRefreshTimer);
+        if (this.rolloverTimer !== null) window.clearTimeout(this.rolloverTimer);
+        this.rolloverTimer = null;
         // Discard any open editor draft and drop its scratch file.
         void this.tempEdit?.flushAll();
         // A pending paint must not write into the old element after a reload.
@@ -547,6 +561,7 @@ export default class FakeCardPlugin extends Plugin {
         if (typeof this.settings.pauseTimerOnBlur !== 'boolean') {
             this.settings.pauseTimerOnBlur = DEFAULT_SETTINGS.pauseTimerOnBlur;
         }
+        this.settings.dayStartHour = clampDayStartHour(this.settings.dayStartHour);
         const consolidationLimit = Number(this.settings.consolidationLimit);
         this.settings.consolidationLimit = Number.isFinite(consolidationLimit)
             ? Math.min(200, Math.max(0, Math.round(consolidationLimit)))
@@ -599,7 +614,57 @@ export default class FakeCardPlugin extends Plugin {
     }
 
     async saveSettings() {
+        // A changed rollover hour re-files existing logs before views reload.
+        await this.reviews?.syncDayStartHour(this.settings.dayStartHour);
         await this.saveData(this.settings);
+        this.scheduleDayRollover();
+        this.scheduleViewRefresh();
+    }
+
+    /**
+     * Re-file stored reviews under the current study-day boundary once the
+     * vault is ready. Runs again after a short delay when there was nothing to
+     * move, because a very large vault can still be filling its file tree just
+     * after layout-ready while a small one has already finished.
+     */
+    private async migrateReviewDays(retry = true): Promise<void> {
+        try {
+            const moved = await this.reviews.rebucketDays();
+            if (moved > 0) {
+                this.scheduleViewRefresh();
+                return;
+            }
+            if (retry) {
+                window.setTimeout(() => {
+                    if (!this.unloaded) void this.migrateReviewDays(false);
+                }, 1500);
+            }
+        } catch (error) {
+            console.error('fakecard: could not re-file review days', error);
+        }
+    }
+
+    /** (Re)arm the timer for the next configured study-day boundary. */
+    private scheduleDayRollover(): void {
+        if (this.rolloverTimer !== null) {
+            window.clearTimeout(this.rolloverTimer);
+            this.rolloverTimer = null;
+        }
+        const now = new Date();
+        this.studyDaySeen = studyDayKey(now, this.settings.dayStartHour);
+        const delay = msUntilNextStudyDay(now, this.settings.dayStartHour) + 1000;
+        this.rolloverTimer = window.setTimeout(() => {
+            this.rolloverTimer = null;
+            this.refreshAfterDayChange();
+            this.scheduleDayRollover();
+        }, Math.max(1000, delay));
+    }
+
+    /** Refresh every view once the configured study day has moved on. */
+    private refreshAfterDayChange(): void {
+        const key = studyDayKey(new Date(), this.settings.dayStartHour);
+        if (key === this.studyDaySeen) return;
+        this.studyDaySeen = key;
         this.scheduleViewRefresh();
     }
 
@@ -793,7 +858,8 @@ export default class FakeCardPlugin extends Plugin {
     /** Recreate both stores after the library folder changes. */
     rebuildStores(): void {
         this.store = new CardStore(this.app, this.settings.libraryFolder);
-        this.reviews = new ReviewStore(this.app, this.settings.libraryFolder);
+        this.reviews = new ReviewStore(this.app, this.settings.libraryFolder, this.settings.dayStartHour);
+        void this.reviews.rebucketDays().catch(() => undefined);
         // Warm the new library so badges and lists see it right away.
         void this.store.list().catch(() => undefined);
     }
@@ -995,7 +1061,7 @@ export default class FakeCardPlugin extends Plugin {
             new Notice(tt('No list with ==highlights== found.'));
             return;
         }
-        const initial = scopes.map((scope) => selectionToClozeText(scope)).join('\n\n');
+        const initial = scopes.map((scope) => selectionToGroupedClozeText(scope)).join('\n\n');
         const now = new Date().toISOString();
         const draft: CardRecord = {
             id: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -1170,7 +1236,7 @@ export default class FakeCardPlugin extends Plugin {
             sourcePath,
             '',
             '',
-            selectionToClozeText(selection),
+            selectionToGroupedClozeText(selection),
             'items',
         );
     }
@@ -1182,7 +1248,7 @@ export default class FakeCardPlugin extends Plugin {
             sourcePath,
             '',
             '',
-            selectionToClozeText(selection),
+            selectionToGroupedClozeText(selection),
         );
     }
 
@@ -1768,7 +1834,7 @@ class CardTypeModal extends Modal {
 
         row(
             tt('Cloze: independent list items'),
-            tt('Each list item becomes its own card. This is the default when generating from a note.'),
+            tt('Each first-level list item becomes its own card (nested items stay inside it). This is the default when generating from a note.'),
             () => {
                 this.close();
                 this.plugin.openIndependentClozeFromSelection(this.selectionText, this.sourcePath);
@@ -1777,7 +1843,7 @@ class CardTypeModal extends Modal {
 
         row(
             tt('Cloze: one text with groups'),
-            tt('Keep c1/c2/c3 groups in one text; each group becomes its own review card.'),
+            tt('Keep c1/c2/c3 groups in one text. Each first-level list item is one group (nested items share it); each group becomes its own review card.'),
             () => {
                 this.close();
                 this.plugin.openGroupedClozeFromSelection(this.selectionText, this.sourcePath);

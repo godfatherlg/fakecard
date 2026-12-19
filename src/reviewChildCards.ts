@@ -74,6 +74,7 @@ export class ReviewChildCards {
             this.plugin.settings.learningStepsEnabled,
             learningFlowActive,
             resetAt,
+            this.plugin.settings.dayStartHour,
         );
     }
 

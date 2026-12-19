@@ -34,6 +34,7 @@ import {
 import { t, tf, ttf } from './i18n';
 import { parseSteps } from './learningSteps';
 import { DEFAULT_LIBRARY_FOLDER } from './store';
+import { DEFAULT_DAY_START_HOUR } from './studyDay';
 
 /** Optional daily caps for one deck; missing fields inherit the global setting. */
 export interface DeckDailyLimit {
@@ -74,6 +75,8 @@ export interface FakeCardSettings {
     // --- Review ------------------------------------------------------------
     newCardsPerDay: number;
     maxReviewsPerDay: number;
+    /** Local hour (0-23) when the next study day begins; default 4 AM. */
+    dayStartHour: number;
     /** Per-deck overrides; an omitted field uses the global limit above. */
     deckDailyLimits: Record<string, DeckDailyLimit>;
     /** How many not-yet-due cards one "study ahead" batch pulls. */
@@ -213,6 +216,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
 
     newCardsPerDay: 20,
     maxReviewsPerDay: 200,
+    dayStartHour: DEFAULT_DAY_START_HOUR,
     deckDailyLimits: {},
     aheadBatch: 10,
     consolidationLimit: 20,
@@ -274,6 +278,7 @@ const NUMBER_LIMITS: Record<string, { min: number; max?: number; decimals?: numb
     childAgainScore: { min: 0, max: 3 },
     newCardsPerDay: { min: 0 },
     maxReviewsPerDay: { min: 1 },
+    dayStartHour: { min: 0, max: 23 },
     aheadBatch: { min: 1, max: 100 },
     consolidationLimit: { min: 0, max: 200 },
     answerTimeBase: { min: 5, max: 120 },
@@ -481,6 +486,11 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('review.maxPerDay.name'),
                     desc: t('review.maxPerDay.desc'),
                     control: { type: 'number', key: 'maxReviewsPerDay', min: 1, step: 1 },
+                },
+                {
+                    name: t('review.dayStart.name'),
+                    desc: t('review.dayStart.desc'),
+                    control: { type: 'number', key: 'dayStartHour', min: 0, max: 23, step: 1 },
                 },
                 {
                     name: t('review.deckLimits.name'),

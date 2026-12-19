@@ -16,7 +16,13 @@ class FakeVault {
 
     getAbstractFileByPath(path: string): TFile | TFolder | null {
         if (this.files.has(path)) return new NewTFile(path);
-        if (this.folders.has(path)) return new NewTFolder(path);
+        if (this.folders.has(path)) {
+            const folder = new NewTFolder(path);
+            folder.children = [...this.files.keys()]
+                .filter((file) => file.startsWith(`${path}/`) && !file.slice(path.length + 1).includes('/'))
+                .map((file) => new NewTFile(file));
+            return folder;
+        }
         return null;
     }
 
@@ -148,5 +154,76 @@ describe('review log cache', () => {
         await store.append(log('2026-11-23T10:00:00.000'));
         expect(store.consumeWrite(path)).toBe(true);
         expect(store.consumeWrite(path)).toBe(false);
+    });
+});
+
+describe('study-day log files', () => {
+    it('files early-morning reviews under the previous study day at 4 AM', async () => {
+        const { vault, store } = setup();
+        const at = new Date(2026, 11, 19, 2, 30);
+        await store.append({ ...log(at.toISOString()), cardId: 'c1' });
+
+        expect(vault.files.has('fakecard/reviews/2026-12-18.json')).toBe(true);
+        expect(vault.files.has('fakecard/reviews/2026-12-19.json')).toBe(false);
+        expect(await store.forDay(at)).toHaveLength(1);
+        expect(await store.forDay(new Date(2026, 11, 19, 12, 0))).toHaveLength(0);
+    });
+
+    it('re-files stored logs when the rollover hour changes', async () => {
+        const { vault } = setup();
+        const midnight = new ReviewStore({ vault } as unknown as App, 'fakecard', 0);
+        await midnight.append({
+            ...log(new Date(2026, 11, 19, 2, 30).toISOString()),
+            cardId: 'early',
+        });
+        await midnight.append({
+            ...log(new Date(2026, 11, 19, 5, 0).toISOString()),
+            cardId: 'late',
+        });
+        expect(JSON.parse(vault.files.get('fakecard/reviews/2026-12-19.json')!)).toHaveLength(2);
+
+        await midnight.syncDayStartHour(4);
+
+        const moved = JSON.parse(vault.files.get('fakecard/reviews/2026-12-18.json')!) as ReviewLog[];
+        const kept = JSON.parse(vault.files.get('fakecard/reviews/2026-12-19.json')!) as ReviewLog[];
+        expect(moved.map((entry) => entry.cardId)).toEqual(['early']);
+        expect(kept.map((entry) => entry.cardId)).toEqual(['late']);
+        await midnight.append({
+            ...log(new Date(2026, 11, 19, 5, 30).toISOString()),
+            cardId: 'later',
+        });
+        expect(JSON.parse(vault.files.get('fakecard/reviews/2026-12-18.json')!)).toHaveLength(1);
+        expect(JSON.parse(vault.files.get('fakecard/reviews/2026-12-19.json')!)).toHaveLength(2);
+    });
+
+    it('migrates old midnight files on startup even when the stored hour is already 4', async () => {
+        const { vault } = setup();
+        const old = new ReviewStore({ vault } as unknown as App, 'fakecard', 0);
+        await old.append({
+            ...log(new Date(2026, 11, 19, 1, 15).toISOString()),
+            cardId: 'legacy',
+        });
+
+        const upgraded = new ReviewStore({ vault } as unknown as App, 'fakecard', 4);
+        expect(await upgraded.rebucketDays()).toBe(1);
+        const moved = JSON.parse(vault.files.get('fakecard/reviews/2026-12-18.json')!) as ReviewLog[];
+        expect(moved.map((entry) => entry.cardId)).toEqual(['legacy']);
+        expect(JSON.parse(vault.files.get('fakecard/reviews/2026-12-19.json')!)).toEqual([]);
+    });
+
+    it('leaves files untouched when any day is corrupt', async () => {
+        const { vault } = setup();
+        const old = new ReviewStore({ vault } as unknown as App, 'fakecard', 0);
+        await old.append({
+            ...log(new Date(2026, 11, 19, 1, 15).toISOString()),
+            cardId: 'legacy',
+        });
+        vault.files.set('fakecard/reviews/2026-11-01.json', '{broken');
+
+        const upgraded = new ReviewStore({ vault } as unknown as App, 'fakecard', 4);
+        expect(await upgraded.rebucketDays()).toBe(0);
+        expect(vault.files.has('fakecard/reviews/2026-12-18.json')).toBe(false);
+        expect(JSON.parse(vault.files.get('fakecard/reviews/2026-12-19.json')!)).toHaveLength(1);
+        expect(vault.files.get('fakecard/reviews/2026-11-01.json')).toBe('{broken');
     });
 });
