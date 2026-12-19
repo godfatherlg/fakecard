@@ -1,4 +1,5 @@
 import type { Card as FsrsCard } from 'ts-fsrs';
+import type { MapViewState } from './mapView';
 
 export type CardType = 'qa' | 'cloze' | 'image' | 'map';
 
@@ -117,6 +118,12 @@ export interface CardRecord {
     mapGroup?: number;
     /** Cards cut from one map share this id, so an edit updates them together. */
     mapGroupId?: string;
+    /**
+     * Pan/zoom layout the user adjusted while reviewing this card. Absent
+     * means the card opens auto-centred on its cloze content; saved views are
+     * restored on later reviews of the same card.
+     */
+    mapView?: MapViewState;
     /** Image + mask groups for type 'image'. */
     image?: CardImage;
     source: CardSource;

@@ -5,7 +5,7 @@ import { clozeGroups, renderClozeHtml } from './cloze';
 import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
 import { attachIndentFolds } from './indentFolds';
 import { bindInternalLinks } from './internalLinks';
-import { renderMindmap } from './mapView';
+import { renderMindmap, type MapViewState } from './mapView';
 import { findQuestionNode, outlineGroups, parseOutline } from './outline';
 import type FakeCardPlugin from '../main';
 
@@ -25,10 +25,12 @@ import type FakeCardPlugin from '../main';
 export function preserveLineIndent(text: string): string {
     let inFence = false;
     let previousBlank = true;
-    // Ordered markers such as "100. " use more columns than the usual 4-space
-    // indent step. Track active list markers so their extra width is not
-    // mistaken for another indentation level (which drew a second guide line).
-    const listStack: Array<{ indent: number; extra: number }> = [];
+    // Active list items, with the column where each item's content begins.
+    // Inside a list item the native list nesting already supplies the outer
+    // indentation and its guide line; continuation lines must only add levels
+    // beyond that item's own content column, otherwise a nested ordered list
+    // (4 spaces + "1. ") plus 8-space content drew a second guide line.
+    const listStack: Array<{ indent: number; contentStart: number }> = [];
     const columns = (value: string): number => value.replace(/\t/g, '    ').length;
 
     return text.split('\n').map((line) => {
@@ -57,14 +59,14 @@ export function preserveLineIndent(text: string): string {
         const marker = /^(\d+[.)]|[-*+])([ \t]+)\S/.exec(content);
         if (marker) {
             const markerWidth = columns(marker[1] + marker[2]);
-            const extra = /^\d/.test(marker[1]) ? Math.max(0, markerWidth - 4) : 0;
+            const contentStart = indent + markerWidth;
             while (listStack.length > 0 && listStack[listStack.length - 1].indent > indent) {
                 listStack.pop();
             }
             if (listStack.length > 0 && listStack[listStack.length - 1].indent === indent) {
-                listStack[listStack.length - 1] = { indent, extra };
+                listStack[listStack.length - 1] = { indent, contentStart };
             } else {
-                listStack.push({ indent, extra });
+                listStack.push({ indent, contentStart });
             }
             previousBlank = false;
             return line;
@@ -89,9 +91,19 @@ export function preserveLineIndent(text: string): string {
             // it alone so code stays code.
             const isCode = previousBlank && indent >= 4;
             if (!isStructural && !isCode) {
-                const inherited = listStack.reduce((sum, entry) => sum + entry.extra, 0);
-                const effective = Math.max(1, indent - inherited);
-                const level = Math.max(1, Math.ceil(effective / 4));
+                let level: number;
+                if (listStack.length > 0) {
+                    // The containing <li> already supplies its native indent
+                    // and guide. Only whitespace past its content column needs
+                    // extra levels; small marker-width alignment (for example
+                    // 4 spaces + "1. " = 7 columns, then 8-space continuation)
+                    // must not add a guide of its own.
+                    const item = listStack[listStack.length - 1];
+                    const extra = Math.max(0, indent - item.contentStart);
+                    level = 1 + Math.floor(extra / 4);
+                } else {
+                    level = Math.max(1, Math.ceil(indent / 4));
+                }
                 previousBlank = false;
                 // A block-level line, not just a leading gap: wrapped text
                 // keeps the hanging indent instead of falling back to the left
@@ -125,6 +137,11 @@ export function decorateObsidianLists(root: HTMLElement): void {
 export class ReviewCardRenderer {
     private pendingZoom: { cardId: string; zoom: number } | null = null;
     private zoomTimer: number | null = null;
+    /** Last pan/zoom of the map card on screen, kept across reveal repaints. */
+    private mapView: { cardId: string; view: MapViewState } | null = null;
+    /** User-adjusted map layout waiting to be written to the card file. */
+    private pendingMapView: { cardId: string; view: MapViewState | null } | null = null;
+    private mapViewTimer: number | null = null;
 
     constructor(
         private app: App,
@@ -134,6 +151,7 @@ export class ReviewCardRenderer {
 
     render(el: HTMLElement, card: CardRecord, revealed: boolean): void {
         if (card.type === 'image' && card.image) {
+            this.mapView = null;
             this.renderImageBody(el, card, revealed);
             return;
         }
@@ -141,6 +159,7 @@ export class ReviewCardRenderer {
             this.renderMapBody(el, card, revealed);
             return;
         }
+        this.mapView = null;
         // Same classes the reading view uses, so headings, lists, guides and
         // spacing look like the note the card came from.
         el.addClass('markdown-rendered');
@@ -186,22 +205,32 @@ export class ReviewCardRenderer {
         });
     }
 
-    /** Stop the pending zoom write; the value is not flushed on close. */
+    /** Stop the pending image zoom write; a pending map layout is flushed. */
     close(): void {
-        if (this.zoomTimer === null) return;
-        window.clearTimeout(this.zoomTimer);
-        this.zoomTimer = null;
+        this.mapView = null;
+        if (this.zoomTimer !== null) {
+            window.clearTimeout(this.zoomTimer);
+            this.zoomTimer = null;
+        }
+        if (this.mapViewTimer !== null) {
+            window.clearTimeout(this.mapViewTimer);
+            this.mapViewTimer = null;
+        }
+        const pending = this.pendingMapView;
+        this.pendingMapView = null;
+        if (pending) void this.persistMapView(pending);
     }
 
     /**
      * A map card is a canvas, not a column of text: it pans and zooms, and it
-     * opens centred on the node it is asking about.
+     * opens centred on the cloze content it is asking about.
      */
     private renderMapBody(el: HTMLElement, card: CardRecord, revealed: boolean): void {
         const group = card.mapGroup ?? 1;
         const root = parseOutline(card.mapText ?? '');
-        // Centred on the node this card asks about, on both sides: revealing the
-        // answer should not scroll the map away from the question.
+        // Centred on the asked cloze content, on both sides: revealing the
+        // answer keeps the same nodes visible and the view keeps the user's
+        // zoom and pan.
         const focus = findQuestionNode(root, group);
         // Same rule as a cloze card: "mask all groups" hides every hole, with
         // the asked group in the accent colour and the rest neutral.
@@ -210,6 +239,10 @@ export class ReviewCardRenderer {
             : this.plugin.settings.maskAllGroups
                 ? new Set(outlineGroups(root))
                 : new Set([group]);
+        const restored = this.mapView?.cardId === card.id
+            ? this.mapView.view
+            : card.mapView;
+        if (this.mapView && this.mapView.cardId !== card.id) this.mapView = null;
         void renderMindmap(el, root, {
             maskGroups,
             askedGroup: group,
@@ -218,6 +251,17 @@ export class ReviewCardRenderer {
             highlightGroups: revealed ? new Set([group]) : undefined,
             maskSubtree: this.plugin.settings.mapMaskSubtree,
             focusNodeId: focus?.id,
+            // The first review of a card auto-centres; later reviews and the
+            // reveal repaint restore the user's saved pan/zoom.
+            restoreView: restored,
+            onViewChange: (view) => {
+                if (!el.isConnected) return;
+                this.mapView = { cardId: card.id, view };
+            },
+            onUserViewChange: (view) => {
+                if (!el.isConnected) return;
+                this.rememberMapView(card, view);
+            },
             app: this.app,
             sourcePath: card.source.path,
         });
@@ -265,6 +309,69 @@ export class ReviewCardRenderer {
                 await this.plugin.store.save(live);
             })();
         }, 500);
+    }
+
+    /**
+     * Persist a user-adjusted map layout after the gesture settles.
+     *
+     * Wheel zooming can fire a dozen times in a flick; the card file is only
+     * rewritten after a short quiet period. A saved view belongs to one card,
+     * so changing cards or closing the review flushes the pending write.
+     */
+    private rememberMapView(card: CardRecord, view: MapViewState | null): void {
+        if (this.pendingMapView && this.pendingMapView.cardId !== card.id) {
+            this.flushMapView();
+        }
+        if (view === null) {
+            this.pendingMapView = { cardId: card.id, view: null };
+        } else {
+            const clean = this.cleanMapView(view);
+            if (!clean) return;
+            this.pendingMapView = { cardId: card.id, view: clean };
+        }
+        if (this.mapViewTimer !== null) window.clearTimeout(this.mapViewTimer);
+        this.mapViewTimer = window.setTimeout(() => {
+            this.flushMapView();
+        }, 400);
+    }
+
+    private flushMapView(): void {
+        if (this.mapViewTimer !== null) {
+            window.clearTimeout(this.mapViewTimer);
+            this.mapViewTimer = null;
+        }
+        const pending = this.pendingMapView;
+        this.pendingMapView = null;
+        if (pending) void this.persistMapView(pending);
+    }
+
+    private cleanMapView(view: MapViewState): MapViewState | null {
+        if (![view.scale, view.tx, view.ty].every((value) => Number.isFinite(value))) return null;
+        const clean: MapViewState = {
+            scale: Math.round(view.scale * 1000) / 1000,
+            tx: Math.round(view.tx * 10) / 10,
+            ty: Math.round(view.ty * 10) / 10,
+        };
+        if (Number.isFinite(view.anchorX)) clean.anchorX = Math.round((view.anchorX as number) * 10) / 10;
+        if (Number.isFinite(view.anchorY)) clean.anchorY = Math.round((view.anchorY as number) * 10) / 10;
+        return clean;
+    }
+
+    private async persistMapView(
+        pending: { cardId: string; view: MapViewState | null },
+    ): Promise<void> {
+        const live = (await this.plugin.store.list()).find((entry) => entry.id === pending.cardId);
+        if (!live || live.type !== 'map') return;
+        if (pending.view === null) {
+            // Double-click on a card that never had a saved layout should not
+            // rewrite its file or timestamp.
+            if (live.mapView === undefined) return;
+            delete live.mapView;
+        } else {
+            live.mapView = { ...pending.view };
+        }
+        live.updated = new Date().toISOString();
+        await this.plugin.store.save(live);
     }
 
     private frontText(card: CardRecord): string {

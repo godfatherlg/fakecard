@@ -17,6 +17,16 @@ import { splitNodeText } from './outline';
  * a node is not rendered. That is deliberate for now - emphasis and links would
  * change how wide a node is measured, and width is what the layout is built on.
  */
+/** A saved pan/zoom state, optionally anchored to the question on screen. */
+export interface MapViewState {
+    scale: number;
+    tx: number;
+    ty: number;
+    /** Question centre relative to the host centre, in screen pixels. */
+    anchorX?: number;
+    anchorY?: number;
+}
+
 export interface MapRenderOptions {
     /** Groups to hide. Empty means the answer side: everything is shown. */
     maskGroups: ReadonlySet<number>;
@@ -34,6 +44,20 @@ export interface MapRenderOptions {
      * the host already carries a position from the previous one.
      */
     forceCenter?: boolean;
+    /**
+     * A view captured from an earlier render of the same card. Restores the
+     * user's pan/zoom instead of re-fitting, anchoring the question content at
+     * its previous screen offset when the node changes width on reveal.
+     */
+    restoreView?: MapViewState;
+    /** Called whenever pan, zoom or centring changes the visible view. */
+    onViewChange?: (view: MapViewState) => void;
+    /**
+     * Called after an explicit user adjustment (wheel zoom/pan, drag pan, or
+     * double-click recenter). `null` on recenter asks to forget a saved layout.
+     * Automatic centering and restoring a saved view do not fire this.
+     */
+    onUserViewChange?: (view: MapViewState | null) => void;
     /** When given, a node can be clicked - the panel uses it to toggle a mask. */
     onNodeClick?: (node: OutlineNode) => void;
     /** Called when a node is pressed, so the panel knows where a selection is. */
@@ -49,8 +73,9 @@ export interface MapRenderOptions {
      */
     autoCenter?: boolean;
     /**
-     * Node to centre on, by id. Review passes the node the card asks about, so
-     * the answer side keeps looking at the same place as the question side.
+     * Node containing the asked cloze content, by id. The hole span's centre
+     * is used when available (falling back to the node's centre), so the
+     * answer side stays anchored to the same place as the question side.
      */
     focusNodeId?: string;
     /** When given, node text is rendered by Obsidian instead of the fallback. */
@@ -60,7 +85,7 @@ export interface MapRenderOptions {
 }
 
 export interface MapHandle {
-    /** Centre the first masked node, or fit the map when nothing is masked. */
+    /** Centre the asked cloze content, or fit the map when nothing is asked. */
     centerOnQuestion(): void;
     fit(): void;
     zoomBy(factor: number): void;
@@ -234,6 +259,7 @@ export async function renderMindmap(
             const span = el.createSpan();
             span.dataset.from = String(piece.from);
             span.dataset.to = String(piece.to);
+            if (piece.group !== undefined) span.dataset.clozeGroup = String(piece.group);
             if (piece.masked) {
                 // The answer must not be readable through the mask, and
                 // the hole must occupy the same kind of line box as the
@@ -538,14 +564,77 @@ export async function renderMindmap(
     // Now that the tree is placed, the canvas can take its real size.
     canvas.setCssStyles({ width: `${maxX + 80}px`, height: `${maxY + 80}px` });
 
+    // The node and exact hole text the view centres on. The hole's measured
+    // box is resolved lazily because its inline geometry is only readable
+    // once the map is in the document.
+    const targetBox = (options.focusNodeId
+        ? [...boxes.entries()].find(([node]) => node.id === options.focusNodeId)?.[1]
+        : undefined)
+        ?? [...boxes.values()].find((box) =>
+            box.el === firstMasked?.closest<HTMLElement>('.fakecard-map-node'))
+        ?? boxes.get(root);
+    let focusPoint: { x: number; y: number } | null = null;
+    let focusPointResolved = false;
+    const getFocusPoint = (): { x: number; y: number } | null => {
+        if (focusPointResolved) return focusPoint;
+        if (!targetBox) return null;
+        const hostRect = host.getBoundingClientRect();
+        const nodeRect = targetBox.el.getBoundingClientRect();
+        if (hostRect.width === 0 || (nodeRect.width === 0 && nodeRect.height === 0)) return null;
+
+        let center: { x: number; y: number } | null = null;
+        if (options.askedGroup !== undefined) {
+            const spans = Array.from(targetBox.el.querySelectorAll<HTMLElement>(
+                `[data-cloze-group="${options.askedGroup}"]`,
+            )).filter((span) => span.classList.contains('fakecard-map-hole')
+                || span.classList.contains('fakecard-map-answer'));
+            const scaleNow = targetBox.w > 0 && nodeRect.width > 0
+                ? nodeRect.width / targetBox.w
+                : 1;
+            let left = Infinity;
+            let top = Infinity;
+            let right = -Infinity;
+            let bottom = -Infinity;
+            for (const span of spans) {
+                const rect = span.getBoundingClientRect();
+                if (rect.width === 0 && rect.height === 0) continue;
+                left = Math.min(left, targetBox.x + (rect.left - nodeRect.left) / scaleNow);
+                right = Math.max(right, targetBox.x + (rect.right - nodeRect.left) / scaleNow);
+                top = Math.min(top, targetBox.y + (rect.top - nodeRect.top) / scaleNow);
+                bottom = Math.max(bottom, targetBox.y + (rect.bottom - nodeRect.top) / scaleNow);
+            }
+            if (Number.isFinite(left) && Number.isFinite(top)) {
+                center = { x: (left + right) / 2, y: (top + bottom) / 2 };
+            }
+        }
+        focusPoint = center ?? {
+            x: targetBox.x + targetBox.w / 2,
+            y: targetBox.y + targetBox.h / 2,
+        };
+        focusPointResolved = true;
+        return focusPoint;
+    };
+
     let scale = 1;
     let tx = 0;
     let ty = 0;
+    const currentView = (): MapViewState => {
+        const view: MapViewState = { scale, tx, ty };
+        const point = getFocusPoint();
+        if (point) {
+            const width = host.clientWidth;
+            const height = host.clientHeight;
+            view.anchorX = point.x * scale + tx - width / 2;
+            view.anchorY = point.y * scale + ty - height / 2;
+        }
+        return view;
+    };
     const apply = (): void => {
         canvas.setCssStyles({ transform: `translate(${tx}px, ${ty}px) scale(${scale})` });
         // Kept on the element, which survives a repaint: the panel restores it so
         // editing a word does not throw the map back to its default position.
         host.dataset.view = `${scale},${tx},${ty}`;
+        options.onViewChange?.(currentView());
     };
 
     // A repaint replaces every node, but the previous render's settle timers
@@ -603,29 +692,24 @@ export async function renderMindmap(
 
     const centerOnQuestion = (attempt = 0): void => {
         if (!alive()) return;
-        // An explicit node wins (review passes the one the card asks about, so
-        // the answer side stays where the question was). Then the first mask,
-        // then the root - fitting everything would leave it small and askew.
-        const focus = options.focusNodeId
-            ? [...boxes.entries()].find(([node]) => node.id === options.focusNodeId)?.[1]
-            : undefined;
-        // A mask span is inline and has no position of its own; centring it put
-        // the map half a pane to the right. Always centre the node that holds
-        // the mask.
-        const maskedNode = firstMasked?.closest<HTMLElement>('.fakecard-map-node') ?? null;
-        const target = focus?.el ?? maskedNode ?? boxes.get(root)?.el ?? null;
-        if (target) {
-            centerOn(target, fitScale());
-            return;
+        const rect = host.getBoundingClientRect();
+        const point = getFocusPoint();
+        // Wait for layout when the host or target node has no size yet. A
+        // measurement of zero would park the map half a pane to the right.
+        if (rect.width === 0 || !point || !targetBox || targetBox.el.offsetWidth === 0) {
+            if (attempt < 20) {
+                window.setTimeout(() => centerOnQuestion(attempt + 1), 50);
+                return;
+            }
+            if (!point) {
+                fit();
+                return;
+            }
         }
-        // The render is asynchronous: a settle that runs before the nodes are
-        // in the map has nothing to centre on, and fitting an empty map parks
-        // it half a pane to the right. Wait for the nodes instead.
-        if (boxes.size === 0 && attempt < 20) {
-            window.setTimeout(() => centerOnQuestion(attempt + 1), 50);
-            return;
-        }
-        fit();
+        scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, fitScale()));
+        tx = rect.width / 2 - point.x * scale;
+        ty = rect.height / 2 - point.y * scale;
+        apply();
     };
 
     // Node listeners outlive the render that bound them; they must reach the
@@ -633,6 +717,7 @@ export async function renderMindmap(
     state.view = { focusOn, centerOnQuestion };
 
     let dragging = false;
+    let dragMoved = false;
     let lastX = 0;
     let lastY = 0;
     host.addEventListener('mousedown', (event) => {
@@ -645,6 +730,7 @@ export async function renderMindmap(
         // selection there instead of panning. The bare canvas still pans.
         if (target instanceof HTMLElement && target.closest('.fakecard-map-node')) return;
         dragging = true;
+        dragMoved = false;
         lastX = event.clientX;
         lastY = event.clientY;
         host.addClass('is-panning');
@@ -652,15 +738,24 @@ export async function renderMindmap(
     }, { signal: abort.signal });
     host.addEventListener('mousemove', (event) => {
         if (!dragging) return;
-        tx += event.clientX - lastX;
-        ty += event.clientY - lastY;
+        const dx = event.clientX - lastX;
+        const dy = event.clientY - lastY;
+        if (dx === 0 && dy === 0) return;
+        dragMoved = true;
+        tx += dx;
+        ty += dy;
         lastX = event.clientX;
         lastY = event.clientY;
         apply();
     }, { signal: abort.signal });
     const endDrag = (): void => {
+        if (!dragging) return;
         dragging = false;
         host.removeClass('is-panning');
+        if (dragMoved) {
+            dragMoved = false;
+            options.onUserViewChange?.(currentView());
+        }
     };
     host.addEventListener('mouseup', endDrag, { signal: abort.signal });
     host.addEventListener('mouseleave', endDrag, { signal: abort.signal });
@@ -677,6 +772,7 @@ export async function renderMindmap(
             ty = py - ((py - ty) / scale) * next;
             scale = next;
             apply();
+            options.onUserViewChange?.(currentView());
             return;
         }
         // A map is bigger than the frame: the wheel moves it, like the canvas of
@@ -700,29 +796,65 @@ export async function renderMindmap(
         if (canPanY) ty -= panY;
         if (canPanX) tx -= panX;
         apply();
+        options.onUserViewChange?.(currentView());
     }, { passive: false, signal: abort.signal });
 
     host.addEventListener('dblclick', (event) => {
         event.preventDefault();
+        // Double-click is the explicit "reset to default": forget the saved
+        // layout so later reviews auto-centre again instead of resurrecting
+        // the old zoom.
+        options.onUserViewChange?.(null);
         centerOnQuestion();
     }, { signal: abort.signal });
 
-    // First paint: review centres the question, an editor restores the view the
-    // user already had. In both cases a repaint must not move the map.
+    const parseSavedView = (raw: string | undefined): MapViewState | null => {
+        if (!raw) return null;
+        const [nextScale, nextX, nextY] = raw.split(',').map(Number);
+        if (![nextScale, nextX, nextY].every((value) => Number.isFinite(value))) return null;
+        return { scale: nextScale, tx: nextX, ty: nextY };
+    };
+    // First paint: review centres the question; subsequent renders of the
+    // same card restore the user's pan/zoom (or a panel's saved view). A
+    // repaint must never throw away a zoom the user just chose.
+    let restoredFromOption = false;
     const settle = (): void => {
         if (!alive()) return;
-        if (host.getBoundingClientRect().width === 0) return;
-        const saved = options.autoCenter === false && !options.forceCenter
-            ? host.dataset.view
-            : undefined;
+        const rect = host.getBoundingClientRect();
+        if (rect.width === 0) return;
+        let saved: MapViewState | null = null;
+        if (!options.forceCenter) {
+            if (options.restoreView && !restoredFromOption) {
+                saved = options.restoreView;
+                restoredFromOption = true;
+            } else if (options.autoCenter === false) {
+                saved = parseSavedView(host.dataset.view);
+            } else if (host.dataset.view) {
+                // A later settle must keep whatever scale/pan the first pass
+                // (or a user gesture during that frame) established.
+                saved = parseSavedView(host.dataset.view);
+            }
+        }
         if (saved) {
-            const [nextScale, nextX, nextY] = saved.split(',').map(Number);
-            if ([nextScale, nextX, nextY].every((value) => Number.isFinite(value))) {
-                scale = nextScale;
-                tx = nextX;
-                ty = nextY;
-                apply();
-                return;
+            const rawScale = Number(saved.scale);
+            if (Number.isFinite(rawScale)) {
+                const nextScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, rawScale));
+                let nextX = Number(saved.tx);
+                let nextY = Number(saved.ty);
+                if (Number.isFinite(saved.anchorX) && Number.isFinite(saved.anchorY)) {
+                    const point = getFocusPoint();
+                    if (point) {
+                        nextX = (saved.anchorX as number) + rect.width / 2 - point.x * nextScale;
+                        nextY = (saved.anchorY as number) + rect.height / 2 - point.y * nextScale;
+                    }
+                }
+                if (Number.isFinite(nextX) && Number.isFinite(nextY)) {
+                    scale = nextScale;
+                    tx = nextX;
+                    ty = nextY;
+                    apply();
+                    return;
+                }
             }
         }
         // First paint of a panel is still centred: the map has to start
@@ -741,6 +873,7 @@ export async function renderMindmap(
         zoomBy: (factor: number) => {
             scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * factor));
             apply();
+            options.onUserViewChange?.(currentView());
         },
     };
 }

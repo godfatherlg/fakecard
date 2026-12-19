@@ -16,6 +16,7 @@ import {
 } from '../src/cloze';
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
 import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, selectionToGroupedClozeText } from '../src/rules';
+import { preserveLineIndent } from '../src/reviewRender';
 import { answerTimeBreakdown, imageAnswerCharacters, imageGroupCharacters } from '../src/answerTime';
 import { childFailingScore, childScore, effectiveChildScoreReset, hardStreakScore, hasHardStreak } from '../src/childStreak';
 import { dailyReviewLimit } from '../src/limit';
@@ -902,5 +903,38 @@ describe('study day rollover', () => {
         expect(dayStreak(history, 4, now)).toBe(3);
         expect(dayStreak(history, 0, now)).toBe(4);
         expect([...lastDays(history, 1, 0, now).keys()]).toEqual(['2026-12-19']);
+    });
+});
+
+describe('preserve line indent', () => {
+    it('does not draw a second guide for continuations inside a nested ordered list', () => {
+        const text = [
+            '4. 中国诗词大会',
+            '    1. 材料:在我国2017年春节期间, 央视一档以古诗词为主要内容的文化综艺节目《中国诗词大会》, 吸引了无数低头玩手机的年轻人',
+            '        一位嘉宾评论道:中国人的诗心一直都在, 但需要被激活',
+            '\t\t另有学者认为, 中国古典诗词是一座巨大的精神宝库, 它唤醒了中国人内心深处的文化自信',
+        ].join('\n');
+        const out = preserveLineIndent(text);
+        expect(out).toContain('4. 中国诗词大会');
+        expect(out).toContain('    1. 材料:');
+        expect(out).toContain('<span class="fakecard-indent-block" data-level="1" style="--fakecard-level:1">一位嘉宾评论道:');
+        expect(out).toContain('<span class="fakecard-indent-block" data-level="1" style="--fakecard-level:1">另有学者认为,');
+        expect(out).not.toContain('data-level="2"');
+    });
+
+    it('keeps extra indentation beyond a list item content column as another level', () => {
+        const out = preserveLineIndent([
+            '- 甲',
+            '  - 乙',
+            '        深层续行',
+        ].join('\n'));
+        expect(out).toContain('data-level="2" style="--fakecard-level:2">深层续行');
+        expect(out).toContain('<span class="fakecard-indent-block"');
+    });
+
+    it('keeps plain non-list indentation levels unchanged', () => {
+        const out = preserveLineIndent('普通\n    一级\n        二级');
+        expect(out).toContain('data-level="1" style="--fakecard-level:1">一级');
+        expect(out).toContain('data-level="2" style="--fakecard-level:2">二级');
     });
 });

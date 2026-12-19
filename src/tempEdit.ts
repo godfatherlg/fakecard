@@ -52,6 +52,8 @@ interface Session {
     layoutRef: EventRef | null;
     /** Opens the card panel again when the user asks to go back. */
     returnToPanel: (() => void) | null;
+    /** The leaf the editor was opened from (review, browse, note...). */
+    returnLeaf: WorkspaceLeaf | null;
     /** Called once when the split session ends; true when a panel will follow. */
     onClosed: ((returningToPanel: boolean) => void) | null;
     /** Keeps a missing Q&A divider from producing a notice on every keystroke. */
@@ -115,8 +117,9 @@ export class TempEditor {
         returnToPanel?: () => void,
         onClosed?: (returningToPanel: boolean) => void,
     ): Promise<void> {
+        const origin = this.captureOriginLeaf();
         try {
-            await this.openField(card, field, line, returnToPanel, onClosed);
+            await this.openField(card, field, line, returnToPanel, onClosed, undefined, 'full', origin);
         } catch (error) {
             // Nothing else would report this: the split simply never appears.
             console.error('[fakecard] could not open the editor', error);
@@ -136,8 +139,9 @@ export class TempEditor {
         onClosed?: (returningToPanel: boolean) => void,
         clozeScope: 'full' | 'file' = 'full',
     ): Promise<void> {
+        const origin = this.captureOriginLeaf();
         try {
-            await this.openField(card, field, undefined, undefined, onClosed, draft, clozeScope);
+            await this.openField(card, field, undefined, undefined, onClosed, draft, clozeScope, origin);
         } catch (error) {
             console.error('[fakecard] could not open the draft editor', error);
             new Notice(ttf('Could not open the editor: {message}', { message: `${error}` }));
@@ -153,6 +157,7 @@ export class TempEditor {
         onClosed?: (returningToPanel: boolean) => void,
         draft?: DraftEditorCallbacks,
         clozeScope: 'full' | 'file' = 'full',
+        originLeaf: WorkspaceLeaf | null = null,
     ): Promise<void> {
         const folder = this.folderPath;
         if (!(this.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
@@ -167,6 +172,7 @@ export class TempEditor {
             const session = this.sessions.get(path);
             if (session && returnToPanel) session.returnToPanel = returnToPanel;
             if (session && onClosed) session.onClosed = onClosed;
+            if (session && originLeaf) session.returnLeaf = originLeaf;
             const leaf = this.findLeaf(path);
             if (leaf) this.app.workspace.setActiveLeaf(leaf, { focus: true });
             return;
@@ -203,6 +209,7 @@ export class TempEditor {
             }),
             layoutRef: null,
             returnToPanel: returnToPanel ?? null,
+            returnLeaf: originLeaf,
             onClosed: onClosed ?? null,
             missingSeparatorNotified: false,
             missingStudyHeadingsNotified: false,
@@ -652,9 +659,30 @@ export class TempEditor {
         return typeof value === 'string' ? value : '';
     }
 
+    /**
+     * The leaf to return to after closing a scratch editor.
+     *
+     * The review page, Browse or note that opened the editor is remembered and
+     * activated again; only when it no longer exists do we fall back to any
+     * real Markdown leaf and then any other leaf. This keeps another open note
+     * from stealing focus when the scratch tab closes.
+     */
+    private captureOriginLeaf(): WorkspaceLeaf | null {
+        const leaf = this.app.workspace.getMostRecentLeaf();
+        if (!leaf) return null;
+        const view = leaf.view;
+        if (!view || view.getViewType() === 'empty') return null;
+        const prefix = `${this.folderPath}/`;
+        if (view instanceof MarkdownView && (view.file?.path ?? '').startsWith(prefix)) return null;
+        return leaf;
+    }
+
     /** Move focus off the scratch leaf before detaching it, so plugins that
      * react to active-leaf-change read a real note instead of the closed draft. */
-    private activateSiblingLeaf(exclude: WorkspaceLeaf): void {
+    private activateSiblingLeaf(
+        exclude: WorkspaceLeaf | null,
+        preferred: WorkspaceLeaf | null = null,
+    ): void {
         const prefix = `${this.folderPath}/`;
         const candidates: WorkspaceLeaf[] = [];
         this.app.workspace.iterateAllLeaves((leaf) => {
@@ -664,7 +692,10 @@ export class TempEditor {
             if (!view || view.getViewType() === 'empty') return;
             candidates.push(leaf);
         });
-        const target = candidates.find((leaf) => leaf.view instanceof MarkdownView) ?? candidates[0];
+        const remembered = preferred && candidates.includes(preferred) ? preferred : null;
+        const target = remembered
+            ?? candidates.find((leaf) => leaf.view instanceof MarkdownView)
+            ?? candidates[0];
         if (target) this.app.workspace.setActiveLeaf(target, { focus: false });
     }
 
@@ -854,18 +885,25 @@ export class TempEditor {
             await this.saveMeta(session);
             this.plugin.notifyCardEdited();
         }
-        if (removeFile && live) {
-            this.activateSiblingLeaf(live);
-            // Let the active-leaf-change handlers settle on the real note
-            // before this leaf disappears.
-            await new Promise((resolve) => window.setTimeout(resolve, 60));
-            // Drop the view. The scratch file itself is kept until the
-            // startup sweep / manual cleanup: Linter and similar plugins can
-            // still read it asynchronously after the active leaf changes, and
-            // deleting it here produced repeated ENOENT errors.
-            live.detach();
-            if (this.lastLeaf === live) this.lastLeaf = null;
-            await new Promise((resolve) => window.setTimeout(resolve, 100));
+        if (removeFile) {
+            if (live) {
+                this.activateSiblingLeaf(live, session.returnLeaf);
+                // Let the active-leaf-change handlers settle on the real note
+                // before this leaf disappears.
+                await new Promise((resolve) => window.setTimeout(resolve, 60));
+                // Drop the view. The scratch file itself is kept until the
+                // startup sweep / manual cleanup: Linter and similar plugins can
+                // still read it asynchronously after the active leaf changes, and
+                // deleting it here produced repeated ENOENT errors.
+                live.detach();
+                if (this.lastLeaf === live) this.lastLeaf = null;
+                await new Promise((resolve) => window.setTimeout(resolve, 100));
+            } else {
+                // Closed with its X: layout-change already removed the leaf, so
+                // restore the originating page instead of leaving focus wherever
+                // Obsidian happened to land.
+                this.activateSiblingLeaf(null, session.returnLeaf);
+            }
         }
         const onClosed = session.onClosed;
         session.onClosed = null;

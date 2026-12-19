@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.108';
+export const WHATS_NEW_VERSION = '1.0.109';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Independent cloze cards now split by first-level list items only: nested sublists stay inside their parent card instead of becoming separate cards. Grouped cloze cards follow the same rule, with one first-level list item as one group and all highlights inside it sharing that group.',
-        zh: '新建独立填空卡现在只按一级列表项拆卡，嵌套子列表保留在所属一级卡中，不再每个子项拆成一张；分组填空卡同样以一个一级列表项作为一组，一级项及其子项的高亮共用同一组号。',
+        en: 'The temporary Markdown editor now returns to the page it was opened from: editing card text, recall-path/differentiation notes or child-card drafts from review returns to the review page after Done, Back to panel or closing the scratch tab, even when other notes are open.',
+        zh: '临时 Markdown 编辑器现在会回到打开它的来源页面：从复习页编辑卡片文本、路径点/鉴别点或创建副卡后，点击完成、回到面板或关闭临时标签都会回到复习页，即使还开着其他笔记也不会跳走。',
     },
     {
-        en: 'Settings → Daily pace has a new "Daily refresh hour" (default 4 AM, like Anki). New-card and review quotas, today\'s stats, streaks, bury and forecasts roll over at that hour, so studying at 1-3 AM still counts for the previous day. Existing review logs are re-filed by their timestamps automatically, and views refresh at the rollover hour.',
-        zh: '设置 → 每日节奏新增「每日刷新时间」（默认凌晨 4 点，与 Anki 一致）。新卡和复习额度、今日统计、连续天数、埋藏和到期预测都按这个时刻切换学习日，凌晨 1-3 点学习仍算前一天；已有复习日志会按时间戳自动重新归入对应学习日，到点自动刷新队列和统计。',
+        en: 'Nested list continuations no longer draw a second indentation guide line. Indentation is measured from the list item content column, so deeply indented lines inside a nested ordered list align with the item text and keep only the native guide.',
+        zh: '修复嵌套列表续行多出一条缩进竖线的问题：续行缩进改为按所在列表项的内容起始列计算，嵌套有序列表下的深缩进行会与列表内容对齐，只保留一条原生竖线。',
+    },
+    {
+        en: 'Mind-map cards now centre the actual cloze/answer text instead of the whole node, and keep your zoom and pan when revealing the answer. Each card also remembers its own adjusted layout for the next review; double-click the map to reset and clear that saved layout.',
+        zh: '思维导图卡现在按实际挖空/答案文本居中；放大或平移后揭示答案会保持当前缩放和位置。每张导图卡还会记住自己调整后的布局，下次复习直接恢复；双击画布可恢复默认居中并清除已保存布局。',
     },
 ];
 
