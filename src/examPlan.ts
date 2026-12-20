@@ -1,5 +1,6 @@
 import { Menu, normalizePath, Notice } from 'obsidian';
 import type { CardRecord } from './card';
+import { deckDisplayName } from './decks';
 import { tt, ttf } from './i18n';
 import type FakeCardPlugin from '../main';
 
@@ -212,7 +213,9 @@ async function applyExamPlan(plugin: FakeCardPlugin, plan: ExamPlanConfig): Prom
 
     if (estimate.eligible === 0) {
         new Notice(planDeckNames(plan).length > 0
-            ? ttf('No reviewed cards in: {decks}.', { decks: planDeckNames(plan).join(', ') })
+            ? ttf('No reviewed cards in: {decks}.', {
+                decks: planDeckNames(plan).map((deck) => deckDisplayName(deck)).join(', '),
+            })
             : tt('No reviewed cards to plan yet.'));
         return;
     }

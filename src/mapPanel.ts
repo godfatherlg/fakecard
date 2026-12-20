@@ -4,6 +4,7 @@ import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import type { CardRecord } from './card';
 import { clozeGroups, holeAnswer, holeHint, parseCloze, unwrapSelection, withHoleHint, wrapSelection } from './cloze';
 import { openDeckManagerModal } from './deckPrompt';
+import { deckDisplayName } from './decks';
 import { closeHintEditor, openHintEditor } from './hintEditor';
 import { plainOf, wrapRangePlainText } from './inlineMd';
 import { parseTags, setFakecardTooltip } from './ui';
@@ -192,7 +193,7 @@ export class MapPanelModal extends Modal {
                 applyDecks = (decks: string[], selected: string): void => {
                     const names = [...new Set([...decks, selected, 'default'])];
                     dropdown.selectEl.empty();
-                    for (const deck of names) dropdown.addOption(deck, deck);
+                    for (const deck of names) dropdown.addOption(deck, deckDisplayName(deck));
                     dropdown.setValue(names.includes(selected) ? selected : (names[0] ?? 'default'));
                     this.deck = dropdown.getValue();
                 };

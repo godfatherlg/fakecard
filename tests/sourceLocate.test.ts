@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardRecord } from '../src/card';
 import {
     findSourceLineMatch,
+    findSourceSnapshot,
     normalizeSourceLine,
     normalizeSourceText,
     scoreNormalizedMatch,
@@ -209,5 +210,32 @@ describe('approximate source line resolution', () => {
     it('does not treat a short title inside a long paragraph as a close match', () => {
         expect(scoreNormalizedMatch('教育发展过程中的特点', '教育发展')).toBeLessThan(0.7);
         expect(scoreNormalizedMatch('教育发展', '教育发展')).toBe(1);
+    });
+});
+
+describe('imported source snapshots', () => {
+    it('matches a source line when an AI tool changed punctuation and emphasis', () => {
+        const qa = card({
+            type: 'qa',
+            front: 'AI改写的问题',
+            back: 'AI写的答案\n关键内容：原始句子的核心要点，保持不变。',
+        });
+        const content = '# 笔记\n\n关键内容：原始句子的**核心要点**, 保持不变\n';
+        expect(findSourceSnapshot(content, qa)).toBe('关键内容：原始句子的核心要点，保持不变。');
+    });
+
+    it('checks every answer line instead of only the first one', () => {
+        const qa = card({
+            type: 'qa',
+            front: 'AI改写的问题',
+            back: ['一、AI前言', '二、原始材料中的关键句子出现在这里', '三、AI总结'].join('\n'),
+        });
+        const content = '# 笔记\n\n原始材料中的关键句子出现在这里。\n';
+        expect(findSourceSnapshot(content, qa)).toBe('二、原始材料中的关键句子出现在这里');
+    });
+
+    it('returns nothing when neither the card nor the source excerpt is in the note', () => {
+        const qa = card({ type: 'qa', front: '问题', back: '完全无关的答案' });
+        expect(findSourceSnapshot('# 其他笔记\n\n另一段内容', qa)).toBeUndefined();
     });
 });

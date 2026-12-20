@@ -1,5 +1,18 @@
 import type FakeCardPlugin from '../main';
+import { tt } from './i18n';
 import type { FakeCardSettings } from './settings';
+
+/** Internal key of the built-in default deck. It never changes in storage. */
+export const DEFAULT_DECK = 'default';
+
+/**
+ * User-facing deck label. Only the built-in default deck is localised; every
+ * other deck keeps the exact name the user chose. `option.value` and all data
+ * stay on the internal key, so switching the UI language never breaks cards.
+ */
+export function deckDisplayName(deck: string): string {
+    return deck === DEFAULT_DECK ? tt('Default') : deck;
+}
 
 export type DeckNameError = 'empty' | 'same' | 'exists';
 

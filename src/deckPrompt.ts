@@ -1,7 +1,7 @@
 import { App, Modal, Notice } from 'obsidian';
 
 import type { CardRecord } from './card';
-import { applyDeckRename, deckNameError, renameDeck, renameDeckError } from './decks';
+import { applyDeckRename, deckDisplayName, deckNameError, renameDeck, renameDeckError } from './decks';
 import { tt, ttf } from './i18n';
 import type FakeCardPlugin from '../main';
 
@@ -192,8 +192,8 @@ class DeckManagerModal extends Modal {
 
             row.createSpan({
                 cls: 'fakecard-deck-manager-name',
-                text: deck,
-                attr: { title: deck },
+                text: deckDisplayName(deck),
+                attr: { title: deckDisplayName(deck) },
             });
             row.createSpan({
                 cls: 'fakecard-deck-manager-count',
@@ -211,7 +211,7 @@ class DeckManagerModal extends Modal {
 
     private startEditing(deck: string): void {
         this.editing = deck;
-        this.editingValue = deck;
+        this.editingValue = deckDisplayName(deck);
         this.renderList();
         const input = this.listEl.querySelector<HTMLInputElement>('.fakecard-deck-rename-input');
         input?.focus();
@@ -244,7 +244,7 @@ class DeckManagerModal extends Modal {
             this.input.focus();
             return;
         }
-        if (error === 'exists') {
+        if (error === 'exists' || this.decks.some((deck) => deckDisplayName(deck) === name)) {
             new Notice(tt('A deck with this name already exists.'));
             this.input.focus();
             return;
@@ -284,11 +284,12 @@ class DeckManagerModal extends Modal {
             new Notice(tt('Deck name cannot be empty.'));
             return;
         }
-        if (error === 'same') {
+        if (error === 'same' || to === deckDisplayName(from)) {
             this.cancelEditing();
             return;
         }
-        if (error === 'exists') {
+        if (error === 'exists'
+            || this.decks.some((deck) => deck !== from && deckDisplayName(deck) === to)) {
             new Notice(tt('A deck with this name already exists.'));
             return;
         }

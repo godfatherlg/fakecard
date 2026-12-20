@@ -180,7 +180,7 @@ const EN = {
     'maintenance.reindex.desc': 'Read every card file again and repaint the views. Use it after editing the JSON by hand or syncing from another device.',
     'maintenance.reindex.button': 'Rebuild',
     'io.external.name': 'External AI / tools',
-    'io.external.desc': 'No model is built in. Any tool can push cards through "obsidian://fakecard?data=<url-encoded JSON>" or the clipboard button below. JSON shape: [{"type":"qa","front":"...","back":"..."},{"type":"cloze","clozeText":"{{c1::...}}"}] - ==highlights== are accepted too.',
+    'io.external.desc': 'No model is built in. Any tool can push cards through "obsidian://fakecard?data=<url-encoded JSON>" or the clipboard button below. JSON shape: [{"type":"qa","front":"...","back":"...","sourcePath":"folder/note.md","sourceText":"optional original excerpt"},{"type":"cloze","clozeText":"{{c1::...}}"}] - ==highlights== are accepted too. sourcePath/sourceText are optional; without them the plugin tries the active note, then matches the card back to a note in the vault so the reading-view badge still appears.',
     'io.clipboard.name': 'Import cards from the clipboard',
     'io.clipboard.desc': 'Reads JSON from the clipboard.',
     'io.clipboard.button': 'Import',
@@ -375,7 +375,7 @@ const ZH: Record<UiTextKey, string> = {
     'maintenance.reindex.desc': '重新读取所有卡片文件并刷新各个视图。手工改过 JSON 或从其它设备同步后可以用它。',
     'maintenance.reindex.button': '重建',
     'io.external.name': '外部 AI / 工具',
-    'io.external.desc': '插件不内置任何模型。任何工具都可以通过 "obsidian://fakecard?data=<url-encoded JSON>" 或下面的剪贴板按钮推送卡片。JSON 结构：[{"type":"qa","front":"...","back":"..."},{"type":"cloze","clozeText":"{{c1::...}}"}] - 也接受 ==高亮==。',
+    'io.external.desc': '插件不内置任何模型。任何工具都可以通过 "obsidian://fakecard?data=<url-encoded JSON>" 或下面的剪贴板按钮推送卡片。JSON 结构：[{"type":"qa","front":"...","back":"...","sourcePath":"文件夹/笔记.md","sourceText":"可选的原文片段"},{"type":"cloze","clozeText":"{{c1::...}}"}] - 也接受 ==高亮==。sourcePath/sourceText 可省略：省略时会先尝试当前笔记，再按卡片/原文内容匹配库里的笔记，尽量补全来源，让阅读视图的 📇 预览标记仍能出现。',
     'io.clipboard.name': '从剪贴板导入卡片',
     'io.clipboard.desc': '从剪贴板读取 JSON。',
     'io.clipboard.button': '导入',
@@ -439,6 +439,7 @@ const UI_ZH: Record<string, string> = {
     'Save changes': '保存修改',
     'New card': '新建卡片',
     'Deck': '牌组',
+    'Default': '默认',
     'New deck': '新建牌组',
     'Deck name': '牌组名称',
     'Create': '创建',
@@ -723,8 +724,8 @@ const UI_ZH: Record<string, string> = {
         '建议用时 {budget}——按答案长度和这张卡的评分历史估算',
     'Budget {budget}: one pass {pass} × {repeat} more + first pass {first}':
         '预算 {budget}：一遍 {pass} × 再 {repeat} 遍 + 首遍 {first}',
-    'Answering budget {budget}: base plus reading time for one pass':
-        '作答预算 {budget}：基础秒数 + 一遍阅读时间',
+    'Answering budget {budget}: base plus reading time for one pass. Timer stops at {cap}.':
+        '作答预算 {budget}：基础秒数 + 一遍阅读时间。计时上限 {cap}。',
 
     'Answering': '作答',
     'Recalling': '记忆',

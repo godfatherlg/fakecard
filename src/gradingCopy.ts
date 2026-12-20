@@ -1,4 +1,5 @@
 import type { CardRecord } from './card';
+import { deckDisplayName } from './decks';
 import { tt } from './i18n';
 
 const CLOZE_TOKEN = /\{\{c\d+::([\s\S]*?)(?:::[^}]*?)?\}\}/g;
@@ -70,7 +71,7 @@ export function cardForClipboard(card: CardRecord, mode: CopyMode): string {
             tt('Mind map'),
             '',
             `【${tt('Deck')}】`,
-            card.deck,
+            deckDisplayName(card.deck ?? 'default'),
             '',
             `【${tt('My answer')}】`,
             tt('Paste your answer here, or attach a photo or voice transcription.'),
@@ -91,7 +92,7 @@ export function cardForClipboard(card: CardRecord, mode: CopyMode): string {
         card.type === 'qa' ? tt('Q&A') : tt('Cloze'),
         '',
         `【${tt('Deck')}】`,
-        card.deck,
+        deckDisplayName(card.deck ?? 'default'),
         '',
         `【${tt('My answer')}】`,
         tt('Paste your answer here, or attach a photo or voice transcription.'),

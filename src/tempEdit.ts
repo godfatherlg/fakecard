@@ -11,6 +11,7 @@ import {
 } from './cloze';
 import { confirmClozeGroupMove } from './clozeGroupPrompt';
 import { openDeckManagerModal } from './deckPrompt';
+import { deckDisplayName } from './decks';
 import { extractClozeScopeRanges } from './rules';
 import { joinQa, splitQa } from './qaDoc';
 import { syncClozeGroup } from './sourceSync';
@@ -367,7 +368,7 @@ export class TempEditor {
             for (const name of names) {
                 const entry = deck.createEl('option');
                 entry.value = name;
-                entry.textContent = name;
+                entry.textContent = deckDisplayName(name);
             }
             deck.value = names.includes(current) ? current : (names[0] ?? 'default');
         };

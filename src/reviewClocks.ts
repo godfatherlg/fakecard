@@ -5,12 +5,13 @@ import type { CardRecord } from './card';
 import { tt, ttf } from './i18n';
 import {
     assistedBudgetSeconds,
+    clockStopSeconds,
     formatClock,
     MAX_SLOW_STEPS_PER_REVIEW,
     pointsForRatio,
+    questionClockCapSeconds,
     recallBudget,
     slowPointsPerStep,
-    slowStopRatio,
 } from './reviewClock';
 import { setFakecardTooltip } from './ui';
 import type FakeCardPlugin from '../main';
@@ -49,6 +50,8 @@ export class ReviewClocks {
     private questionStartedAt = 0;
     /** Seconds the answer took to come out, frozen when the card is revealed. */
     private answeredSeconds = 0;
+    /** Freeze point for the current question-side clock, in seconds. */
+    private questionCapSeconds = Number.POSITIVE_INFINITY;
     /**
      * The clock was switched off. It stays off for the cards after this one
      * too - a distraction lasts longer than one card - until the small clock
@@ -91,6 +94,7 @@ export class ReviewClocks {
             this.answerBase = null;
             this.assistUsed = false;
             this.assistSeconds = 0;
+            this.questionCapSeconds = Number.POSITIVE_INFINITY;
             this.resetPause();
         }
     }
@@ -104,6 +108,7 @@ export class ReviewClocks {
         this.answerBase = null;
         this.assistUsed = false;
         this.assistSeconds = 0;
+        this.questionCapSeconds = Number.POSITIVE_INFINITY;
         this.resetPause();
     }
 
@@ -235,9 +240,15 @@ export class ReviewClocks {
      * may be a few hundred milliseconds stale, and its reset moves this.
      */
     freezeAnswered(): void {
-        this.answeredSeconds = this.questionStartedAt > 0
-            ? Math.max(0, Math.round(this.elapsedMs(this.questionStartedAt) / 1000))
-            : 0;
+        if (this.questionStartedAt <= 0) {
+            this.answeredSeconds = 0;
+            return;
+        }
+        const raw = Math.max(0, Math.round(this.elapsedMs(this.questionStartedAt) / 1000));
+        const cap = Number.isFinite(this.questionCapSeconds)
+            ? Math.max(0, Math.floor(this.questionCapSeconds))
+            : raw;
+        this.answeredSeconds = Math.min(raw, cap);
     }
 
     /**
@@ -400,32 +411,36 @@ export class ReviewClocks {
         let frozen = false;
         let lastBudget = Math.max(1, budgetForDisplay());
         if (stopWhenRevealed) this.questionStartedAt = startedAt;
-        const stopAt = slowStopRatio(this.plugin.settings);
 
         const tick = (): void => {
             // A repaint replaces the pill; this closure belongs to the old one.
             if (!chip.isConnected) return;
             if (stopWhenRevealed && this.host.isRevealed()) return;
 
-            const seconds = Math.floor(this.elapsedMs(startedAt) / 1000);
+            const rawSeconds = Math.floor(this.elapsedMs(startedAt) / 1000);
             const displayBudget = Math.max(1, budgetForDisplay());
             if (displayBudget !== lastBudget) {
                 // Playback changed the cap: the old "frozen" display has news.
                 lastBudget = displayBudget;
                 frozen = false;
             }
+            const capSeconds = stopWhenRevealed
+                ? questionClockCapSeconds(displayBudget)
+                : clockStopSeconds(displayBudget, this.plugin.settings);
+            const seconds = Math.min(rawSeconds, capSeconds);
             const shownRatio = displayBudget > 0 ? seconds / displayBudget : 0;
-            // The real time is kept even after the display freezes: the rating
-            // scores what happened, not the number the pill stopped showing.
+            // Time is capped at the same point the pill freezes: neither the
+            // score nor the post-review hint should keep growing forever when a
+            // card is left open.
             this.measurement = {
                 seconds,
                 ratio: shownRatio,
                 breakdown,
             };
-            // Past the first slow step the number is no longer news - it stops
-            // and waits for a deliberate reset.
+            // Past the freeze point the number is no longer news - it stops and
+            // waits for a deliberate reset.
             if (frozen) return;
-            if (shownRatio >= stopAt) frozen = true;
+            if (rawSeconds >= capSeconds) frozen = true;
 
             timeEl.setText(ttf('{label} {elapsed} / {budget}', {
                 label: tt(label),
@@ -434,7 +449,7 @@ export class ReviewClocks {
             }));
             chip.toggleClass('is-warning', shownRatio >= 1);
             chip.toggleClass('is-late', shownRatio >= 1.5);
-            chip.toggleClass('is-stop', shownRatio >= stopAt);
+            chip.toggleClass('is-stop', seconds >= capSeconds);
             onTick?.(shownRatio);
         };
 
@@ -455,13 +470,18 @@ export class ReviewClocks {
     private renderQuestion(host: HTMLElement, card: CardRecord): void {
         if (this.host.isRevealed()) return;
         const breakdown = this.recallBudget(card);
+        const capSeconds = questionClockCapSeconds(breakdown.onePass);
+        this.questionCapSeconds = capSeconds;
         const { chip, timeEl, reset, hide } = this.createPill(host);
         chip.addClass('is-live');
         // One pass, not the whole memory budget: this clock is the reminder
         // that answering should not drag on, and nothing here is scored.
         setFakecardTooltip(chip, ttf(
-            'Answering budget {budget}: base plus reading time for one pass',
-            { budget: formatClock(Math.round(breakdown.onePass)) },
+            'Answering budget {budget}: base plus reading time for one pass. Timer stops at {cap}.',
+            {
+                budget: formatClock(Math.round(breakdown.onePass)),
+                cap: formatClock(capSeconds),
+            },
         ));
         // Measuring from when the card was first shown (not from this render)
         // keeps the clock honest across a repaint.

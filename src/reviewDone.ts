@@ -1,12 +1,15 @@
 import { setFakecardTooltip } from './ui';
 
 import { BoostCountModal } from './boostPrompt';
+import { deckDisplayName } from './decks';
 import { tt, ttf } from './i18n';
 import type FakeCardPlugin from '../main';
 
 export interface DonePageState {
     /** Deck filter of the finished session; 'all' means All decks. */
     deck: string;
+    /** Decks available to switch to and keep reviewing. */
+    decks: string[];
     /** The queue came back empty, so nothing else is due today. */
     emptyQueue: boolean;
     /** Cards in the library, for the line shown when a session ended. */
@@ -51,6 +54,8 @@ export class ReviewDonePage {
             reload: () => void;
             /** Borrow a batch of cards from the future. */
             startAhead: () => void;
+            /** Change deck filter and rebuild the queue to keep reviewing. */
+            changeDeck: (deck: string) => void;
         },
     ) {}
 
@@ -61,12 +66,34 @@ export class ReviewDonePage {
         this.flashTimer = null;
     }
 
+    /** Drop a refresh receipt when the page switches to another deck. */
+    clearReceipt(): void {
+        this.refreshedAt = 0;
+        this.cancelFlash();
+    }
+
     render(container: HTMLElement, state: DonePageState): void {
-        const deckLabel = state.deck === 'all' ? tt('All decks') : state.deck;
+        const deckLabel = state.deck === 'all' ? tt('All decks') : deckDisplayName(state.deck);
         container.createEl('h2', { text: tt('Review finished') });
-        container.createEl('p', {
-            cls: 'fakecard-review-done-note fakecard-review-done-deck',
-            text: ttf('Deck: {deck}', { deck: deckLabel }),
+        const deckRow = container.createDiv({ cls: 'fakecard-review-done-deck-row' });
+        deckRow.createSpan({ cls: 'fakecard-review-done-deck-label', text: tt('Deck') });
+        const deckSelect = deckRow.createEl('select', {
+            cls: 'dropdown fakecard-review-deck fakecard-review-done-deck-select',
+        });
+        const deckOptions = ['all', ...new Set([
+            ...state.decks,
+            ...(state.deck !== 'all' ? [state.deck] : []),
+        ])];
+        for (const deck of deckOptions) {
+            const option = deckSelect.createEl('option');
+            option.value = deck;
+            option.textContent = deck === 'all' ? tt('All decks') : deckDisplayName(deck);
+        }
+        deckSelect.value = state.deck;
+        deckSelect.addEventListener('change', () => {
+            if (deckSelect.value === state.deck) return;
+            this.clearReceipt();
+            this.hooks.changeDeck(deckSelect.value);
         });
         container.createEl('p', {
             cls: 'fakecard-review-done-note',

@@ -23,6 +23,7 @@ import { HoverPreview } from './reviewHover';
 import { renderRatingNudge } from './reviewNudge';
 import { CopyPanelModal } from './copyPanel';
 import { ImageLightboxModal } from './imageLightbox';
+import { deckDisplayName } from './decks';
 import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
 import { jumpToCardSource } from './sourceJump';
@@ -136,6 +137,9 @@ export class ReviewView extends ItemView {
             render: () => this.render(),
             reload: () => { void this.reload(); },
             startAhead: () => { void this.startAhead(); },
+            changeDeck: (deck) => {
+                if (!this.changeDeck(deck)) this.render();
+            },
         });
         this.hover = new HoverPreview(this.app);
     }
@@ -365,8 +369,10 @@ export class ReviewView extends ItemView {
         if (this.cards.length === 0) {
             // An empty queue is not an empty library: after the day's cards are
             // rated (or after pressing refresh on the finish page) there is
-            // nothing left to show but the ways to keep going.
-            if (this.total === 0) {
+            // nothing left to show but the ways to keep going. A deck-scoped
+            // empty queue still shows the finish page so its deck selector can
+            // switch to another deck instead of dead-ending on "No cards yet".
+            if (this.total === 0 && this.deckFilter === 'all') {
                 container.createEl('h2', { text: tt('No cards yet') });
                 container.createEl('p', { text: tt('Generate cards from a note or create one manually first.') });
                 return;
@@ -396,7 +402,7 @@ export class ReviewView extends ItemView {
         for (const deck of ['all', ...this.decks]) {
             const option = deckSelect.createEl('option');
             option.value = deck;
-            option.textContent = deck === 'all' ? tt('All decks') : deck;
+            option.textContent = deck === 'all' ? tt('All decks') : deckDisplayName(deck);
         }
         deckSelect.value = this.deckFilter;
         deckSelect.addEventListener('change', () => {
@@ -404,8 +410,7 @@ export class ReviewView extends ItemView {
                 deckSelect.value = this.deckFilter;
                 return;
             }
-            this.deckFilter = deckSelect.value;
-            void this.reload();
+            this.changeDeck(deckSelect.value);
         });
 
         // The counter is the only number in the bar, so it carries the weight:
@@ -1193,6 +1198,7 @@ export class ReviewView extends ItemView {
     private renderDone(container: HTMLElement): void {
         this.donePage.render(container, {
             deck: this.deckFilter,
+            decks: this.decks,
             emptyQueue: this.cards.length === 0,
             total: this.total,
             backlog: this.backlog,
@@ -1203,6 +1209,16 @@ export class ReviewView extends ItemView {
             newAvailable: this.quotaKnown ? this.newAvailable : 0,
             newPaused: this.quotaKnown && this.newPaused,
         });
+    }
+
+    /** Switch the deck filter and rebuild the queue for the new deck. */
+    private changeDeck(deck: string): boolean {
+        if (this.blockWhileRecording()) return false;
+        if (deck === this.deckFilter) return true;
+        this.deckFilter = deck;
+        this.donePage.clearReceipt();
+        void this.reload();
+        return true;
     }
 
     /**

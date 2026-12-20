@@ -34,7 +34,12 @@ export class CardStore {
      *  invalidate the cache. */
     private writing = new Set<string>();
 
-    constructor(private app: App, private libraryFolder: string) {}
+    constructor(
+        private app: App,
+        private libraryFolder: string,
+        /** Called after a card write has reached the vault (and the index). */
+        private onSaved?: (card: CardRecord) => void,
+    ) {}
 
     /** Drop the cache (called when the vault changes outside our writes). */
     invalidate(): void {
@@ -117,6 +122,7 @@ export class CardStore {
                 if (at >= 0) this.cached[at] = card;
                 else this.cached.push(card);
             }
+            this.onSaved?.(card);
             return true;
         } catch (error) {
             console.error('fakecard: could not save the card', card.id, error);

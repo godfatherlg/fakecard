@@ -63,6 +63,26 @@ export function slowPointsPerStep(settings: FakeCardSettings): number {
 /** A single slow answer can add at most this many slow steps. */
 export const MAX_SLOW_STEPS_PER_REVIEW = 2;
 
+/** The question-side answering capsule always stops at twice its budget. */
+export const ANSWER_CLOCK_CAP_RATIO = 2;
+
+/**
+ * Seconds at which a clock freezes. The question/answering clock is fixed at
+ * twice its one-pass budget; the memory clock uses the slow-recall stopping
+ * point so its last scoreable slow step can still show. The displayed and
+ * recorded time never grows past this value.
+ */
+export function clockStopSeconds(budgetSeconds: number, settings: FakeCardSettings): number {
+    const budget = Math.max(1, Number.isFinite(budgetSeconds) ? budgetSeconds : 1);
+    return Math.max(1, Math.floor(slowStopRatio(settings) * budget));
+}
+
+/** Effective cap (seconds) for the question-side answering clock: 2x budget. */
+export function questionClockCapSeconds(onePassSeconds: number): number {
+    const budget = Math.max(1, Number.isFinite(onePassSeconds) ? onePassSeconds : 1);
+    return Math.max(1, Math.floor(ANSWER_CLOCK_CAP_RATIO * budget));
+}
+
 /**
  * Ratio at which the clock display freezes.
  *

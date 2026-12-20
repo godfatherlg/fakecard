@@ -235,11 +235,44 @@ export function renderClozeHtml(
     // selected line. Replacing that newline with a space collapsed the whole
     // selection into one paragraph, so keep an explicit break and preserve the
     // line's leading indent (Markdown drops it after inline HTML otherwise).
-    const flow = text.replace(
-        /([^\n])[ \t]*\n([ \t]*)(?=\{\{c\d+::)/g,
-        (_match: string, before: string, indent: string) =>
-            `${before}<br>${indent.replace(/\t/g, '    ').replace(/ /g, '&nbsp;')}`,
-    );
+    //
+    // Inside a list, however, Obsidian's native list layout already supplies
+    // the indentation and its guide line. Adding non-breaking spaces there
+    // pushed continuation lines further right than the reading view, so they
+    // are left without extra indent.
+    const columns = (value: string): number => {
+        let col = 0;
+        for (const ch of value) col += ch === '\t' ? 4 - (col % 4) : 1;
+        return col;
+    };
+    const listStack: number[] = [];
+    const lines = text.split('\n');
+    let flow = '';
+    for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        const blank = line.trim().length === 0;
+        const lead = /^[ \t]*/.exec(line)?.[0] ?? '';
+        const indent = columns(lead);
+        const content = line.slice(lead.length);
+        const marker = /^(?:\d+[.)]|[-*+])(?:[ \t]+|$)/.exec(content);
+        if (marker) {
+            while (listStack.length > 0 && listStack[listStack.length - 1] > indent) listStack.pop();
+            if (listStack.length === 0 || listStack[listStack.length - 1] < indent) listStack.push(indent);
+        } else if (!blank) {
+            if (indent === 0) listStack.length = 0;
+            else while (listStack.length > 0 && listStack[listStack.length - 1] >= indent) listStack.pop();
+        }
+        const startsHole = /^\{\{c\d+::/.test(content);
+        if (i > 0 && startsHole && lines[i - 1].length > 0) {
+            const gap = listStack.length > 0
+                ? ''
+                : lead.replace(/\t/g, '    ').replace(/ /g, '&nbsp;');
+            flow += `<br>${gap}${content}`;
+        } else {
+            if (i > 0) flow += '\n';
+            flow += line;
+        }
+    }
     return flow.replace(CLOZE_RE, (match, groupStr: string, inner: string, hint: string | undefined, offset: number) => {
         const group = Number(groupStr);
         const isHidden = hidden === 'all' || hidden.has(group);

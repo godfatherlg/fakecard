@@ -69,11 +69,13 @@ afterEach(() => {
 
 describe('CardStore failure reporting', () => {
     it('returns false and explains when a card cannot be written', async () => {
-        const store = new CardStore(failingApp(null), 'fakecard');
+        const onSaved = vi.fn();
+        const store = new CardStore(failingApp(null), 'fakecard', onSaved);
         expect(await store.save(card())).toBe(false);
         // A failed write must not be indexed as if it had landed.
         expect(store.cardsForPath('note.md')).toHaveLength(0);
         expect(RuntimeNotice.messages.join('\n')).toContain(FAILURE);
+        expect(onSaved).not.toHaveBeenCalled();
     });
 
     it('keeps the card when deleting its file fails', async () => {
@@ -83,5 +85,41 @@ describe('CardStore failure reporting', () => {
         // The file is still there, so the card must stay visible.
         expect(store.cardsForPath('note.md')).toHaveLength(1);
         expect(await store.list()).toHaveLength(1);
+    });
+
+    it('notifies the save callback after a card reaches the vault', async () => {
+        const onSaved = vi.fn();
+        const root = new NewTFolder('fakecard');
+        const cards = new NewTFolder('fakecard/cards');
+        const folders = new Map<string, TFolder>([
+            [root.path, root],
+            [cards.path, cards],
+        ]);
+        const files = new Map<string, TFile>();
+        const app = {
+            vault: {
+                getAbstractFileByPath: (path: string): TFile | TFolder | null =>
+                    files.get(path) ?? folders.get(path) ?? null,
+                createFolder: async (path: string) => {
+                    const folder = new NewTFolder(path);
+                    folders.set(path, folder);
+                    return folder;
+                },
+                create: async (path: string) => {
+                    const file = new NewTFile(path);
+                    files.set(path, file);
+                    return file;
+                },
+                modify: async () => undefined,
+                cachedRead: async () => JSON.stringify(card('c1')),
+            },
+            fileManager: { trashFile: async () => undefined },
+        } as unknown as App;
+        const store = new CardStore(app, 'fakecard', onSaved);
+        const saved = card('c1');
+        expect(await store.save(saved)).toBe(true);
+        expect(onSaved).toHaveBeenCalledTimes(1);
+        expect(onSaved).toHaveBeenCalledWith(saved);
+        expect(store.cardsForPath('note.md')).toEqual([saved]);
     });
 });

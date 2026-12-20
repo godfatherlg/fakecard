@@ -1,33 +1,45 @@
-# 1.0.109
+# 1.0.110
 
 ## 中文
 
-这一版集中修复复习编辑返回、列表缩进渲染和思维导图卡查看体验：
+这一版集中改进复习完成后的操作、计时胶囊封顶、缩进渲染、中文默认牌组显示和 AI 建卡来源标记：
 
-- **临时 Markdown 编辑器完成后回到来源页面**：从复习页点击编辑卡片文本、编辑路径点/鉴别点、创建副卡，或从面板/浏览页打开的临时 Markdown，在点击完成、回到面板或关闭临时标签后，会优先回到打开它的复习页/来源页，不再因为还开着其他笔记而跳转；只有来源页已经关闭时才回退到其他标签。
-- **修复嵌套列表续行多出一条竖线**：一级列表项中嵌套有序列表时，4 空格/8 空格或 Tab 缩进的续行会按所在列表项内容起始列计算相对缩进，不再被误判为第二级缩进；续行文字与列表内容对齐，只保留一条原生竖线。
-- **思维导图卡居中到实际挖空内容**：复习时不再只居中包含挖空的整个节点，而是按挖空/答案文本的实际范围居中；长节点中的局部挖空也能准确位于视口中央。
-- **思维导图揭示答案保留放大和平移**：在导图卡上放大或平移后，揭示答案会保持当前缩放和位置，不再重新缩放到整图适配大小；答案展开变长时仍以挖空/答案内容为锚点保持稳定。
-- **每张思维导图卡记忆自己的布局**：手动缩放或平移后，布局会自动保存到该卡片文件中，下次复习这张卡直接恢复上次的缩放和位置，不同卡片互不影响。只有手动调整后才会保存；双击导图画布会恢复默认居中并清除已保存布局；离开复习页前尚未落盘的调整也会立即保存。
+- **复习完成后可切换牌组继续复习**：完成页标题下方新增牌组下拉选择器，可选择“全部牌组”或任意牌组并立即重建队列继续；目标牌组为空时仍停留在完成页，可继续换其他牌组，不会卡在“还没有卡片”页面。
+- **作答与记忆胶囊不再无限计时**：作答胶囊固定以 2 倍一遍预算为上限，到达上限后显示、内部记录的作答时间以及评分提示都按封顶值计算；答案面的记忆胶囊内部计时也在原有超时冻结点同步封顶。不新增设置项。
+- **缩进渲染进一步贴近 Obsidian 原生列表**：列表项内部的续行完全交给 Obsidian 原生渲染，不再叠加自定义缩进竖线；填空卡列表内的行首挖空续行也不再追加 `&nbsp;` 缩进；列表外普通缩进步落仍保留自定义缩进线，并修正 Tab 列宽与空列表标记识别。
+- **中文界面下默认牌组显示为“默认”**：仅内置默认牌组的显示名本地化，内部键名仍为 `default`，不影响已有卡片和设置；复习/浏览/编辑面板/牌组管理/设置页与搜索建议等位置统一显示，搜索也支持 `deck:默认`。
+- **AI 建卡保留来源并可显示 📇 预览标记**：
+  - 兼容 `sourcePath` / `sourceText`、导出卡片的 `source: { path, snapshot }` 以及常见别名和 `[[笔记|别名]]`、裸文件名等路径写法；
+  - 缺少来源路径时先尝试当前笔记，再按卡片内容或原文摘录在库中匹配真正的来源笔记并补全快照；
+  - 来源快照匹配忽略标点、强调和空白差异，支持检查问答答案多行、中文序号和多行原文摘录定位改写后的卡片；
+  - 保存/导入卡片后自动刷新打开的来源笔记阅读视图，无需手动重新渲染即可看到 `📇` 标记。
 
 **请测试**
 
-1. 打开其他笔记标签后，在复习页分别测试编辑文本、编辑路径点/鉴别点、创建副卡等临时 Markdown：点击完成或关闭临时标签后应回到复习页。
-2. 用“一级列表项 → 嵌套有序列表 → 更深缩进续行”的内容制作文字/填空卡：复习时只应显示一条缩进竖线，文字对齐正确。
-3. 在思维导图卡中放大/平移后揭示答案：缩放和位置应保持不变；退出后再次复习同一张卡，应恢复上次调整好的布局；双击画布应回到默认居中，之后再次打开也保持默认居中。
+1. 复习完一个牌组后，在完成页切换其他牌组：有卡时直接继续复习，切到空牌组时仍能再切回其他牌组。
+2. 让作答胶囊计时超过 2 倍预算：数字和揭示后的作答时间应停止增长；记忆胶囊到冻结点后也不再累计。
+3. 用嵌套列表和缩进续行制作文字/填空卡：列表内部只保留原生竖线且文字对齐，列表外的普通缩进仍显示缩进线。
+4. 中文界面查看牌组下拉框、浏览页和牌组管理：内置默认牌组应显示为“默认”，搜索 `deck:默认` 能匹配卡片。
+5. 用 AI 导入卡片时分别测试带 `sourcePath` / `sourceText`、省略来源字段、以及改写后的问答：打开来源笔记应能看到对应段落的 `📇` 预览标记。
 
 ## English
 
-This release focuses on review-editing return paths, list indentation rendering and mind-map card viewing:
+This release improves the review finish page, timer caps, indentation rendering, Chinese default-deck labels and source badges for AI-created cards:
 
-- **Temporary Markdown editor returns to its origin page**: editing card text, study notes (recall path / differentiation notes), child-card drafts, or editors opened from a panel or Browse now return to the review page (or other origin tab) after Done, Back to panel, or closing the scratch tab. Another open note no longer steals focus; fallback applies only when the origin tab is closed.
-- **Fixed the extra indentation guide for nested list continuations**: when a first-level item contains a nested ordered list, 4/8-space or tab-indented continuation lines are measured relative to the list item's content column instead of absolute indentation. Text aligns with the item content and only the native guide line remains.
-- **Mind-map cards centre the actual cloze content**: review now centres the masked/answer text span rather than the whole node, so a cloze inside a long node is truly centred.
-- **Revealing keeps zoom and pan**: zooming or panning a mind-map card before revealing now keeps the same scale and position instead of fitting the whole map again; expanded answers remain anchored to the cloze/answer content.
-- **Per-card mind-map layout memory**: after a manual zoom or pan, the layout is saved to that card's file and restored the next time the card is reviewed; cards stay independent. Default auto-centring is not persisted, double-clicking the map restores the default view and clears the saved layout, and pending adjustments are flushed when leaving review.
+- **Switch decks from the finish page and keep reviewing**: the finish page now shows a deck selector under its heading. Choosing All decks or another deck rebuilds the queue immediately; an empty target deck still keeps the finish page open so another deck can be picked.
+- **Bounded answering and memory capsules**: the question-side answering capsule is capped at twice its one-pass budget, and the displayed time, recorded answer time and rating hints freeze at that cap. The answer-side memory clock also stops its internal count at the existing overtime freeze point. No new setting is added.
+- **Closer to Obsidian-native list indentation**: continuation lines inside list items are now left entirely to Obsidian's native rendering instead of drawing a second custom guide line; cloze continuations inside lists no longer get extra `&nbsp;` indentation; plain non-list indentation keeps its custom guides, with corrected tab stops and empty list-marker handling.
+- **Default deck shown as “默认” in Chinese UI**: only the built-in default deck's display label is localised while its internal key stays `default`, so existing cards and settings are unaffected. All deck pickers, Browse, card panels, deck manager, settings and search suggestions use the label; `deck:默认` also works in search.
+- **AI-created cards keep their source and 📇 preview badges**:
+  - accepts `sourcePath` / `sourceText`, exported `source: { path, snapshot }` objects, common aliases, wikilinks, bare note names and relative paths;
+  - when no source path is given, tries the active note first and then matches the card or source excerpt against Markdown notes in the vault to recover the real source note and snapshot;
+  - snapshot matching tolerates punctuation, emphasis and whitespace differences, checks all Q&A answer lines, Chinese numbering and multi-line source excerpts for paraphrased cards;
+  - saving/importing cards now refreshes open source-note reading views automatically, so the `📇` badge appears without a manual re-render.
 
 **Please test**
 
-1. With other notes open in tabs, try editing text, editing recall-path/differentiation notes and creating a child card from review: Done and closing the scratch tab should return to the review page.
-2. Review a text/cloze card whose first-level item contains a nested ordered list and more deeply indented continuation lines: only one indentation guide should appear, with correctly aligned text.
-3. On a mind-map card, zoom/pan and reveal: the scale and position should stay the same; leave and review the same card again to restore the saved layout; double-click the map to reset to the default centred view, which should remain the default on later opens.
+1. Finish one deck and switch decks on the finish page: a deck with cards should continue immediately, while an empty deck should stay on the finish page and allow switching again.
+2. Let the answering capsule run past twice its budget: its display and recorded answer time should stop growing; the memory clock should also stop at its freeze point.
+3. Review a text/cloze card with nested lists and indented continuations: only native list guides should remain inside lists with aligned text, while plain indented text keeps its guides.
+4. In Chinese UI, check deck dropdowns, Browse and the deck manager: the built-in default deck should read “默认”, and `deck:默认` should find its cards.
+5. Import AI cards with `sourcePath` / `sourceText`, without source fields, and with paraphrased Q&A: opening the source note should show `📇` preview badges on the matching block.

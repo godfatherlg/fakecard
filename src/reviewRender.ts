@@ -25,13 +25,18 @@ import type FakeCardPlugin from '../main';
 export function preserveLineIndent(text: string): string {
     let inFence = false;
     let previousBlank = true;
-    // Active list items, with the column where each item's content begins.
-    // Inside a list item the native list nesting already supplies the outer
-    // indentation and its guide line; continuation lines must only add levels
-    // beyond that item's own content column, otherwise a nested ordered list
-    // (4 spaces + "1. ") plus 8-space content drew a second guide line.
-    const listStack: Array<{ indent: number; contentStart: number }> = [];
-    const columns = (value: string): number => value.replace(/\t/g, '    ').length;
+    // Active list marker indents. Inside a list item Obsidian's native list
+    // nesting already supplies indentation and its guide lines, so continuation
+    // lines are passed through untouched; adding our own indentation span there
+    // painted a second guide next to the native one (and a flat list got a guide
+    // Obsidian would never draw). Custom spans remain for plain indented text
+    // outside lists, which Markdown would otherwise strip completely.
+    const listStack: number[] = [];
+    const columns = (value: string): number => {
+        let col = 0;
+        for (const ch of value) col += ch === '\t' ? 4 - (col % 4) : 1;
+        return col;
+    };
 
     return text.split('\n').map((line) => {
         const blank = line.trim().length === 0;
@@ -56,30 +61,31 @@ export function preserveLineIndent(text: string): string {
         const indent = columns(lead);
         const content = line.slice(lead.length);
 
-        const marker = /^(\d+[.)]|[-*+])([ \t]+)\S/.exec(content);
+        const marker = /^(?:\d+[.)]|[-*+])(?:[ \t]+|$)/.exec(content);
         if (marker) {
-            const markerWidth = columns(marker[1] + marker[2]);
-            const contentStart = indent + markerWidth;
-            while (listStack.length > 0 && listStack[listStack.length - 1].indent > indent) {
+            while (listStack.length > 0 && listStack[listStack.length - 1] > indent) {
                 listStack.pop();
             }
-            if (listStack.length > 0 && listStack[listStack.length - 1].indent === indent) {
-                listStack[listStack.length - 1] = { indent, contentStart };
-            } else {
-                listStack.push({ indent, contentStart });
+            if (listStack.length === 0 || listStack[listStack.length - 1] < indent) {
+                listStack.push(indent);
             }
             previousBlank = false;
             return line;
         }
 
         // A non-list line at column 0 ends the active list context. An indented
-        // line is only inside markers that start strictly to its left.
+        // line is only inside a marker whose indent is strictly to its left.
         if (indent === 0) {
             listStack.length = 0;
-        } else {
-            while (listStack.length > 0 && listStack[listStack.length - 1].indent >= indent) {
-                listStack.pop();
-            }
+            previousBlank = false;
+            return line;
+        }
+        while (listStack.length > 0 && listStack[listStack.length - 1] >= indent) {
+            listStack.pop();
+        }
+        if (listStack.length > 0) {
+            previousBlank = false;
+            return line;
         }
 
         const match = /^([ \t]+)(\S.*)$/.exec(line);
@@ -91,19 +97,7 @@ export function preserveLineIndent(text: string): string {
             // it alone so code stays code.
             const isCode = previousBlank && indent >= 4;
             if (!isStructural && !isCode) {
-                let level: number;
-                if (listStack.length > 0) {
-                    // The containing <li> already supplies its native indent
-                    // and guide. Only whitespace past its content column needs
-                    // extra levels; small marker-width alignment (for example
-                    // 4 spaces + "1. " = 7 columns, then 8-space continuation)
-                    // must not add a guide of its own.
-                    const item = listStack[listStack.length - 1];
-                    const extra = Math.max(0, indent - item.contentStart);
-                    level = 1 + Math.floor(extra / 4);
-                } else {
-                    level = Math.max(1, Math.ceil(indent / 4));
-                }
+                const level = Math.max(1, Math.ceil(indent / 4));
                 previousBlank = false;
                 // A block-level line, not just a leading gap: wrapped text
                 // keeps the hanging indent instead of falling back to the left

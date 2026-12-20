@@ -96,6 +96,23 @@ describe('cloze', () => {
         expect(html).toContain('<br>&nbsp;&nbsp;<span');
     });
 
+    it('does not add extra indentation before a per-line hole inside a list', () => {
+        const text = [
+            '4. 中国诗词大会',
+            '    1. 材料:内容',
+            '        {{c1::一位嘉宾评论道}}',
+            '\t\t{{c1::另有学者认为}}',
+        ].join('\n');
+        const html = renderClozeHtml(text, new Set([1]), 1);
+        expect(html).toContain('<br><span');
+        expect(html).not.toContain('&nbsp;');
+    });
+
+    it('still keeps indentation for a per-line hole in a plain indented paragraph', () => {
+        const html = renderClozeHtml('第一行\n    {{c1::内容}}', new Set([1]), 1);
+        expect(html).toContain('<br>&nbsp;&nbsp;&nbsp;&nbsp;<span');
+    });
+
     it('splits one highlight spanning lines into one highlight per line', () => {
         expect(splitMultilineHighlights('==one\n    two=='))
             .toBe('==one==\n    ==two==');
@@ -907,7 +924,7 @@ describe('study day rollover', () => {
 });
 
 describe('preserve line indent', () => {
-    it('does not draw a second guide for continuations inside a nested ordered list', () => {
+    it('leaves list continuations to Obsidian instead of adding a second guide', () => {
         const text = [
             '4. 中国诗词大会',
             '    1. 材料:在我国2017年春节期间, 央视一档以古诗词为主要内容的文化综艺节目《中国诗词大会》, 吸引了无数低头玩手机的年轻人',
@@ -915,26 +932,41 @@ describe('preserve line indent', () => {
             '\t\t另有学者认为, 中国古典诗词是一座巨大的精神宝库, 它唤醒了中国人内心深处的文化自信',
         ].join('\n');
         const out = preserveLineIndent(text);
-        expect(out).toContain('4. 中国诗词大会');
-        expect(out).toContain('    1. 材料:');
-        expect(out).toContain('<span class="fakecard-indent-block" data-level="1" style="--fakecard-level:1">一位嘉宾评论道:');
-        expect(out).toContain('<span class="fakecard-indent-block" data-level="1" style="--fakecard-level:1">另有学者认为,');
-        expect(out).not.toContain('data-level="2"');
+        expect(out).toBe(text);
+        expect(out).not.toContain('fakecard-indent-block');
     });
 
-    it('keeps extra indentation beyond a list item content column as another level', () => {
+    it('does not draw guides for flat-list continuations, which Obsidian renders plain', () => {
         const out = preserveLineIndent([
             '- 甲',
-            '  - 乙',
-            '        深层续行',
+            '      乙续行',
         ].join('\n'));
-        expect(out).toContain('data-level="2" style="--fakecard-level:2">深层续行');
-        expect(out).toContain('<span class="fakecard-indent-block"');
+        expect(out).toBe('- 甲\n      乙续行');
+        expect(out).not.toContain('fakecard-indent-block');
     });
 
     it('keeps plain non-list indentation levels unchanged', () => {
         const out = preserveLineIndent('普通\n    一级\n        二级');
         expect(out).toContain('data-level="1" style="--fakecard-level:1">一级');
         expect(out).toContain('data-level="2" style="--fakecard-level:2">二级');
+    });
+
+    it('uses tab stops for indentation and keeps non-list tabs consistent', () => {
+        const out = preserveLineIndent('普通\n\t一级\n\t\t二级');
+        expect(out).toContain('data-level="1" style="--fakecard-level:1">一级');
+        expect(out).toContain('data-level="2" style="--fakecard-level:2">二级');
+    });
+
+    it('ends plain indentation blocks after an unindented line following a list', () => {
+        const out = preserveLineIndent([
+            '- 列表项',
+            '    列表续行',
+            '普通段落',
+            '    独立缩进',
+        ].join('\n'));
+        expect(out).toContain('    列表续行');
+        expect(out).toContain('普通段落');
+        expect(out).toContain('data-level="1" style="--fakecard-level:1">独立缩进');
+        expect(out.match(/fakecard-indent-block/g)).toHaveLength(1);
     });
 });

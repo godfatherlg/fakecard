@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardRecord } from '../src/card';
 import {
     applyDeckRename,
+    deckDisplayName,
     deckNameError,
     renameDeck,
     renameDeckError,
@@ -34,6 +35,12 @@ function settings(overrides: Partial<FakeCardSettings> = {}): FakeCardSettings {
 }
 
 describe('deck names', () => {
+    it('localises only the built-in default deck for display', () => {
+        expect(deckDisplayName('default')).toBe('Default');
+        expect(deckDisplayName('方剂')).toBe('方剂');
+        expect(deckDisplayName('Default')).toBe('Default');
+    });
+
     it('rejects empty and duplicate names', () => {
         expect(deckNameError(['default', 'A'], '   ')).toBe('empty');
         expect(deckNameError(['default', 'A'], 'A')).toBe('exists');

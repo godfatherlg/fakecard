@@ -1,5 +1,6 @@
 import { State } from 'ts-fsrs';
 import { isBuried, type CardRecord } from './card';
+import { deckDisplayName } from './decks';
 
 /**
  * Anki-style search for the Browse view.
@@ -135,8 +136,11 @@ function matchesToken(card: CardRecord, token: Token, ctx: SearchContext): boole
     ].join(' ').toLowerCase();
 
     switch (key) {
-        case 'deck':
-            return (card.deck ?? 'default').toLowerCase().includes(value);
+        case 'deck': {
+            const deck = card.deck ?? 'default';
+            return deck.toLowerCase().includes(value)
+                || deckDisplayName(deck).toLowerCase().includes(value);
+        }
         case 'tag':
             return (card.tags ?? []).some((tag) => tag.toLowerCase() === value);
         case 'type':

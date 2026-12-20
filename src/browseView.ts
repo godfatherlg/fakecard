@@ -3,6 +3,7 @@ import { isBuried, type CardRecord } from './card';
 import { clozeGroups, renderClozeHtml } from './cloze';
 import { ConfirmDialog } from './confirm';
 import { openDeckManagerModal } from './deckPrompt';
+import { deckDisplayName } from './decks';
 import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
 import { renderMindmap } from './mapView';
 import { parseOutline } from './outline';
@@ -291,7 +292,7 @@ export class BrowseView extends ItemView {
         live.deck = deck;
         live.updated = new Date().toISOString();
         if (!await this.plugin.store.save(live)) return;
-        new Notice(ttf('Moved to deck: {deck}', { deck }));
+        new Notice(ttf('Moved to deck: {deck}', { deck: deckDisplayName(deck) }));
         this.plugin.refreshStatusBar();
         await this.reload();
     }
@@ -471,7 +472,7 @@ export class BrowseView extends ItemView {
         add(tt('Type: mind map') + '  type:map', 'type:map');
 
         menu.addSeparator();
-        for (const deck of this.decks) add(`${tt('Deck')}: ${deck}`, `deck:${deck}`);
+        for (const deck of this.decks) add(`${tt('Deck')}: ${deckDisplayName(deck)}`, `deck:${deckDisplayName(deck)}`);
         for (const tag of this.allTags().slice(0, 20)) add(`${tt('Tag')}: ${tag}`, `tag:${tag}`);
 
         menu.addSeparator();
@@ -635,7 +636,7 @@ export class BrowseView extends ItemView {
         for (const deck of ['all', ...this.decks]) {
             const option = select.createEl('option');
             option.value = deck;
-            option.textContent = deck === 'all' ? tt('All decks') : deck;
+            option.textContent = deck === 'all' ? tt('All decks') : deckDisplayName(deck);
         }
     }
 
@@ -662,7 +663,7 @@ export class BrowseView extends ItemView {
     }
 
     private openSaveFilter(): void {
-        const fallback = this.deckFilter === 'all' ? tt('Saved filter') : this.deckFilter;
+        const fallback = this.deckFilter === 'all' ? tt('Saved filter') : deckDisplayName(this.deckFilter);
         const name = this.query.trim().slice(0, 40) || fallback;
         new SaveFilterModal(this.app, name, (value) => {
             void this.saveFilter(value);
@@ -743,7 +744,7 @@ export class BrowseView extends ItemView {
         for (const deck of this.decks) {
             const option = moveSelect.createEl('option');
             option.value = deck;
-            option.textContent = deck;
+            option.textContent = deckDisplayName(deck);
         }
         moveSelect.addEventListener('change', () => {
             if (moveSelect.value) void this.moveChecked(moveSelect.value);
@@ -909,7 +910,7 @@ export class BrowseView extends ItemView {
         const hint = this.matchHint(card);
         if (hint) frontCell.createDiv({ cls: 'fakecard-match-hint', text: hint });
         row.createEl('td', { text: `${baseType}${state}` });
-        row.createEl('td', { text: card.deck ?? 'default' });
+        row.createEl('td', { text: deckDisplayName(card.deck ?? 'default') });
         row.createEl('td', { text: String(card.reviews ?? 0) });
         const dueCell = row.createEl('td', { text: this.dueLabel(card) });
         if (card.fsrs) {
@@ -1077,7 +1078,7 @@ export class BrowseView extends ItemView {
         for (const deck of new Set(['default', ...this.decks, selected.deck ?? 'default'])) {
             const option = cardDeck.createEl('option');
             option.value = deck;
-            option.textContent = deck;
+            option.textContent = deckDisplayName(deck);
         }
         cardDeck.value = selected.deck ?? 'default';
         cardDeck.addEventListener('change', () => {

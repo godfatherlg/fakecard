@@ -6,6 +6,7 @@ import { clozeGroups, holeAnswer, holeHint, moveHolesToGroup, renderClozeHtml, u
 import { confirmClozeGroupMove } from './clozeGroupPrompt';
 import { closeHintEditor, openHintEditor } from './hintEditor';
 import { openDeckManagerModal } from './deckPrompt';
+import { deckDisplayName } from './decks';
 import { FieldPreview } from './fieldPreview';
 import { HistoryStack } from './history';
 import { tt, ttf } from './i18n';
@@ -498,7 +499,7 @@ export class ClozePanelModal extends Modal {
         for (const deck of names) {
             const option = this.deckEl.createEl('option');
             option.value = deck;
-            option.textContent = deck;
+            option.textContent = deckDisplayName(deck);
         }
         this.deckEl.value = names.includes(selected) ? selected : (names[0] ?? 'default');
     }

@@ -6,6 +6,7 @@ import { ConfirmDialog } from './confirm';
 import type { CopyMode } from './gradingCopy';
 import { GRADING_TEMPLATE } from './gradingTemplate';
 import { openDeckManagerModal } from './deckPrompt';
+import { deckDisplayName } from './decks';
 
 import {
     DEFAULT_ANSWER_SECONDS,
@@ -391,7 +392,7 @@ export class FakeCardSettingTab extends PluginSettingTab {
                                 if (!host.isConnected) return;
                                 const summary = host.createDiv({ cls: 'fakecard-decks-summary' });
                                 for (const deck of decks) {
-                                    summary.createSpan({ cls: 'fakecard-deck-chip', text: deck });
+                                    summary.createSpan({ cls: 'fakecard-deck-chip', text: deckDisplayName(deck) });
                                 }
                                 host.createEl('button', {
                                     text: t('library.decks.manage'),
@@ -413,7 +414,7 @@ export class FakeCardSettingTab extends PluginSettingTab {
                         setting.addDropdown((dropdown) => {
                             void this.plugin.store.loadDecks()
                                 .then((decks) => {
-                                    for (const deck of decks) dropdown.addOption(deck, deck);
+                                    for (const deck of decks) dropdown.addOption(deck, deckDisplayName(deck));
                                     const current = this.plugin.settings.defaultDeck;
                                     dropdown.setValue(decks.includes(current) ? current : (decks[0] ?? 'default'));
                                 })
@@ -504,7 +505,7 @@ export class FakeCardSettingTab extends PluginSettingTab {
                                 const names = [...new Set([
                                     ...decks,
                                     ...Object.keys(this.plugin.settings.deckDailyLimits ?? {}),
-                                ])].sort((a, b) => a.localeCompare(b));
+                                ])].sort((a, b) => deckDisplayName(a).localeCompare(deckDisplayName(b)));
                                 this.renderDeckLimits(host, names);
                             })
                             .catch(() => undefined);
@@ -895,8 +896,8 @@ export class FakeCardSettingTab extends PluginSettingTab {
             const row = host.createDiv({ cls: 'fakecard-deck-limit-row' });
             row.createSpan({
                 cls: 'fakecard-deck-limit-deck',
-                text: deck,
-                attr: { title: deck },
+                text: deckDisplayName(deck),
+                attr: { title: deckDisplayName(deck) },
             });
             const addInput = (
                 field: 'newCardsPerDay' | 'maxReviewsPerDay',
@@ -911,7 +912,7 @@ export class FakeCardSettingTab extends PluginSettingTab {
                         min: '0',
                         step: '1',
                         placeholder: tf('Default: {value}', { value: globalValue }),
-                        'aria-label': `${deck} — ${name}`,
+                        'aria-label': `${deckDisplayName(deck)} — ${name}`,
                         title: name,
                     },
                 });
@@ -1019,7 +1020,7 @@ export class FakeCardSettingTab extends PluginSettingTab {
             const label = deckRow.createEl('label', { cls: 'fakecard-exam-plan-deck' });
             const box = label.createEl('input', { attr: { type: 'checkbox' } });
             box.checked = ticked.has(deck);
-            label.createSpan({ text: deck });
+            label.createSpan({ text: deckDisplayName(deck) });
             box.addEventListener('change', () => {
                 if (box.checked) ticked.add(deck);
                 else ticked.delete(deck);

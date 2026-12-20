@@ -3,6 +3,7 @@ import { type AudioEditorHandle, renderAudioEditor } from './audio';
 import type { CardRecord } from './card';
 import type FakeCardPlugin from '../main';
 import { openDeckManagerModal } from './deckPrompt';
+import { deckDisplayName } from './decks';
 import { HistoryStack } from './history';
 import { bindInternalLinks } from './internalLinks';
 import { addFillScreenButton } from './panelFill';
@@ -288,7 +289,7 @@ export class QaPanelModal extends Modal {
         for (const deck of names) {
             const option = this.deckEl.createEl('option');
             option.value = deck;
-            option.textContent = deck;
+            option.textContent = deckDisplayName(deck);
         }
         this.deckEl.value = names.includes(selected) ? selected : (names[0] ?? 'default');
     }

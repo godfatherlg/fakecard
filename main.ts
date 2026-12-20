@@ -82,7 +82,7 @@ export default class FakeCardPlugin extends Plugin {
 
     async onload() {
         await this.loadSettings();
-        this.store = new CardStore(this.app, this.settings.libraryFolder);
+        this.store = this.createCardStore();
         this.reviews = new ReviewStore(this.app, this.settings.libraryFolder, this.settings.dayStartHour);
         this.tempEdit = new TempEditor(this);
 
@@ -855,9 +855,17 @@ export default class FakeCardPlugin extends Plugin {
         this.newLimitBoosts[deck] = (this.newLimitBoosts[deck] ?? 0) + amount;
     }
 
+    /** A CardStore that repaints source-note badges after every saved card. */
+    private createCardStore(): CardStore {
+        return new CardStore(this.app, this.settings.libraryFolder, (card) => {
+            const sourcePath = card.source?.path;
+            if (sourcePath) this.schedulePreviewBadges(sourcePath);
+        });
+    }
+
     /** Recreate both stores after the library folder changes. */
     rebuildStores(): void {
-        this.store = new CardStore(this.app, this.settings.libraryFolder);
+        this.store = this.createCardStore();
         this.reviews = new ReviewStore(this.app, this.settings.libraryFolder, this.settings.dayStartHour);
         void this.reviews.rebucketDays().catch(() => undefined);
         // Warm the new library so badges and lists see it right away.
@@ -1420,11 +1428,15 @@ export default class FakeCardPlugin extends Plugin {
     }
 
     private schedulePreviewBadges(sourcePath: string): void {
-        if (this.previewBadgeTimers.has(sourcePath)) return;
+        if (!sourcePath || this.unloaded) return;
+        const pending = this.previewBadgeTimers.get(sourcePath);
+        if (pending !== undefined) window.clearTimeout(pending);
+        // Coalesce a bulk import (hundreds of saves) into one decoration pass
+        // per note, while still updating an open reading view almost at once.
         const timer = window.setTimeout(() => {
             this.previewBadgeTimers.delete(sourcePath);
             this.decoratePreviewsForPath(sourcePath);
-        }, 0);
+        }, 50);
         this.previewBadgeTimers.set(sourcePath, timer);
     }
 

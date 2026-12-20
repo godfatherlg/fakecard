@@ -14,6 +14,8 @@ import { clozeToHighlight } from './cloze';
 export const SOURCE_MATCH_THRESHOLD = 0.7;
 
 const BLOCK_PREFIX_RE = /^\s*(?:>\s*)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+|\[[ xX]\]\s+)/;
+/** Chinese ordinal prefixes AI answers often add, e.g. "二、" or "（三）". */
+const CHINESE_ORDER_PREFIX_RE = /^[（(]?[一二三四五六七八九十百]+[)）.、]\s*/;
 
 /**
  * Strip the markdown around the words: list bullets, heading hashes, blockquote
@@ -50,6 +52,7 @@ export function normalizeSourceLine(line: string): string {
         const before = text;
         text = text.replace(/^\s*(?:>\s*)+/, '');
         text = text.replace(BLOCK_PREFIX_RE, '');
+        text = text.replace(CHINESE_ORDER_PREFIX_RE, '');
         if (text === before) break;
     }
     return normalizeSourceText(text);
@@ -470,6 +473,24 @@ function findTargetIn(
         }
     }
 
+    // Imported/AI Q&A cards can carry a multi-line source excerpt whose first
+    // line is a short title while the rewritten question/answer matches
+    // nothing in the note. Fall back to the remaining excerpt lines so the
+    // source block still gets its badge.
+    if (card.type === 'qa' && !card.source.heading && card.source.snapshot) {
+        const extraLines = card.source.snapshot
+            .split(/\r?\n/)
+            .map((line) => normalizeSourceLine(line))
+            .filter((line) => line.length >= 8)
+            .slice(1, 8);
+        if (extraLines.length > 0) {
+            const continuation = bestBlockMatch(blocks, extraLines);
+            if (continuation) {
+                return findContiguousHeadingAbove(blocks, continuation.target) ?? continuation.target;
+            }
+        }
+    }
+
     return null;
 }
 
@@ -508,21 +529,35 @@ export function findSourceTarget(container: HTMLElement, card: CardRecord): HTML
  */
 export function findSourceSnapshot(content: string, card: CardRecord): string | undefined {
     if (!content) return undefined;
+    let normalizedContent: string | null = null;
+    const normalized = (): string => {
+        if (normalizedContent === null) normalizedContent = normalizeSourceText(content);
+        return normalizedContent;
+    };
+    const matches = (line: string): boolean => {
+        const trimmed = line.trim();
+        if (!trimmed) return false;
+        if (content.includes(trimmed)) return true;
+        // AI tools often change punctuation, emphasis or whitespace while
+        // keeping the original words: compare normalized lines as a fallback.
+        const normalizedLine = normalizeSourceLine(line);
+        return normalizedLine.length >= 8 && normalized().includes(normalizedLine);
+    };
 
     if (card.type === 'cloze' && card.clozeText) {
         for (const line of clozeToHighlight(card.clozeText).split('\n')) {
-            const trimmed = line.trim();
-            if (trimmed && content.includes(trimmed)) return line;
+            if (matches(line)) return line;
         }
     }
 
     if (card.type === 'qa') {
         // The answer usually comes from the note; the question may be AI-written.
         for (const candidate of [card.back, card.front]) {
-            const firstLine = (candidate ?? '').split('\n')[0].trim();
-            if (!firstLine) continue;
-            const needle = firstLine.slice(0, 30);
-            if (needle && content.includes(needle)) return firstLine;
+            for (const line of (candidate ?? '').split('\n')) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+                if (matches(trimmed)) return trimmed;
+            }
         }
     }
 
