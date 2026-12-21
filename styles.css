@@ -544,6 +544,38 @@
   box-shadow: none;
   color: var(--text-muted);
   cursor: pointer;
+  transition: transform 80ms ease, background-color 80ms ease, color 80ms ease;
+}
+
+.fakecard-review-defer {
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.fakecard-review-defer.is-pressing {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  transform: scale(0.9);
+}
+
+.fakecard-review-defer.is-pending {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.fakecard-review-defer-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fakecard-review-defer-count.is-hidden {
+  display: none;
 }
 
 .fakecard-review-icon:hover {

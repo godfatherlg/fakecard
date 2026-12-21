@@ -13,7 +13,7 @@ import type { CardRecord } from './card';
 import { daysLeft, nextExamPlan } from './examPlan';
 import { tt, ttf } from './i18n';
 import { RatingKeys, keyLabel, matchesKey } from './keys';
-import { buildReviewQueue, moveQueueItemToEnd, ReviewQueue } from './queue';
+import { buildReviewQueue, moveQueueItemBack, moveQueueItemToEnd, prioritizeFreshCards, ReviewQueue } from './queue';
 import { ReviewCardRenderer } from './reviewRender';
 import { ReviewChildCards } from './reviewChildCards';
 import { ReviewClocks } from './reviewClocks';
@@ -48,6 +48,11 @@ function isSpaceOrEnter(event: KeyboardEvent): boolean {
         || event.key === 'Enter';
 }
 
+/** Hold this long on the defer button to send the card straight to the end. */
+const DEFER_LONG_PRESS_MS = 550;
+/** Quiet time after the last short tap before the stack of moves commits. */
+const DEFER_TAP_COMMIT_MS = 750;
+
 /**
  * Dedicated review view (not a modal).
  *
@@ -63,6 +68,8 @@ export class ReviewView extends ItemView {
     private index = 0;
     private revealed = false;
     private loading = true;
+    /** Short presses waiting for the user to pause before the card moves. */
+    private pendingDefer: { cardId: string; steps: number; timer: number | null } | null = null;
     /**
      * The current Space/Enter keydown was already handled. Its keyup must not
      * run the reveal fallback again: Space can be the Good rating key, and the
@@ -135,7 +142,7 @@ export class ReviewView extends ItemView {
         });
         this.donePage = new ReviewDonePage(plugin, {
             render: () => this.render(),
-            reload: () => { void this.reload(); },
+            reload: (options) => { void this.reload(options); },
             startAhead: () => { void this.startAhead(); },
             changeDeck: (deck) => {
                 if (!this.changeDeck(deck)) this.render();
@@ -268,7 +275,7 @@ export class ReviewView extends ItemView {
      * An edit does not come through here: the card is repainted in place by
      * `refreshCurrentCard`, so fixing an answer never flips the card back.
      */
-    async reload(): Promise<void> {
+    async reload(options: { prioritizeNew?: boolean } = {}): Promise<void> {
         this.loading = true;
 
         try {
@@ -285,7 +292,9 @@ export class ReviewView extends ItemView {
             }
 
             this.decks = queue.decks;
-            this.cards = queue.cards;
+            this.cards = options.prioritizeNew
+                ? prioritizeFreshCards(queue.cards, queue.fresh)
+                : queue.cards;
             this.backlog = queue.backlog;
             this.buried = queue.buried;
             this.quotaKnown = true;
@@ -340,6 +349,7 @@ export class ReviewView extends ItemView {
 
     private render(): void {
         const container = this.contentEl;
+        this.cancelPendingDefer();
         // The old answer is about to be replaced; settle audio and release a
         // microphone that belonged to it instead of leaving either running
         // behind the next card.
@@ -561,11 +571,63 @@ export class ReviewView extends ItemView {
             });
         }
         if (!this.consolidation && !this.ahead) {
-            iconButton(
-                'arrow-down',
-                tt('Move this card to the end of today\'s queue (schedule unchanged)'),
-                () => this.moveCurrentCardToEnd(),
+            const deferButton = actions.createEl('button', {
+                cls: 'fakecard-review-icon fakecard-review-defer',
+            });
+            setFakecardTooltip(
+                deferButton,
+                tt('Defer this card: tap to move it back one more card (pause to confirm); hold to move it to the end of today\'s queue (schedule unchanged)'),
             );
+            setIcon(deferButton, 'arrow-down');
+            const deferCount = actions.createSpan({
+                cls: 'fakecard-review-defer-count is-hidden',
+            });
+            let holdTimer: number | null = null;
+            let suppressClick = false;
+            const clearHold = (): void => {
+                if (holdTimer !== null) {
+                    window.clearTimeout(holdTimer);
+                    holdTimer = null;
+                }
+                deferButton.removeClass('is-pressing');
+            };
+            deferButton.addEventListener('pointerdown', (event: PointerEvent) => {
+                if (event.pointerType === 'mouse' && event.button !== 0) return;
+                // Hold the pending commit while the button is held so a long
+                // press can override taps that have not been confirmed yet.
+                this.pausePendingDeferCommit();
+                clearHold();
+                suppressClick = false;
+                deferButton.addClass('is-pressing');
+                holdTimer = window.setTimeout(() => {
+                    holdTimer = null;
+                    suppressClick = true;
+                    deferButton.removeClass('is-pressing');
+                    if (!deferButton.isConnected) return;
+                    this.cancelPendingDefer();
+                    this.moveCurrentCardToEnd();
+                }, DEFER_LONG_PRESS_MS);
+            });
+            deferButton.addEventListener('pointerup', () => clearHold());
+            deferButton.addEventListener('pointercancel', () => {
+                clearHold();
+                suppressClick = false;
+                this.resumePendingDeferCommit();
+            });
+            deferButton.addEventListener('pointerleave', () => {
+                if (holdTimer !== null) {
+                    clearHold();
+                    this.resumePendingDeferCommit();
+                }
+            });
+            deferButton.addEventListener('contextmenu', (event) => event.preventDefault());
+            deferButton.addEventListener('click', () => {
+                if (suppressClick) {
+                    suppressClick = false;
+                    return;
+                }
+                this.addDeferTap(deferButton, deferCount);
+            });
         }
         iconButton('log-out', this.consolidation
             ? tt('Exit consolidation without rating')
@@ -732,7 +794,6 @@ export class ReviewView extends ItemView {
             this.cards = this.cards
                 .map((entry) => live.get(entry.id))
                 .filter((entry): entry is CardRecord => entry !== undefined);
-
             const at = this.cards.findIndex((entry) => entry.id === current.id);
             if (at >= 0) {
                 this.index = at;
@@ -768,6 +829,85 @@ export class ReviewView extends ItemView {
     }
 
     /**
+     * Short press: count one more place back for the current card without
+     * changing the screen yet. The card stays on screen (with a "Move back N"
+     * hint) until the user pauses, so repeated taps move the same card A to
+     * behind B, then behind C, and so on. After the quiet window it commits:
+     * no save, rating or review log is written.
+     */
+    private addDeferTap(button: HTMLElement, countLabel: HTMLElement): void {
+        if (this.blockWhileRecording()) return;
+        const current = this.cards[this.index];
+        if (!current) return;
+        const maxSteps = this.cards.length - 1 - this.index;
+        if (maxSteps <= 0) {
+            new Notice(tt('This card is already last in today\'s queue.'));
+            return;
+        }
+        const previous = this.pendingDefer?.cardId === current.id ? this.pendingDefer.steps : 0;
+        const steps = Math.min(maxSteps, previous + 1);
+        if (this.pendingDefer && this.pendingDefer.cardId !== current.id) {
+            this.cancelPendingDefer();
+        }
+        if (!this.pendingDefer) {
+            this.pendingDefer = { cardId: current.id, steps, timer: null };
+        } else {
+            this.pendingDefer.steps = steps;
+        }
+        this.schedulePendingDeferCommit();
+        button.addClass('is-pending');
+        countLabel.setText(ttf('Move back {count}', { count: steps }));
+        countLabel.removeClass('is-hidden');
+    }
+
+    private schedulePendingDeferCommit(): void {
+        if (!this.pendingDefer) return;
+        if (this.pendingDefer.timer !== null) {
+            window.clearTimeout(this.pendingDefer.timer);
+        }
+        this.pendingDefer.timer = window.setTimeout(() => {
+            this.commitPendingDefer();
+        }, DEFER_TAP_COMMIT_MS);
+    }
+
+    private pausePendingDeferCommit(): void {
+        if (!this.pendingDefer || this.pendingDefer.timer === null) return;
+        window.clearTimeout(this.pendingDefer.timer);
+        this.pendingDefer.timer = null;
+    }
+
+    private resumePendingDeferCommit(): void {
+        if (!this.pendingDefer || this.pendingDefer.timer !== null) return;
+        this.schedulePendingDeferCommit();
+    }
+
+    private cancelPendingDefer(): void {
+        if (!this.pendingDefer) return;
+        if (this.pendingDefer.timer !== null) {
+            window.clearTimeout(this.pendingDefer.timer);
+        }
+        this.pendingDefer = null;
+    }
+
+    private commitPendingDefer(): void {
+        const pending = this.pendingDefer;
+        if (!pending) return;
+        this.cancelPendingDefer();
+        if (this.blockWhileRecording()) return;
+        const current = this.cards[this.index];
+        if (!current || current.id !== pending.cardId) {
+            this.render();
+            return;
+        }
+        if (!moveQueueItemBack(this.cards, this.index, pending.steps)) {
+            this.render();
+            return;
+        }
+        this.resetCardState();
+        this.render();
+    }
+
+    /**
      * Move the current card to the end of today's queue for this session.
      *
      * No rating or review log is written: FSRS, due date and history stay
@@ -775,8 +915,10 @@ export class ReviewView extends ItemView {
      * scheduled order.
      */
     moveCurrentCardToEnd(): void {
+        this.cancelPendingDefer();
         if (this.blockWhileRecording()) return;
-        if (!this.cards[this.index]) return;
+        const current = this.cards[this.index];
+        if (!current) return;
         if (!moveQueueItemToEnd(this.cards, this.index)) {
             new Notice(tt('This card is already last in today\'s queue.'));
             return;
@@ -935,6 +1077,10 @@ export class ReviewView extends ItemView {
         if (wasNew && this.quotaKnown) {
             this.newSeenToday++;
             this.newRemaining = Math.max(0, this.newLimitToday - this.newSeenToday);
+            // The card just left the unseen pool; without this the finish page
+            // keeps offering "Add new cards" for cards already studied (and
+            // can let a larger count be entered than actually exists).
+            this.newAvailable = Math.max(0, this.newAvailable - 1);
         }
         this.mixedMarked = false;
         this.mixedCount = null;
@@ -1011,6 +1157,7 @@ export class ReviewView extends ItemView {
         if (entry.wasNew && this.quotaKnown) {
             this.newSeenToday = Math.max(0, this.newSeenToday - 1);
             this.newRemaining = Math.max(0, this.newLimitToday - this.newSeenToday);
+            this.newAvailable++;
         }
 
         // By id, not by the old index: a deck filter or a reload may have
@@ -1115,9 +1262,16 @@ export class ReviewView extends ItemView {
     }
 
     private onKeyDown(event: KeyboardEvent): void {
-        // A visible card is still usable even if a queue refresh is in flight.
-        if (this.cards.length === 0) return;
         if (this.app.workspace.getActiveViewOfType(ReviewView) !== this) return;
+        const isRevealKey = isSpaceOrEnter(event);
+        // Remember a reveal keydown even when it belongs to a dialog or input.
+        // Confirming a dialog with Enter closes it and rebuilds the queue; the
+        // paired keyup must not fall through to the unpaired-keyup fallback and
+        // reveal the first card of the new queue.
+        if (isRevealKey) this.revealKeyDownHandled = true;
+        // A visible card is still usable even if a queue refresh is in flight.
+        if (this.cards.length === 0 || this.index >= this.cards.length || this.loading) return;
+        if (activeDocument.querySelector('.modal-container')) return;
 
         // Typing in the deck name field or an edit panel must not rate cards.
         const target = event.target as HTMLElement | null;
@@ -1132,9 +1286,6 @@ export class ReviewView extends ItemView {
             }
             return;
         }
-
-        const isRevealKey = isSpaceOrEnter(event);
-        if (isRevealKey) this.revealKeyDownHandled = true;
 
         if (!this.revealed) {
             // Space reveals the answer first; the rating keys stay quiet until
@@ -1174,7 +1325,8 @@ export class ReviewView extends ItemView {
             this.revealKeyDownHandled = false;
             if (handled) return;
         }
-        if (this.cards.length === 0 || this.revealed) return;
+        if (this.cards.length === 0 || this.index >= this.cards.length || this.revealed || this.loading) return;
+        if (activeDocument.querySelector('.modal-container')) return;
         const target = event.target as HTMLElement | null;
         if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
         if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -1186,10 +1338,12 @@ export class ReviewView extends ItemView {
 
     private reveal(): void {
         if (this.revealed) return;
+        const card = this.cards[this.index];
+        if (!card || this.loading) return;
         // Freeze the answering time for the fast/slow nudge, then start the
         // answer-side clock: memorising starts with the answer.
         this.clocks.freezeAnswered();
-        this.clocks.startOnReveal(this.cards[this.index]);
+        this.clocks.startOnReveal(card);
         this.revealed = true;
         this.render();
     }
@@ -1287,6 +1441,7 @@ export class ReviewView extends ItemView {
     }
 
     async onClose(): Promise<void> {
+        this.cancelPendingDefer();
         this.audioStrip?.dispose();
         this.audioStrip = null;
         this.audioRecorder?.dispose();

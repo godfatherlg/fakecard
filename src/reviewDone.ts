@@ -51,7 +51,7 @@ export class ReviewDonePage {
             /** Repaint the view once the receipt fades. */
             render: () => void;
             /** Recompute today's queue in the same pane. */
-            reload: () => void;
+            reload: (options?: { prioritizeNew?: boolean }) => void;
             /** Borrow a batch of cards from the future. */
             startAhead: () => void;
             /** Change deck filter and rebuild the queue to keep reviewing. */
@@ -196,7 +196,7 @@ export class ReviewDonePage {
                     onConfirm: (count) => {
                         this.plugin.boostNewLimit(state.deck, count);
                         this.plugin.refreshStatusBar();
-                        this.hooks.reload();
+                        this.hooks.reload({ prioritizeNew: true });
                     },
                 }).open();
             });

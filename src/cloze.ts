@@ -346,13 +346,32 @@ function highlightLinePrefix(line: string): string {
 }
 
 /**
+ * Matches one Markdown highlight `==...==`.
+ *
+ * Highlight content may contain single `=` characters (URLs such as
+ * `#page=4`, formulas, etc.) and may span several lines; only a pair of
+ * consecutive equals opens or closes the highlight. Exported for the inline
+ * renderer so map nodes use the same rule.
+ */
+export const HIGHLIGHT_SOURCE = '==((?:(?!==)[\\s\\S])+?)==';
+
+/** True when `text` contains a complete Markdown highlight pair. */
+export function hasHighlight(text: string): boolean {
+    return /==((?:(?!==)[\s\S])+?)==/.test(text);
+}
+
+function replaceHighlights(text: string, replacer: (inner: string, match: string) => string): string {
+    return text.replace(/==((?:(?!==)[\s\S])+?)==/g, (match, inner: string) => replacer(inner, match));
+}
+
+/**
  * A single `==...==` can span several lines. Markdown highlights do, but a
  * single cloze token around a list would swallow the list markers. Split the
  * highlight at line boundaries, leaving each line's indentation and list
  * marker outside its own hole.
  */
 export function highlightToCloze(text: string, group = 1): string {
-    return text.replace(/==([^=]+)==/g, (_match, inner: string) => {
+    return replaceHighlights(text, (inner) => {
         if (!inner.includes('\n')) return `{{c${group}::${inner}}}`;
         return inner.split('\n').map((line) => {
             if (line.trim().length === 0) return line;
@@ -364,8 +383,8 @@ export function highlightToCloze(text: string, group = 1): string {
 
 /** Split a multiline highlight into one highlight per line, for the manual converter. */
 export function splitMultilineHighlights(text: string): string {
-    return text.replace(/==([^=]+)==/g, (_match, inner: string) => {
-        if (!inner.includes('\n')) return _match;
+    return replaceHighlights(text, (inner, match) => {
+        if (!inner.includes('\n')) return match;
         return inner.split('\n').map((line) => {
             if (line.trim().length === 0) return line;
             const prefix = highlightLinePrefix(line);
@@ -447,14 +466,14 @@ export function selectionToClozeText(selection: string): string {
     let group = 1;
 
     for (const line of lines) {
-        if (!/==[^=]+==/.test(line)) {
+        if (!hasHighlight(line)) {
             out.push(line);
             continue;
         }
 
         // Collect the highlights in this line...
         const holes: Array<{ from: number; to: number; text: string }> = [];
-        const holeRe = /==([^=]+)==/g;
+        const holeRe = /==((?:(?!==)[\s\S])+?)==/g;
         let match: RegExpExecArray | null;
         while ((match = holeRe.exec(line)) !== null) {
             holes.push({ from: match.index, to: match.index + match[0].length, text: match[1].trim() });

@@ -133,6 +133,53 @@ describe('cloze', () => {
         expect(draft.clozeText).toBe('- 扥扥\n\t{{c1::line1}}\n\t{{c1::line2}}');
     });
 
+    it('handles single equals inside a highlight, such as URL parameters', () => {
+        expect(highlightToCloze('==见 [[note.pdf#page=4|pdf]] 与 #t=1602==', 1))
+            .toBe('{{c1::见 [[note.pdf#page=4|pdf]] 与 #t=1602}}');
+        expect(selectionToClozeText('答案:==C== 链接:[=x=](https://a?p=4)'))
+            .toBe('答案:{{c1::C}} 链接:[=x=](https://a?p=4)');
+    });
+
+    it('splits a whole multi-line Word highlight into one hole per line even with URLs containing =', () => {
+        const sample = [
+            '- 74.在某校延续多年的"教研沙龙"活动中,老师们积极参与,讨论教学中的热点,难点问题,在相互启发中不断寻找新的教研生长点.下列对该案例中教师角色描述不恰当的是( ). A.研究者 B.合作者 C.管理者 D.学习者',
+            '    答案:==C',
+            '    解析:本题为选非题.题干中老师们在"教研沙龙"中讨论热点难点问题,在相互启发中寻找新的教研生长点. [[03科一教师观.pdf#page=4|pdf]] [[03科一教师观.pdf#page=6|pdf]] [[03科一教师观01.mp4#t=1602|视频]]',
+            '    A项"教育教学的研究者":符合题意.',
+            '    B项"合作者":相互合作,符合题意.',
+            '    D项"学习者":不断吸收新知,符合题意.',
+            '    C项"管理者"指教师对班级,学生或教学事务进行组织,协调与控制;题干描述的是教师之间的教研学术交流,并未体现对人或事务的管理职能,故C项描述不恰当,本题选C.',
+            '    技巧:没有上下级命令,体现研究者,合作者,学习者,故选C管理者==',
+        ].join('\n');
+        const split = splitMultilineHighlights(sample).split('\n');
+        expect(split[1]).toBe('    答案:==C==');
+        expect(split[2]).toContain('==解析:');
+        expect(split[2]).toContain('[[03科一教师观.pdf#page=4|pdf]]');
+        expect(split[2]).toContain('视频]]==');
+        expect(split[7]).toBe('    ==技巧:没有上下级命令,体现研究者,合作者,学习者,故选C管理者==');
+
+        const converted = selectionToClozeText(sample).split('\n');
+        expect(converted[0]).toContain('- 74.');
+        expect(converted[1]).toBe('    答案:{{c1::C}}');
+        expect(converted[2]).toContain('{{c2::解析:');
+        expect(converted[2]).toContain('[[03科一教师观.pdf#page=4|pdf]]');
+        expect(converted[7]).toBe(
+            '    {{c7::技巧:没有上下级命令,体现研究者,合作者,学习者,故选C管理者}}',
+        );
+
+        const [draft] = extractClozeLists(sample);
+        const clozeText = draft.clozeText ?? '';
+        expect(clozeText.match(/\{\{c1::/g)).toHaveLength(7);
+        expect(clozeText).toContain('{{c1::C}}');
+        expect(clozeText).not.toContain('==');
+        expect(draft.front.match(/\[___\]/g)).toHaveLength(7);
+        expect(draft.back).toContain('03科一教师观.pdf#page=4');
+
+        const grouped = selectionToGroupedClozeText(sample);
+        expect(grouped.match(/\{\{c1::/g)).toHaveLength(7);
+        expect(grouped).not.toContain('{{c2::');
+    });
+
     it('makes each highlighted list item its own draft', () => {
         const drafts = extractClozeLists('- ==one==\n- ==two==');
         expect(drafts).toHaveLength(2);

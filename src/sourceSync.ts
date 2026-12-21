@@ -1,5 +1,5 @@
 import type { CardRecord } from './card';
-import { clozeGroups, renderCloze } from './cloze';
+import { clozeGroups, highlightToCloze, renderCloze } from './cloze';
 import {
     groupAnswerSignature,
     groupAnswerSignatures,
@@ -29,7 +29,7 @@ export async function syncClozeGroup(
     let ok = true;
     const normalized = clozeText.includes('{{c')
         ? clozeText
-        : clozeText.replace(/==([^=]+)==/g, (_m, inner: string) => `{{c1::${inner}}}`);
+        : highlightToCloze(clozeText, 1);
     const wanted = clozeGroups(normalized);
     const groups = wanted.length > 0 ? wanted : [1];
     const oldGroupId = card.clozeGroupId;

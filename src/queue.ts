@@ -411,6 +411,40 @@ export function moveQueueItemToEnd<T>(cards: T[], index: number): boolean {
 }
 
 /**
+ * Move the current queue slot back by `steps` later cards without rating it.
+ *
+ * Used by repeated short presses: one tap moves the card behind the next card,
+ * a second tap behind the card after that, and so on, clamped to the end of
+ * today's queue. The card now at `index` is the next one to show. Only the
+ * display order changes; the card and its schedule are untouched.
+ */
+export function moveQueueItemBack<T>(cards: T[], index: number, steps: number): boolean {
+    if (index < 0 || index >= cards.length) return false;
+    const count = Math.min(cards.length - 1 - index, Math.max(0, Math.floor(steps)));
+    if (count <= 0) return false;
+    const [item] = cards.splice(index, 1);
+    cards.splice(index + count, 0, item);
+    return true;
+}
+
+/**
+ * Put the newly added cards at the front of a rebuilt queue.
+ *
+ * `buildReviewQueue` normally lists due cards before new cards, which is right
+ * for a normal session. After an explicit "Add new cards" action the user is
+ * waiting for those new cards; due learning cards (from 1m/10m steps) must not
+ * appear first and make it look like the new cards were never added. `fresh`
+ * is the number of new cards at the end of `cards`; only the display order of
+ * this session changes.
+ */
+export function prioritizeFreshCards<T>(cards: T[], fresh: number): T[] {
+    const count = Math.min(cards.length, Math.max(0, Math.floor(fresh)));
+    if (count === 0 || count === cards.length) return [...cards];
+    const split = cards.length - count;
+    return [...cards.slice(split), ...cards.slice(0, split)];
+}
+
+/**
  * Builds the queue for one deck filter.
  *
  * Shared by the review view and the status bar so the pane and the bar can

@@ -1,4 +1,4 @@
-import { clozeGroups, clozeToHighlight, highlightToCloze, renderCloze, selectionToClozeText, splitMultilineHighlights } from './cloze';
+import { clozeGroups, clozeToHighlight, hasHighlight, highlightToCloze, renderCloze, selectionToClozeText, splitMultilineHighlights } from './cloze';
 
 /**
  * Card generation rules.
@@ -72,7 +72,7 @@ export interface LineRange {
 
 const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const LIST_RE = /^\s*(?:[-*+]|\d+\.)\s+/;
-const HOLE_RE = /==[^=]+==|\{\{c\d+::/;
+const HOLE_RE = /==(?:(?!==)[\s\S])+?==|\{\{c\d+::/;
 
 /** ==text== -> {{c1::text}} (one group for the whole block). */
 function toAnkiHoles(text: string): string {
@@ -274,7 +274,7 @@ export function selectionToGroupedClozeText(selection: string): string {
     while (i < lines.length) {
         const line = lines[i];
         if (fenced[i] || !LIST_RE.test(line)) {
-            if (/==[^=]+==/.test(line)) out.push(convertLine(line, nextGroup++));
+            if (hasHighlight(line)) out.push(convertLine(line, nextGroup++));
             else out.push(line);
             i++;
             continue;
@@ -312,13 +312,13 @@ export function selectionToGroupedClozeText(selection: string): string {
         }
 
         const block = lines.slice(start, i);
-        if (!block.some((entry) => /==[^=]+==/.test(entry))) {
+        if (!block.some((entry) => hasHighlight(entry))) {
             out.push(...block);
             continue;
         }
         const group = nextGroup++;
         for (const entry of block) {
-            if (/==[^=]+==/.test(entry)) out.push(convertLine(entry, group));
+            if (hasHighlight(entry)) out.push(convertLine(entry, group));
             else out.push(entry);
         }
     }
@@ -326,13 +326,13 @@ export function selectionToGroupedClozeText(selection: string): string {
 }
 
 function ensureClozeTokens(text: string): string {
-    if (!/==[^=]+==/.test(text)) return text;
+    if (!hasHighlight(text)) return text;
     if (!/\{\{c\d+::/.test(text)) return selectionToGroupedClozeText(text);
     let next = Math.max(0, ...clozeGroups(text)) + 1;
     return text.split('\n').map((line) => {
-        if (!/==[^=]+==/.test(line)) return line;
+        if (!hasHighlight(line)) return line;
         const group = next++;
-        return line.replace(/==([^=]+)==/g, (_match, inner: string) => `{{c${group}::${inner}}}`);
+        return line.replace(/==((?:(?!==)[\s\S])+?)==/g, (_match, inner: string) => `{{c${group}::${inner}}}`);
     }).join('\n');
 }
 
@@ -494,13 +494,13 @@ export function extractClozeLists(
     const makeDraft = (block: string[], blockStart: number, originLabel: string): CardDraft | null => {
         const sourceText = block.join('\n');
         // Test the whole block, not each line: a highlight may span lines.
-        if (!/==[^=]+==/.test(sourceText)) return null;
+        if (!hasHighlight(sourceText)) return null;
         const clozeText = toAnkiHoles(sourceText);
         const origin = block[0].trim().slice(0, 40);
         return {
             type: 'cloze',
             front: renderCloze(clozeText, new Set([1])),
-            back: sourceText.replace(/==([^=]+)==/g, (_m, inner: string) => inner),
+            back: sourceText.replace(/==((?:(?!==)[\s\S])+?)==/g, (_m, inner: string) => inner),
             clozeText,
             sourceText,
             origin: `${originLabel} at line ${blockStart + 1}: ${origin}${origin.length >= 40 ? '…' : ''}`,
@@ -513,7 +513,7 @@ export function extractClozeLists(
         originLabel: string,
     ): CardDraft[] => {
         const sourceText = block.join('\n');
-        if (!/==[^=]+==/.test(sourceText)) return [];
+        if (!hasHighlight(sourceText)) return [];
         const clozeText = selectionToGroupedClozeText(sourceText);
         const groups = clozeGroups(clozeText);
         if (groups.length === 0) return [];

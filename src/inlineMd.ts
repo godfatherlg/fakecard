@@ -1,4 +1,4 @@
-﻿import { parseCloze } from './cloze';
+﻿import { HIGHLIGHT_SOURCE, parseCloze } from './cloze';
 
 /**
  * The small slice of Markdown a map node actually uses.
@@ -8,7 +8,10 @@
  * pass without waiting on a renderer - which matters because the layout
  * measures the node right after it is built.
  */
-const PATTERN = /(\*\*[^*]+\*\*|==[^=]+==|`[^`]+`|\*[^*]+\*|\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\))/g;
+const PATTERN = new RegExp(
+    `(\\*\\*[^*]+\\*\\*|${HIGHLIGHT_SOURCE}|\`[^\`]+\`|\\*[^*]+\\*|\\[\\[[^\\]]*\\]\\]|\\[[^\\]]*\\]\\([^)]*\\))`,
+    'g',
+);
 
 /**
  * The visible characters of a node's raw text, plus where each of them came

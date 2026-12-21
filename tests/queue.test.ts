@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { State } from 'ts-fsrs';
 import type { CardRecord } from '../src/card';
-import { buildQueueCounts, buildReviewQueue, moveQueueItemToEnd } from '../src/queue';
+import { buildQueueCounts, buildReviewQueue, moveQueueItemBack, moveQueueItemToEnd, prioritizeFreshCards } from '../src/queue';
 
 const DAY = 86400000;
 
@@ -56,6 +56,48 @@ describe('queue display order', () => {
         expect(moveQueueItemToEnd(last, -1)).toBe(false);
         expect(moveQueueItemToEnd(last, 1)).toBe(false);
         expect(last).toEqual(['a', 'b']);
+    });
+
+    it('moves the current card back by one, two or more places without touching the rest', () => {
+        const once = ['a', 'b', 'c', 'd'];
+        expect(moveQueueItemBack(once, 0, 1)).toBe(true);
+        expect(once).toEqual(['b', 'a', 'c', 'd']);
+        const twice = ['a', 'b', 'c', 'd'];
+        expect(moveQueueItemBack(twice, 0, 2)).toBe(true);
+        expect(twice).toEqual(['b', 'c', 'a', 'd']);
+        const thrice = ['a', 'b', 'c', 'd'];
+        expect(moveQueueItemBack(thrice, 0, 3)).toBe(true);
+        expect(thrice).toEqual(['b', 'c', 'd', 'a']);
+    });
+
+    it('moves back from a later index and clamps at the end of today\'s queue', () => {
+        const cards = ['a', 'b', 'c', 'd'];
+        expect(moveQueueItemBack(cards, 1, 2)).toBe(true);
+        expect(cards).toEqual(['a', 'c', 'd', 'b']);
+        const clamped = ['a', 'b', 'c'];
+        expect(moveQueueItemBack(clamped, 0, 99)).toBe(true);
+        expect(clamped).toEqual(['b', 'c', 'a']);
+    });
+
+    it('does nothing for zero steps, a last card or an invalid index', () => {
+        const cards = ['a', 'b'];
+        expect(moveQueueItemBack(cards, 0, 0)).toBe(false);
+        expect(moveQueueItemBack(cards, 1, 1)).toBe(false);
+        expect(moveQueueItemBack(cards, 2, 1)).toBe(false);
+        expect(moveQueueItemBack(cards, -1, 1)).toBe(false);
+        expect(moveQueueItemBack(cards, 0, -1)).toBe(false);
+        expect(cards).toEqual(['a', 'b']);
+    });
+
+    it('puts freshly added new cards before due/learning cards after Add new cards', () => {
+        expect(prioritizeFreshCards(['learning', 'new1', 'new2'], 2))
+            .toEqual(['new1', 'new2', 'learning']);
+        expect(prioritizeFreshCards(['due', 'new1'], 1))
+            .toEqual(['new1', 'due']);
+        expect(prioritizeFreshCards(['due', 'new1'], 0))
+            .toEqual(['due', 'new1']);
+        expect(prioritizeFreshCards(['new1', 'new2'], 2))
+            .toEqual(['new1', 'new2']);
     });
 });
 

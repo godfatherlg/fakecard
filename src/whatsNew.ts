@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.110';
+export const WHATS_NEW_VERSION = '1.0.111';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,24 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The review finish page now has a deck selector: switch to All decks or another deck to rebuild the queue and keep reviewing immediately; an empty deck stays on the finish page so you can switch again.',
-        zh: '复习完成页新增牌组选择器：可切换到全部牌组或其他牌组并立即重建队列继续复习；切到空牌组时仍停留在完成页，可以继续换其他牌组。',
+        en: 'The move-to-end button now supports counted short taps and a long press: repeated taps keep the current card on screen with a “Move back N” hint, and after a 0.75 s pause commit the card behind the Nth following card without saving, rating or logging; holding for 0.55 s sends it straight to the end of today\'s queue.',
+        zh: '“移到今天最后”按钮现在支持累计短按和长按：连续短按会留在当前卡并显示“延后 N 张”，停顿约 0.75 秒后把卡移到后面第 N 张之后，不保存、不评价、不记录；按住约 0.55 秒直接移到今天队列最后。',
     },
     {
-        en: 'The answering capsule is now capped at twice its one-pass budget (with no extra setting), and both answering and memory clocks stop their internal count at the same freeze point, so recorded times and rating hints can no longer grow without limit.',
-        zh: '作答胶囊固定以 2 倍一遍预算封顶（不增加设置），作答与记忆计时在同一个冻结点停止内部累计，记录的作答时间和评分提示不会再无限增长。',
+        en: 'Add new cards fixes: confirming with Enter no longer reveals the rebuilt first card on its answer side; remaining unseen cards are decremented after rating (and restored on undo); and newly added cards are placed before due learning-step cards so 1m/10m learning cards do not interrupt the new batch.',
+        zh: '修复加新卡相关问题：按 Enter 确认弹窗后松键不会再误翻新队列第一张卡的答案面；评价新卡后同步更新牌组剩余新卡数（撤销时恢复）；开启 1 分钟/10 分钟学习步骤时，加新卡后新卡排在到期学习卡前面，不再被打断。',
     },
     {
-        en: 'List continuation lines now use Obsidian native indentation only, removing the extra custom guide line and the extra cloze indentation inside lists; plain text outside lists keeps its indentation guides, with fixes for tab stops and empty list markers.',
-        zh: '列表项内的续行完全交给 Obsidian 原生渲染，不再叠加自定义缩进竖线，填空卡列表内也不再追加多余缩进；列表外的普通缩进仍保留缩进线，并修正 Tab 列宽和空列表标记识别。',
-    },
-    {
-        en: 'In Chinese UI the built-in default deck is displayed as “默认” everywhere (storage stays on the internal default key), and search also accepts deck:默认.',
-        zh: '中文界面中内置默认牌组在各处统一显示为“默认”（内部存储键保持 default 不变），搜索也支持 deck:默认。',
-    },
-    {
-        en: 'AI-created cards now recover their source note: the importer accepts sourcePath/sourceText, exported source objects, aliases and wikilinks, and searches vault notes by card content when the path is missing. Open reading views refresh their 📇 source badges automatically after importing, and matching tolerates paraphrased Q&A, punctuation, Chinese numbering and multi-line excerpts.',
-        zh: 'AI 建卡现在会尽量补全来源：支持 sourcePath/sourceText、导出的 source 对象、常见别名和 wikilink，缺少路径时会按卡片内容/原文摘录在库中匹配来源笔记；导入后来源笔记阅读视图会自动刷新 📇 标记，匹配也兼容改写后的问答、标点差异、中文序号和多行原文摘录。',
+        en: 'Highlight-to-cloze now allows single equals inside ==...== (such as URL parameters like #page=4) and splits a multi-line Word highlight into one cloze hole per line while keeping indentation and list/quote/heading prefixes intact, across selection conversion, list/grouped generation, panel editing, group sync and mind-map inline rendering.',
+        zh: '高亮转挖空现在支持内容里带单个等号（如 #page=4 链接参数）的 ==...==，并能把 Word 整段多行高亮按行拆成逐行挖空，保留缩进和列表/引用/标题前缀；覆盖选区转换、列表/分组制卡、面板编辑、分组同步和导图行内高亮。',
     },
 ];
 

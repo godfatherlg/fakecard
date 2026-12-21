@@ -1,45 +1,50 @@
-# 1.0.110
+# 1.0.111
+
 
 ## 中文
 
-这一版集中改进复习完成后的操作、计时胶囊封顶、缩进渲染、中文默认牌组显示和 AI 建卡来源标记：
+这一版改进“把这张卡移到今天最后”按钮手势、加新卡与学习步骤的衔接，以及整段多行高亮的挖空转换：
 
-- **复习完成后可切换牌组继续复习**：完成页标题下方新增牌组下拉选择器，可选择“全部牌组”或任意牌组并立即重建队列继续；目标牌组为空时仍停留在完成页，可继续换其他牌组，不会卡在“还没有卡片”页面。
-- **作答与记忆胶囊不再无限计时**：作答胶囊固定以 2 倍一遍预算为上限，到达上限后显示、内部记录的作答时间以及评分提示都按封顶值计算；答案面的记忆胶囊内部计时也在原有超时冻结点同步封顶。不新增设置项。
-- **缩进渲染进一步贴近 Obsidian 原生列表**：列表项内部的续行完全交给 Obsidian 原生渲染，不再叠加自定义缩进竖线；填空卡列表内的行首挖空续行也不再追加 `&nbsp;` 缩进；列表外普通缩进步落仍保留自定义缩进线，并修正 Tab 列宽与空列表标记识别。
-- **中文界面下默认牌组显示为“默认”**：仅内置默认牌组的显示名本地化，内部键名仍为 `default`，不影响已有卡片和设置；复习/浏览/编辑面板/牌组管理/设置页与搜索建议等位置统一显示，搜索也支持 `deck:默认`。
-- **AI 建卡保留来源并可显示 📇 预览标记**：
-  - 兼容 `sourcePath` / `sourceText`、导出卡片的 `source: { path, snapshot }` 以及常见别名和 `[[笔记|别名]]`、裸文件名等路径写法；
-  - 缺少来源路径时先尝试当前笔记，再按卡片内容或原文摘录在库中匹配真正的来源笔记并补全快照；
-  - 来源快照匹配忽略标点、强调和空白差异，支持检查问答答案多行、中文序号和多行原文摘录定位改写后的卡片；
-  - 保存/导入卡片后自动刷新打开的来源笔记阅读视图，无需手动重新渲染即可看到 `📇` 标记。
+- **“移到今天最后”按钮支持累计短按与长按**：
+  - 短按不再立刻换卡：在当前卡上连续点按，按钮旁显示“延后 N 张”，累计要把当前卡往后挪几张；
+  - 最后一次点按后停顿约 0.75 秒确认，就把这张卡移到后面第 N 张之后并显示下一张（例如 A B C D：点一下 → B A C D，点两下 → B C A D，点到封顶 → B C D A）；
+  - 不保存、不评价、不写复习记录、不改 FSRS 排期；做其他操作会取消尚未确认的累计；
+  - 按住约 0.55 秒（长按）直接移到今天队列最后，并覆盖尚未确认的短按次数；松手不会额外触发短按。
+- **修复复习完成页加新卡相关问题**：
+  - 在“加新卡 / 加复习”弹窗里按 Enter 确认后，松键不会再误触发复习页翻面，让新队列第一张卡直接显示答案面；
+  - 评价新卡后同步减少牌组“剩余新卡数”（撤销评价时恢复），完成页文案、弹窗上限与实际可加张数一致，不再出现输入张数却不加或加得不对；
+  - 开启 1 分钟/10 分钟学习步骤时，从完成页“加新卡”重建队列会把本次新增的新卡排在前面，到期/学习中的旧卡排在新卡之后，不再打断新卡批次。
+- **高亮转挖空支持整段多行和内容中的单个等号**：
+  - 只有连续两个 `==` 才视为高亮边界，`==` 之间允许出现单个 `=`（如 `#page=4`、`#t=1602` 等链接参数）以及跨多行；
+  - Word 整段高亮粘贴成多行 `==...==` 时，会按行拆成逐行挖空，保留缩进和列表/引用/标题前缀，不再把列表标记包进挖空或整段识别失败；
+  - 覆盖选区转挖空、列表/分组生成、手动填空面板、分组同步和导图节点行内高亮。
 
 **请测试**
 
-1. 复习完一个牌组后，在完成页切换其他牌组：有卡时直接继续复习，切到空牌组时仍能再切回其他牌组。
-2. 让作答胶囊计时超过 2 倍预算：数字和揭示后的作答时间应停止增长；记忆胶囊到冻结点后也不再累计。
-3. 用嵌套列表和缩进续行制作文字/填空卡：列表内部只保留原生竖线且文字对齐，列表外的普通缩进仍显示缩进线。
-4. 中文界面查看牌组下拉框、浏览页和牌组管理：内置默认牌组应显示为“默认”，搜索 `deck:默认` 能匹配卡片。
-5. 用 AI 导入卡片时分别测试带 `sourcePath` / `sourceText`、省略来源字段、以及改写后的问答：打开来源笔记应能看到对应段落的 `📇` 预览标记。
+1. 使用“移到今天最后”按钮连续短按 1/2/3 下：应留在当前卡并显示“延后 N 张”，停顿后队列顺序依次为 B A C D / B C A D / B C D A；长按直接到队尾，整个过程不产生卡片修改和复习记录。
+2. 复习完新卡后在完成页点“加新卡”，输入数量按 Enter：新卡应停留在问题面；开启学习步骤并等待学习卡到期后再加新卡，应先连续显示新卡，剩余新卡数和弹窗上限与实际一致。
+3. 选中包含整段黄色高亮（中间有多行解析和 `#page=4` 等链接）的内容转挖空：每一行高亮都变成自己的挖空，链接完整保留。
 
 ## English
 
-This release improves the review finish page, timer caps, indentation rendering, Chinese default-deck labels and source badges for AI-created cards:
+This release improves the defer-to-end button gesture, new-card handling around learning steps, and multi-line highlight-to-cloze conversion:
 
-- **Switch decks from the finish page and keep reviewing**: the finish page now shows a deck selector under its heading. Choosing All decks or another deck rebuilds the queue immediately; an empty target deck still keeps the finish page open so another deck can be picked.
-- **Bounded answering and memory capsules**: the question-side answering capsule is capped at twice its one-pass budget, and the displayed time, recorded answer time and rating hints freeze at that cap. The answer-side memory clock also stops its internal count at the existing overtime freeze point. No new setting is added.
-- **Closer to Obsidian-native list indentation**: continuation lines inside list items are now left entirely to Obsidian's native rendering instead of drawing a second custom guide line; cloze continuations inside lists no longer get extra `&nbsp;` indentation; plain non-list indentation keeps its custom guides, with corrected tab stops and empty list-marker handling.
-- **Default deck shown as “默认” in Chinese UI**: only the built-in default deck's display label is localised while its internal key stays `default`, so existing cards and settings are unaffected. All deck pickers, Browse, card panels, deck manager, settings and search suggestions use the label; `deck:默认` also works in search.
-- **AI-created cards keep their source and 📇 preview badges**:
-  - accepts `sourcePath` / `sourceText`, exported `source: { path, snapshot }` objects, common aliases, wikilinks, bare note names and relative paths;
-  - when no source path is given, tries the active note first and then matches the card or source excerpt against Markdown notes in the vault to recover the real source note and snapshot;
-  - snapshot matching tolerates punctuation, emphasis and whitespace differences, checks all Q&A answer lines, Chinese numbering and multi-line source excerpts for paraphrased cards;
-  - saving/importing cards now refreshes open source-note reading views automatically, so the `📇` badge appears without a manual re-render.
+- **Tap counting and long press on the move-to-end button**:
+  - A short tap no longer switches cards immediately: repeated taps keep the current card on screen and show “Move back N” beside the button, counting how many places back it should go;
+  - After a quiet pause of about 0.75 s following the last tap, the card is committed behind the Nth following card and the next card appears (e.g. A B C D: one tap → B A C D, two taps → B C A D, capped → B C D A);
+  - Nothing is saved, rated, logged or rescheduled; other actions cancel an unconfirmed count;
+  - Holding for about 0.55 s moves the card straight to the end of today's queue, overriding any pending taps; releasing afterwards does not trigger an extra short tap.
+- **Fixes around Add new cards on the finish page**:
+  - Confirming the Add new cards / Add reviews dialog with Enter no longer lets the Enter keyup reveal the first card of the rebuilt queue on its answer side;
+  - Rating a new card now decrements the deck's remaining unseen count (undo restores it), so finish-page text, dialog max and the number actually added agree; entering a count no longer does nothing or adds the wrong number;
+  - With 1m/10m learning steps enabled, rebuilding after Add new cards puts the newly added cards first, with due/learning cards after them, so old learning cards no longer interrupt the new-card batch.
+- **Highlight-to-cloze supports whole multi-line highlights and single equals inside them**:
+  - Only consecutive `==` pairs delimit a highlight; single `=` characters inside (such as `#page=4` or `#t=1602` URL parameters) and line breaks are allowed;
+  - A multi-line Word highlight pasted as one `==...==` is split into per-line clozes, keeping indentation and list/quote/heading prefixes outside the holes instead of failing to match or swallowing list markers;
+  - Applied to selection conversion, list/grouped generation, the manual cloze panel, group sync and inline mind-map highlighting.
 
 **Please test**
 
-1. Finish one deck and switch decks on the finish page: a deck with cards should continue immediately, while an empty deck should stay on the finish page and allow switching again.
-2. Let the answering capsule run past twice its budget: its display and recorded answer time should stop growing; the memory clock should also stop at its freeze point.
-3. Review a text/cloze card with nested lists and indented continuations: only native list guides should remain inside lists with aligned text, while plain indented text keeps its guides.
-4. In Chinese UI, check deck dropdowns, Browse and the deck manager: the built-in default deck should read “默认”, and `deck:默认` should find its cards.
-5. Import AI cards with `sourcePath` / `sourceText`, without source fields, and with paraphrased Q&A: opening the source note should show `📇` preview badges on the matching block.
+1. Use the move-to-end button with one/two/three quick taps: “Move back N” should accumulate while staying on the card, then commit to B A C D / B C A D / B C D A; holding moves straight to the end, with no card write or review log throughout.
+2. Finish a new card, then Add new cards and confirm with Enter: the new card should stay on its question side; with learning steps enabled and a learning card due, the added new cards should appear first and the remaining/max counts should match.
+3. Convert a selection containing a multi-line yellow highlight with links like `#page=4` to cloze: every highlighted line becomes its own hole and the links stay intact.
