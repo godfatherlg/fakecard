@@ -25,7 +25,7 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
     // lists.
     const listHosts = new Set<HTMLElement>();
     for (const li of Array.from(root.querySelectorAll<HTMLElement>('li'))) {
-        if (markListFoldContent(li, doc)) listHosts.add(li);
+        if (markListFoldContent(li)) listHosts.add(li);
     }
     if (blocks.length === 0 && listHosts.size === 0
         && root.querySelector('li > ul, li > ol') === null) return;
@@ -280,7 +280,7 @@ function hasMeaningfulContent(nodes: Node[]): boolean {
  * directly so their DOM parent relationships stay untouched; bare text nodes
  * are wrapped in a span so CSS can hide them too.
  */
-function markFoldNodes(nodes: Node[], doc: Document): void {
+function markFoldNodes(nodes: Node[]): void {
     for (const node of nodes) {
         if (node.instanceOf(HTMLElement)) {
             if (!node.classList.contains('list-bullet')) {
@@ -290,9 +290,8 @@ function markFoldNodes(nodes: Node[], doc: Document): void {
         }
         if (node.nodeType !== 3) continue;
         const parent = node.parentNode;
-        if (!parent) continue;
-        const span = doc.createElement('span');
-        span.className = 'fakecard-fold-content';
+        if (!parent?.instanceOf(HTMLElement)) continue;
+        const span = parent.createSpan({ cls: 'fakecard-fold-content' });
         parent.insertBefore(span, node);
         span.appendChild(node);
     }
@@ -305,7 +304,7 @@ function markFoldNodes(nodes: Node[], doc: Document): void {
  * <br>, and loose list content as direct <p>/<table>/<ul> blocks. Both shapes
  * must fold everything after the first visual line.
  */
-function markListFoldContent(li: HTMLElement, doc: Document): boolean {
+function markListFoldContent(li: HTMLElement): boolean {
     const nodes = Array.from(li.childNodes);
     let start = 0;
     while (start < nodes.length) {
@@ -334,11 +333,11 @@ function markListFoldContent(li: HTMLElement, doc: Document): boolean {
         const afterP = nodes.slice(start + 1);
         let folded = false;
         if (brIndex >= 0 && hasMeaningfulContent(pNodes.slice(brIndex + 1))) {
-            markFoldNodes(pNodes.slice(brIndex), doc);
+            markFoldNodes(pNodes.slice(brIndex));
             folded = true;
         }
         if (hasMeaningfulContent(afterP)) {
-            markFoldNodes(afterP, doc);
+            markFoldNodes(afterP);
             folded = true;
         }
         return folded;
@@ -346,7 +345,7 @@ function markListFoldContent(li: HTMLElement, doc: Document): boolean {
 
     // An empty marker followed only by blocks (nested list/table/etc.).
     if (firstEl && isBlockElement(firstEl)) {
-        markFoldNodes(nodes.slice(start), doc);
+        markFoldNodes(nodes.slice(start));
         return true;
     }
 
@@ -357,11 +356,11 @@ function markListFoldContent(li: HTMLElement, doc: Document): boolean {
         const el = node.instanceOf(HTMLElement) ? node : null;
         if (el && el.tagName === 'BR') {
             if (!hasMeaningfulContent(nodes.slice(i + 1))) return false;
-            markFoldNodes(nodes.slice(i), doc);
+            markFoldNodes(nodes.slice(i));
             return true;
         }
         if (el && isBlockElement(el)) {
-            markFoldNodes(nodes.slice(i), doc);
+            markFoldNodes(nodes.slice(i));
             return true;
         }
     }

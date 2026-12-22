@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.112';
+export const WHATS_NEW_VERSION = '1.0.113';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,8 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'List folding now toggles only from a list item\'s first line: clicking indented continuation text, sub-lists, images or tables no longer collapses the line above, while all content after the first line folds and restores together.',
-        zh: '列表折叠现在只响应列表项首行点击：点击下方缩进的续行文字、子列表、图片或表格不会再收起上一行；首行之后的全部内容会一起折叠和恢复。',
-    },
-    {
-        en: 'Browse card previews now show collapsible recall path and differentiation blocks, and both Browse and the card editors (Q&A/cloze/image/map panels and the text-editing toolbar) have an entry to edit those notes.',
-        zh: '浏览页卡片预览现在显示可折叠的路径点与鉴别点块，浏览页和卡片编辑页（问答/填空/图片/导图编辑面板及文字编辑顶部工具栏）都提供编辑这些笔记的入口。',
+        en: 'Maintenance release: the list-folding text wrapper now uses Obsidian\'s createSpan helper instead of document.createElement, clearing an Obsidian code-review warning. List folding and note editing behave the same as before.',
+        zh: '维护版本：列表折叠的文本包装元素改用 Obsidian 的 createSpan 辅助方法创建，不再直接使用 document.createElement，消除了 Obsidian 代码审查提示；列表折叠与笔记编辑行为保持不变。',
     },
 ];
 
