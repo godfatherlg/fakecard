@@ -10,7 +10,6 @@
 export function attachIndentFolds(root: HTMLElement, options: { key?: string } = {}): void {
     const doc = root.ownerDocument;
     const blocks = Array.from(root.querySelectorAll<HTMLElement>('.fakecard-indent-block'));
-    if (blocks.length === 0 && root.querySelector('li > ul, li > ol') === null) return;
 
     // Markdown puts a <br> before each indented line; the block itself starts
     // a new visual line, so removing it here eliminates the extra blank row
@@ -19,17 +18,31 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
         const br = block.previousElementSibling;
         if (br?.instanceOf(HTMLElement) && br.tagName === 'BR') br.remove();
     }
+
+    // A list item can hold continuation lines as inline text/<br> nodes,
+    // images, nested lists, paragraphs or tables. Wrap/mark everything after
+    // its first visual line so collapsing hides all of it, not just nested
+    // lists.
+    const listHosts = new Set<HTMLElement>();
+    for (const li of Array.from(root.querySelectorAll<HTMLElement>('li'))) {
+        if (markListFoldContent(li, doc)) listHosts.add(li);
+    }
+    if (blocks.length === 0 && listHosts.size === 0
+        && root.querySelector('li > ul, li > ol') === null) return;
+
     const storage = options.key ? storageFor(root) : null;
     const state = storage && options.key ? readState(storage, options.key) : {};
     const actions = new WeakMap<HTMLElement, () => void>();
 
     // Hosts that can collapse content below them: any paragraph/heading that
-    // contains indentation blocks, plus list items with nested lists/blocks.
+    // contains indentation blocks, plus list items with foldable content.
     const hostSet = new Set<HTMLElement>();
     for (const block of blocks) {
         if (block.parentElement) hostSet.add(block.parentElement);
     }
+    for (const li of listHosts) hostSet.add(li);
     for (const li of Array.from(root.querySelectorAll<HTMLElement>('li'))) {
+        if (hostSet.has(li)) continue;
         for (const child of Array.from(li.children)) {
             if (child.matches('ul, ol, .fakecard-indent-block')) {
                 hostSet.add(li);
@@ -144,9 +157,16 @@ function resolveRowToggle(root: HTMLElement, target: Element): HTMLElement | nul
 
     const host = target.closest<HTMLElement>('.fakecard-fold-host');
     if (!host || !root.contains(host)) return null;
-    // Do not fold a host from a click on its nested list or nested indented
-    // content; nested foldable lines were already handled above.
-    const nested = target.closest('ul, ol, .fakecard-indent-block');
+    // Only the host's first visual line toggles it. Everything below that line
+    // is marked as fold-content; clicking the indented body (continuation
+    // text, nested lists, images, tables) must keep its normal behaviour and
+    // not collapse the line above. A nested host's own first line is handled
+    // by `host` being that nested host, not an ancestor's fold-content.
+    const content = target.closest<HTMLElement>('.fakecard-fold-content');
+    if (content && host.contains(content)) return null;
+    // Do not fold a host from a click on its nested list, table or nested
+    // indented content; nested foldable lines were already handled above.
+    const nested = target.closest('ul, ol, table, .fakecard-indent-block');
     if (nested && host.contains(nested)) return null;
     return host;
 }
@@ -232,7 +252,123 @@ function applyChildClosed(block: HTMLElement, hidden: HTMLElement[], collapsed: 
     }
 }
 
-const STORAGE_PREFIX = 'fakecard:indent-folds:v1:';
+/** Block-level elements that end a list item's first visual line. */
+const LIST_BLOCK_TAGS = new Set([
+    'P', 'DIV', 'UL', 'OL', 'TABLE', 'BLOCKQUOTE', 'PRE', 'HR', 'FIGURE',
+    'FIGCAPTION', 'DETAILS', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'SECTION',
+    'ARTICLE', 'ASIDE', 'HEADER', 'FOOTER',
+]);
+
+function isBlockElement(el: Element): boolean {
+    return LIST_BLOCK_TAGS.has(el.tagName) || el.classList.contains('fakecard-indent-block');
+}
+
+function hasMeaningfulContent(nodes: Node[]): boolean {
+    return nodes.some((node) => {
+        if (node.instanceOf(HTMLElement)) {
+            if (node.classList.contains('list-bullet') || node.tagName === 'BR') return false;
+            return true;
+        }
+        return node.nodeType === 3 && (node.textContent ?? '').trim().length > 0;
+    });
+}
+
+/**
+ * Mark list-item nodes after the first line as foldable.
+ *
+ * Block elements and inline elements (including <br> and <img>) get the class
+ * directly so their DOM parent relationships stay untouched; bare text nodes
+ * are wrapped in a span so CSS can hide them too.
+ */
+function markFoldNodes(nodes: Node[], doc: Document): void {
+    for (const node of nodes) {
+        if (node.instanceOf(HTMLElement)) {
+            if (!node.classList.contains('list-bullet')) {
+                node.classList.add('fakecard-fold-content');
+            }
+            continue;
+        }
+        if (node.nodeType !== 3) continue;
+        const parent = node.parentNode;
+        if (!parent) continue;
+        const span = doc.createElement('span');
+        span.className = 'fakecard-fold-content';
+        parent.insertBefore(span, node);
+        span.appendChild(node);
+    }
+}
+
+/**
+ * Find what lies below a list item's first line and mark it for collapsing.
+ *
+ * Obsidian renders tight list continuations as inline nodes separated by
+ * <br>, and loose list content as direct <p>/<table>/<ul> blocks. Both shapes
+ * must fold everything after the first visual line.
+ */
+function markListFoldContent(li: HTMLElement, doc: Document): boolean {
+    const nodes = Array.from(li.childNodes);
+    let start = 0;
+    while (start < nodes.length) {
+        const node = nodes[start];
+        if (node.instanceOf(HTMLElement) && node.classList.contains('list-bullet')) {
+            start++;
+            continue;
+        }
+        if (node.nodeType === 3 && (node.textContent ?? '').trim().length === 0) {
+            start++;
+            continue;
+        }
+        break;
+    }
+    if (start >= nodes.length) return false;
+    const first = nodes[start];
+    const firstEl = first.instanceOf(HTMLElement) ? first : null;
+
+    // Loose/blank-line list item: first line is the first paragraph (or its
+    // portion before an inline <br>), later paragraphs/tables/lists fold.
+    if (firstEl && firstEl.tagName === 'P') {
+        const p = firstEl;
+        const pNodes = Array.from(p.childNodes);
+        const brIndex = pNodes.findIndex((node) =>
+            node.instanceOf(HTMLElement) && node.tagName === 'BR');
+        const afterP = nodes.slice(start + 1);
+        let folded = false;
+        if (brIndex >= 0 && hasMeaningfulContent(pNodes.slice(brIndex + 1))) {
+            markFoldNodes(pNodes.slice(brIndex), doc);
+            folded = true;
+        }
+        if (hasMeaningfulContent(afterP)) {
+            markFoldNodes(afterP, doc);
+            folded = true;
+        }
+        return folded;
+    }
+
+    // An empty marker followed only by blocks (nested list/table/etc.).
+    if (firstEl && isBlockElement(firstEl)) {
+        markFoldNodes(nodes.slice(start), doc);
+        return true;
+    }
+
+    // Inline first line: everything from the first <br> or block element on
+    // belongs to the collapsed body.
+    for (let i = start; i < nodes.length; i++) {
+        const node = nodes[i];
+        const el = node.instanceOf(HTMLElement) ? node : null;
+        if (el && el.tagName === 'BR') {
+            if (!hasMeaningfulContent(nodes.slice(i + 1))) return false;
+            markFoldNodes(nodes.slice(i), doc);
+            return true;
+        }
+        if (el && isBlockElement(el)) {
+            markFoldNodes(nodes.slice(i), doc);
+            return true;
+        }
+    }
+    return false;
+}
+
+const STORAGE_PREFIX = 'fakecard:indent-folds:v2:';
 
 type FoldState = Record<string, boolean>;
 

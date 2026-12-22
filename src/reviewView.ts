@@ -27,6 +27,7 @@ import { deckDisplayName } from './decks';
 import { capOverdueInterval, shortenEarlyInterval } from './reviewSchedule';
 import { UndoStack, type UndoEntry } from './reviewUndo';
 import { jumpToCardSource } from './sourceJump';
+import { renderStudyNotes } from './studyNotesView';
 import type FakeCardPlugin from '../main';
 import { setFakecardTooltip } from './ui';
 
@@ -1204,30 +1205,9 @@ export class ReviewView extends ItemView {
 
     /** Answer-side notes: closed until clicked, so they cannot spoil recall. */
     private renderStudyNotes(host: HTMLElement, card: CardRecord): void {
-        const notes: Array<{ value: string | undefined; label: string; key: string }> = [
-            { value: card.pathPoint, label: tt('Recall path'), key: 'path' },
-            { value: card.differentiationPoint, label: tt('Differentiation point'), key: 'diff' },
-        ];
-        const present = notes.filter((note) => note.value?.trim());
-        if (present.length === 0) return;
-
-        const box = host.createDiv({ cls: 'fakecard-study-notes' });
-        for (const note of present) {
-            const details = box.createEl('details', { cls: 'fakecard-study-note' });
-            const summary = details.createEl('summary', { cls: 'fakecard-study-note-summary' });
-            summary.createSpan({ cls: 'fakecard-study-note-label', text: note.label });
-            summary.createSpan({ cls: 'fakecard-study-note-hint', text: tt('Click to open') });
-            const content = details.createDiv({ cls: 'fakecard-study-note-body' });
-            this.cardRenderer.renderSupplementary(
-                content,
-                card,
-                note.value ?? '',
-                `${card.id}:${note.key}`,
-            );
-            details.addEventListener('toggle', () => {
-                if (details.open) this.revealStudyNote(details);
-            });
-        }
+        renderStudyNotes(host, card, (content, text, key) => {
+            this.cardRenderer.renderSupplementary(content, card, text, key);
+        }, (details) => this.revealStudyNote(details));
     }
 
     /**

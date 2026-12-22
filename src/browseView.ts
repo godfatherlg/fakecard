@@ -12,6 +12,8 @@ import { openCardEditor } from './reviewEdit';
 import { matchesQuery, SearchContext } from './search';
 import { suggestFor, type Suggestion } from './searchSuggest';
 import { jumpToCardSource } from './sourceJump';
+import { preserveLineIndent } from './reviewRender';
+import { renderStudyNotes } from './studyNotesView';
 import { nextStudyDayStart, studyDayStart } from './studyDay';
 import { parseTags, setFakecardTooltip } from './ui';
 import { renderViewNav } from './viewNav';
@@ -1117,6 +1119,13 @@ export class BrowseView extends ItemView {
         editors.createEl('button', { text: tt(editLabel) }).addEventListener('click', () => {
             void openCardEditor(this.app, this.plugin, selected, () => { void this.reload(); });
         });
+        editors.createEl('button', {
+            text: `✎ ${tt('Edit recall path and differentiation notes')}`,
+        }).addEventListener('click', () => {
+            void this.plugin.tempEdit.open(selected, 'studyNotes', undefined, undefined, () => {
+                void this.reload();
+            });
+        });
 
         this.renderCardPreview(previewEl, selected);
     }
@@ -1136,17 +1145,37 @@ export class BrowseView extends ItemView {
             el.createEl('hr', { cls: 'fakecard-preview-divider' });
             const back = el.createDiv({ cls: 'fakecard-card-view' });
             this.renderPreview(back, card, true);
+            this.renderPreviewStudyNotes(el, card);
             return;
         }
 
         const view = el.createDiv({ cls: 'fakecard-card-view' });
         this.renderPreview(view, card, this.previewRevealed);
+        if (this.previewRevealed) this.renderPreviewStudyNotes(el, card);
         el.createEl('button', {
             cls: 'fakecard-card-preview-show',
             text: this.previewRevealed ? tt('Hide answer') : tt('Show answer'),
         }).addEventListener('click', () => {
             this.previewRevealed = !this.previewRevealed;
             this.render();
+        });
+    }
+
+    /** Recall path / differentiation notes, collapsed like on the review side. */
+    private renderPreviewStudyNotes(el: HTMLElement, card: CardRecord): void {
+        renderStudyNotes(el, card, (content, text) => {
+            content.addClass('markdown-rendered');
+            void MarkdownRenderer.render(
+                this.app,
+                preserveLineIndent(text),
+                content,
+                card.source.path,
+                this,
+            ).then(() => {
+                attachImageZoom(content, content);
+            });
+        }, (details) => {
+            details.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         });
     }
 

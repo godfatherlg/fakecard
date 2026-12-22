@@ -14,6 +14,7 @@ import { addFillScreenButton } from './panelFill';
 import { createStages, type StageSwitch } from './panelStages';
 import { renderMindmap } from './mapView';
 import type FakeCardPlugin from '../main';
+import { renderCardStudyTools } from './studyNotesEditor';
 
 /**
  * Create or edit a mind-map card.
@@ -229,6 +230,7 @@ export class MapPanelModal extends Modal {
         // Recording is file-level: it writes immediately, so Cancel cannot
         // lose a clip. Only an existing card has somewhere to write.
         if (this.card) this.audio = renderAudioEditor(this.plugin, contentEl, this.card);
+        if (this.card) renderCardStudyTools(contentEl, this.app, this.plugin, this.card);
 
         new Setting(contentEl)
             .addButton((button) => button

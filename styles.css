@@ -692,6 +692,7 @@
 .fakecard-indent-collapsed > .fakecard-indent-block,
 .fakecard-indent-collapsed > ul,
 .fakecard-indent-collapsed > ol,
+.fakecard-indent-collapsed .fakecard-fold-content,
 .fakecard-indent-block.fakecard-folded,
 .fakecard-folded-break {
   display: none;
@@ -2620,8 +2621,35 @@ body.theme-dark .fakecard-image-mask-label {
 /* One button per editable field: these open the text in Obsidian's editor. */
 .fakecard-browse-editors {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: -4px 0 10px;
+}
+
+.fakecard-panel-study-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.fakecard-study-modal .fakecard-study-input {
+  width: 100%;
+  min-height: 72px;
+  margin-bottom: 10px;
+  resize: vertical;
+}
+
+.fakecard-editor-study-tools {
+  margin: 0;
+  align-items: center;
+}
+
+.fakecard-editor-study-tools button {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 0.82rem;
+  white-space: nowrap;
 }
 
 /* While a card field is open the note is named after a card id: showing that

@@ -14,6 +14,7 @@ import { clozeVisibleMap, plainOf, wrapSelectionLines } from './inlineMd';
 import { addFillScreenButton } from './panelFill';
 import { createStages, type StageSwitch } from './panelStages';
 import { autoSizeTextarea, bindAutoSize, parseTags, setFakecardTooltip } from './ui';
+import { renderCardStudyTools } from './studyNotesEditor';
 
 /**
  * Manual cloze editor.
@@ -310,6 +311,7 @@ export class ClozePanelModal extends Modal {
         // Recording is file-level: it writes immediately, so Cancel cannot
         // lose a clip. Only an existing card has somewhere to write.
         if (this.card) this.audio = renderAudioEditor(this.plugin, contentEl, this.card);
+        if (this.card) renderCardStudyTools(contentEl, this.app, this.plugin, this.card);
 
         new Setting(contentEl)
             .addButton((button) => button

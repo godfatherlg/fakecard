@@ -8,6 +8,7 @@ import { cloneValue, HistoryStack } from './history';
 import { tt, ttf } from './i18n';
 import { addFillScreenButton } from './panelFill';
 import type FakeCardPlugin from '../main';
+import { renderCardStudyTools } from './studyNotesEditor';
 
 /** The eight grips of a selected box: corners first, then edges. */
 const RESIZE_DIRECTIONS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
@@ -248,6 +249,7 @@ export class ImagePanelModal extends Modal {
         // Recording is file-level: it writes immediately, so Cancel cannot
         // lose a clip. Only an existing card has somewhere to write.
         if (this.card) this.audio = renderAudioEditor(this.plugin, contentEl, this.card);
+        if (this.card) renderCardStudyTools(contentEl, this.app, this.plugin, this.card);
 
         new Setting(contentEl)
             .addButton((button) => button

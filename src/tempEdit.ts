@@ -17,6 +17,7 @@ import { joinQa, splitQa } from './qaDoc';
 import { syncClozeGroup } from './sourceSync';
 import { parseTags } from './ui';
 import { formatStudyNotes, parseStudyNotes } from './studyNotesDoc';
+import { renderCardStudyTools } from './studyNotesEditor';
 import { tt, ttf } from './i18n';
 
 /** The card fields an editor split can hold. `qa` is both sides at once. */
@@ -341,9 +342,13 @@ export class TempEditor {
 
     /** Deck and tags, so editing a card does not need the old modal. */
     private addMetaTools(bar: HTMLElement, session: Session): void {
-        // The map panel already owns deck/tags; a second control here would
-        // compete with it while the outline is open beside the panel.
+        // The map panel already owns deck/tags and study tools; a second
+        // control here would compete with it while the outline is open beside
+        // the panel.
         if (session.field === 'mapText') return;
+        // The study-notes field already edits these; don't duplicate its
+        // editor button inside itself. A draft has no saved card yet.
+        if (session.field === 'studyNotes' || session.draft) return;
         const deck = bar.createEl('select', {
             cls: 'dropdown fakecard-editor-deck',
             attr: {
@@ -404,6 +409,18 @@ export class TempEditor {
         };
         tags.addEventListener('input', readTags);
         tags.addEventListener('change', readTags);
+
+        // Study notes belong to the card, not to one edited field; expose the
+        // editing entry right in the editing page toolbar.
+        if (!session.draft) {
+            const studyTools = renderCardStudyTools(
+                bar,
+                this.app,
+                this.plugin,
+                session.card,
+            );
+            studyTools.addClass('fakecard-editor-study-tools');
+        }
     }
 
     /** Persist only deck/tags, on the explicit commit path. */

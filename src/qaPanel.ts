@@ -10,6 +10,7 @@ import { addFillScreenButton } from './panelFill';
 import { createStages, type StageSwitch } from './panelStages';
 import { tt } from './i18n';
 import { autoSizeTextarea, bindAutoSize, parseTags } from './ui';
+import { renderCardStudyTools } from './studyNotesEditor';
 
 /**
  * Q&A editor: exactly the two fields that need editing.
@@ -189,6 +190,7 @@ export class QaPanelModal extends Modal {
         // Recording is file-level: it writes immediately, so Cancel cannot
         // lose a clip. Only an existing card has somewhere to write.
         if (this.card) this.audio = renderAudioEditor(this.plugin, contentEl, this.card);
+        if (this.card) renderCardStudyTools(contentEl, this.app, this.plugin, this.card);
 
         new Setting(contentEl)
             .addButton((button) => button
