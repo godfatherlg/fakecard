@@ -55,6 +55,16 @@ export function attachIndentFolds(root: HTMLElement, options: { key?: string } =
         return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
     });
 
+    // Measure each list item's continuous guide before applying saved closed
+    // states: hidden fold content would otherwise report a zero-height rect.
+    for (const host of hosts) {
+        if (host.tagName !== 'LI') continue;
+        const top = listBodyTop(host);
+        if (top === null) continue;
+        host.classList.add('fakecard-list-guide');
+        host.style.setProperty('--fakecard-list-guide-top', `${top}px`);
+    }
+
     let hostIndex = 0;
     for (const host of hosts) {
         const key = `p${hostIndex++}`;
@@ -131,7 +141,9 @@ function attachRowClicks(root: HTMLElement, actions: WeakMap<HTMLElement, () => 
             return;
         }
 
-        const rowTarget = root.contains(target) ? resolveRowToggle(root, target) : null;
+        const rowTarget = root.contains(target)
+            ? resolveRowToggle(root, target, event.clientY)
+            : null;
         if (rowTarget) {
             actions.get(rowTarget)?.();
             return;
@@ -146,7 +158,7 @@ function attachRowClicks(root: HTMLElement, actions: WeakMap<HTMLElement, () => 
     });
 }
 
-function resolveRowToggle(root: HTMLElement, target: Element): HTMLElement | null {
+function resolveRowToggle(root: HTMLElement, target: Element, clientY: number): HTMLElement | null {
     // A foldable indented block line toggles its own deeper siblings.
     const block = target.closest<HTMLElement>('.fakecard-fold-block');
     if (block && root.contains(block)) return block;
@@ -168,6 +180,14 @@ function resolveRowToggle(root: HTMLElement, target: Element): HTMLElement | nul
     // indented content; nested foldable lines were already handled above.
     const nested = target.closest('ul, ol, table, .fakecard-indent-block');
     if (nested && host.contains(nested)) return null;
+    // The line text is wrapped in fold-content, but blank space beside a later
+    // line (and an empty part of an outer <li>) resolves directly to the host
+    // element. Reject those by pointer position: a host only folds from its
+    // own first visual line, never from a later line's empty area.
+    const firstLine = firstLineBox(host);
+    if (!firstLine || clientY < firstLine.top - 2 || clientY > firstLine.bottom + 2) {
+        return null;
+    }
     return host;
 }
 
@@ -186,6 +206,18 @@ function markerHostAtPoint(root: HTMLElement, clientX: number, clientY: number):
         if (clientX < left || clientX > right) continue;
         if (clientY < box.top - 2 || clientY > box.bottom + 2) continue;
         return host;
+    }
+    return null;
+}
+
+/** Top of a list item's foldable body relative to the item's own box. */
+function listBodyTop(li: HTMLElement): number | null {
+    const itemRect = li.getBoundingClientRect();
+    for (const el of Array.from(li.querySelectorAll<HTMLElement>('.fakecard-fold-content'))) {
+        if (el.tagName === 'BR') continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue;
+        return Math.max(0, rect.top - itemRect.top);
     }
     return null;
 }

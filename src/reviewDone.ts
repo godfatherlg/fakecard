@@ -182,7 +182,7 @@ export class ReviewDonePage {
                 cls: 'mod-cta fakecard-review-done-new',
                 text: tt('Add new cards'),
             });
-            setFakecardTooltip(moreNew, tt('Choose how many new cards to add for this deck this session. The daily setting stays the same.'));
+            setFakecardTooltip(moreNew, tt('Choose how many new cards to add for this deck today. The daily setting stays the same.'));
             moreNew.addEventListener('click', () => {
                 new BoostCountModal(this.plugin.app, {
                     title: tt('Add new cards'),

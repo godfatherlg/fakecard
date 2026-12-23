@@ -1204,7 +1204,7 @@ export class BrowseView extends ItemView {
             const img = wrap.querySelector('img');
             // The preview shows the card at the size it is reviewed at; it
             // never writes that size back.
-            if (img) makeImageZoomable(img, el, wrap, card.image?.zoom ?? 1);
+            if (img) void makeImageZoomable(img, el, wrap, card.image?.zoom ?? 1);
             return;
         }
         void MarkdownRenderer.render(

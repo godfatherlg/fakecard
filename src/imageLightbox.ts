@@ -32,7 +32,7 @@ export class ImageLightboxModal extends Modal {
         }
         stage.appendChild(figure);
         const image = figure.querySelector('img');
-        if (image) makeImageZoomable(image, stage, figure, 1);
+        if (image) void makeImageZoomable(image, stage, figure, 1);
     }
 
     onClose(): void {

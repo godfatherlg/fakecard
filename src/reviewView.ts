@@ -6,6 +6,13 @@ import {
     type AudioRecorderHandle,
     type AudioStripHandle,
 } from './audio';
+import { clozeGroups } from './cloze';
+import {
+    nearestRevealIndex,
+    nearestRevealPoint,
+    revealScrollOffset,
+    type ClozeRevealFocus,
+} from './revealFocus';
 import { applyLearningStep, parseSteps } from './learningSteps';
 import type { Card as FsrsCard, Grade } from 'ts-fsrs';
 import type { CardRecord } from './card';
@@ -79,6 +86,10 @@ export class ReviewView extends ItemView {
     private revealKeyDownHandled = false;
     /** Pending debounce after the window blurs, before deciding to pause. */
     private blurPauseTimer: number | null = null;
+    /** Cloze group to bring into view once the answer side finishes rendering. */
+    private pendingClozeFocus: ({ cardId: string } & ClozeRevealFocus) | null = null;
+    /** Image mask group to bring into view once the answer-side picture is laid out. */
+    private pendingImageFocus: { cardId: string; index: number } | null = null;
     /** Deck selected in the toolbar; 'all' reviews every deck. */
     private deckFilter = 'all';
     private decks: string[] = ['default'];
@@ -670,9 +681,11 @@ export class ReviewView extends ItemView {
         if (!this.revealed) {
             // Front. Q&A and cloze fronts share the same left-aligned text
             // flow; image cards draw the picture with the first group masked.
+            this.pendingClozeFocus = null;
+            this.pendingImageFocus = null;
             const frontEl = body.createDiv({ cls: 'fakecard-review-front' });
             if (card.type === 'qa') frontEl.addClass('fakecard-qa-front');
-            this.cardRenderer.render(frontEl, card, false);
+            void this.cardRenderer.render(frontEl, card, false);
 
             // Outside the scrolling body, in the slot the rating row will
             // occupy: the button keeps its place when the card flips instead
@@ -688,14 +701,31 @@ export class ReviewView extends ItemView {
         if (card.type === 'qa') {
             // Q&A keeps both sides: question above, answer below.
             const frontEl = body.createDiv({ cls: 'fakecard-review-front fakecard-qa-front' });
-            this.cardRenderer.render(frontEl, card, false);
+            void this.cardRenderer.render(frontEl, card, false);
             const backEl = body.createDiv({ cls: 'fakecard-review-back' });
-            this.cardRenderer.render(backEl, card, true);
+            void this.cardRenderer.render(backEl, card, true);
         } else {
             // Cloze and image cards reveal in place - the same block shows the
             // answer, there is no separate answer side.
             const bodyEl = body.createDiv({ cls: 'fakecard-review-front' });
-            this.cardRenderer.render(bodyEl, card, true);
+            const clozeFocus = this.pendingClozeFocus;
+            const imageFocus = this.pendingImageFocus;
+            this.pendingClozeFocus = null;
+            this.pendingImageFocus = null;
+            const rendered = this.cardRenderer.render(bodyEl, card, true);
+            if (card.type === 'cloze' && clozeFocus && clozeFocus.cardId === card.id) {
+                void rendered.then(() => {
+                    if (!body.isConnected || !this.revealed) return;
+                    if (this.cards[this.index]?.id !== card.id) return;
+                    this.focusClozeAnswer(body, clozeFocus);
+                });
+            } else if (card.type === 'image' && imageFocus && imageFocus.cardId === card.id) {
+                void rendered.then(() => {
+                    if (!body.isConnected || !this.revealed) return;
+                    if (this.cards[this.index]?.id !== card.id) return;
+                    this.focusImageMask(body, imageFocus);
+                });
+            }
         }
         this.renderStudyNotes(body, card);
 
@@ -813,6 +843,8 @@ export class ReviewView extends ItemView {
     /** Start the card at `this.index` from its question side. */
     private resetCardState(): void {
         this.revealed = false;
+        this.pendingClozeFocus = null;
+        this.pendingImageFocus = null;
         this.mixedMarked = false;
         this.mixedCount = null;
         this.mixedCountCardId = '';
@@ -1324,8 +1356,108 @@ export class ReviewView extends ItemView {
         // answer-side clock: memorising starts with the answer.
         this.clocks.freezeAnswered();
         this.clocks.startOnReveal(card);
+        this.pendingClozeFocus = card.type === 'cloze' ? this.clozeFocusOnFront(card) : null;
+        this.pendingImageFocus = card.type === 'image' ? this.imageFocusOnFront(card) : null;
         this.revealed = true;
         this.render();
+    }
+
+    /**
+     * Remember which hole of the asked group the reader was looking at on the
+     * front. Long cards can have the same group in several places; keeping the
+     * closest one lets the answer side scroll to the same place instead of the
+     * beginning of the card.
+     */
+    private clozeFocusOnFront(card: CardRecord): ({ cardId: string } & ClozeRevealFocus) | null {
+        if (!card.clozeText) return null;
+        const group = card.clozeGroup ?? clozeGroups(card.clozeText)[0];
+        if (group === undefined) return null;
+        const body = this.contentEl.querySelector<HTMLElement>('.fakecard-review-body');
+        if (!body) return { cardId: card.id, group, index: 0 };
+        const holes = Array.from(body.querySelectorAll<HTMLElement>(
+            `.fakecard-cloze-mask[data-cloze-group="${group}"]`,
+        ));
+        const bodyRect = body.getBoundingClientRect();
+        const viewCenter = bodyRect.top + bodyRect.height / 2;
+        const holeCenters = holes.map((hole) => {
+            const rect = hole.getBoundingClientRect();
+            return rect.top + rect.height / 2;
+        });
+        return { cardId: card.id, group, index: nearestRevealIndex(holeCenters, viewCenter) };
+    }
+
+    /** Bring the asked group's answer into view after the answer side renders. */
+    private focusClozeAnswer(
+        body: HTMLElement,
+        focus: { cardId: string } & ClozeRevealFocus,
+    ): void {
+        if (body.scrollHeight <= body.clientHeight) return;
+        const answers = Array.from(body.querySelectorAll<HTMLElement>(
+            `.fakecard-cloze-answer[data-cloze-group="${focus.group}"]`,
+        ));
+        const target = answers[Math.min(focus.index, answers.length - 1)]
+            ?? body.querySelector<HTMLElement>(`[data-cloze-group="${focus.group}"]`);
+        if (!target) return;
+        const targetRect = target.getBoundingClientRect();
+        if (targetRect.width === 0 && targetRect.height === 0) return;
+        const bodyRect = body.getBoundingClientRect();
+        body.scrollTop = revealScrollOffset({
+            targetStart: targetRect.top,
+            targetEnd: targetRect.bottom,
+            viewStart: bodyRect.top,
+            viewEnd: bodyRect.top + body.clientHeight,
+            scroll: body.scrollTop,
+            maxScroll: body.scrollHeight - body.clientHeight,
+        });
+    }
+
+    /**
+     * Remember which mask of the asked image group the reader was looking at
+     * on the front, so zoomed pictures can bring that same mask into view.
+     */
+    private imageFocusOnFront(card: CardRecord): { cardId: string; index: number } | null {
+        if (!card.image) return null;
+        const body = this.contentEl.querySelector<HTMLElement>('.fakecard-review-body');
+        if (!body) return { cardId: card.id, index: 0 };
+        const masks = Array.from(body.querySelectorAll<HTMLElement>('.fakecard-image-mask.is-current'));
+        if (masks.length === 0) return { cardId: card.id, index: 0 };
+        const bodyRect = body.getBoundingClientRect();
+        const viewX = bodyRect.left + body.clientWidth / 2;
+        const viewY = bodyRect.top + body.clientHeight / 2;
+        const points = masks.map((mask) => {
+            const rect = mask.getBoundingClientRect();
+            return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        });
+        return { cardId: card.id, index: nearestRevealPoint(points, viewX, viewY) };
+    }
+
+    /** Bring the asked image mask group's answer area into view on reveal. */
+    private focusImageMask(body: HTMLElement, focus: { cardId: string; index: number }): void {
+        if (body.scrollHeight <= body.clientHeight && body.scrollWidth <= body.clientWidth) return;
+        const masks = Array.from(body.querySelectorAll<HTMLElement>('.fakecard-image-mask.is-current'));
+        if (masks.length === 0) return;
+        const target = masks[Math.min(focus.index, masks.length - 1)];
+        const targetRect = target.getBoundingClientRect();
+        if (targetRect.width === 0 && targetRect.height === 0) return;
+        const bodyRect = body.getBoundingClientRect();
+        const viewLeft = bodyRect.left;
+        const viewTop = bodyRect.top;
+        body.scrollTop = revealScrollOffset({
+            targetStart: targetRect.top,
+            targetEnd: targetRect.bottom,
+            viewStart: viewTop,
+            viewEnd: viewTop + body.clientHeight,
+            scroll: body.scrollTop,
+            maxScroll: body.scrollHeight - body.clientHeight,
+        });
+        body.scrollLeft = revealScrollOffset({
+            targetStart: targetRect.left,
+            targetEnd: targetRect.right,
+            viewStart: viewLeft,
+            viewEnd: viewLeft + body.clientWidth,
+            scroll: body.scrollLeft,
+            maxScroll: body.scrollWidth - body.clientWidth,
+        });
     }
 
     /** The finish page's state: the page itself lives in `reviewDone`. */
@@ -1369,6 +1501,8 @@ export class ReviewView extends ItemView {
         this.cards = list;
         this.index = 0;
         this.revealed = false;
+        this.pendingClozeFocus = null;
+        this.pendingImageFocus = null;
         this.ahead = false;
         this.consolidation = consolidation;
         this.quotaKnown = false;

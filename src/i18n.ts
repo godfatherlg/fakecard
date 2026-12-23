@@ -235,7 +235,7 @@ const ZH: Record<UiTextKey, string> = {
     'review.dayStart.name': '每日刷新时间（0-23 点）',
     'review.dayStart.desc': '每天几点切换新的一天：新卡和复习额度、今日统计、连续天数以及“埋藏到明天”都会在这个时刻刷新。默认 4（凌晨 4 点），与 Anki 一致，方便熬夜学习：凌晨 1 到 3 点学习仍算前一天。',
     'review.maxPerDay.name': '每天复习上限',
-    'review.maxPerDay.desc': '单日复习的基础上限；「加复习」只在本次会话里临时提高它。',
+    'review.maxPerDay.desc': '单日复习的基础上限；「加复习」只在今天临时提高它。',
     'review.deckLimits.name': '按牌组每日上限',
     'review.deckLimits.desc': '可选：为每个牌组单独设置每天的新卡数量和复习上限。留空则沿用上面的全局值；选择单个牌组或“全部牌组”复习时都会生效。',
     'review.deckLimits.deck': '牌组',
@@ -619,8 +619,8 @@ const UI_ZH: Record<string, string> = {
     'Add': '添加',
     'Enter a whole number from 1 to {max}.': '请输入 1 到 {max} 之间的整数。',
     'Add new cards': '加新卡',
-    'Choose how many new cards to add for this deck this session. The daily setting stays the same.':
-        '自己输入今天这个牌组还想多学几张新卡；只增加本次会话额度，不修改每日设置。',
+    'Choose how many new cards to add for this deck today. The daily setting stays the same.':
+        '自己输入今天这个牌组还想多学几张新卡；只增加今天的额度，不修改每日设置。',
     'How many more new cards should be allowed in "{deck}" today? This deck has {count} new card(s) left; the daily setting is unchanged.':
         '今天想在「{deck}」再多学几张新卡？这个牌组还有 {count} 张新卡；每日设置不会改变。',
     'Reloaded.': '已重新加载。',
@@ -691,8 +691,8 @@ const UI_ZH: Record<string, string> = {
     'Today\'s new-card allowance is used up; {count} new card(s) remain in this deck.':
         '今天的新卡额度已用完；这个牌组还有 {count} 张新卡。',
     'Study {count} more new cards today': '再学 {count} 张新卡',
-    'Adds {step} new cards for this session only; the daily setting is unchanged.':
-        '仅本次会话增加 {step} 张新卡额度，不修改每日设置。',
+    'Adds {step} new cards for today only; the daily setting is unchanged.':
+        '仅今天增加 {step} 张新卡额度，不修改每日设置。',
     'New cards are paused while due cards are over the daily limit.':
         '到期卡超过每日上限时，新卡会暂时暂停。',
     'Refreshed - {count} due card(s) are waiting.': '已刷新 · 还有 {count} 张待复习',

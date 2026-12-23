@@ -104,15 +104,15 @@ export class CardReadOnlyModal extends Modal {
         if (!this.revealed) {
             const front = body.createDiv({ cls: 'fakecard-review-front' });
             if (card.type === 'qa') front.addClass('fakecard-qa-front');
-            this.renderer.render(front, card, false);
+            void this.renderer.render(front, card, false);
         } else if (card.type === 'qa') {
             const front = body.createDiv({ cls: 'fakecard-review-front fakecard-qa-front' });
-            this.renderer.render(front, card, false);
+            void this.renderer.render(front, card, false);
             const back = body.createDiv({ cls: 'fakecard-review-back' });
-            this.renderer.render(back, card, true);
+            void this.renderer.render(back, card, true);
         } else {
             const reveal = body.createDiv({ cls: 'fakecard-review-front' });
-            this.renderer.render(reveal, card, true);
+            void this.renderer.render(reveal, card, true);
         }
 
         const footer = contentEl.createDiv({ cls: 'fakecard-card-viewer-footer' });

@@ -76,8 +76,8 @@ export function makeImageZoomable(
     initialZoom = 1,
     /** Called whenever the gesture changes the zoom, for saving it. */
     onChange?: (zoom: number) => void,
-): void {
-    if (img.dataset.fcZoom === 'on') return;
+): Promise<void> {
+    if (img.dataset.fcZoom === 'on') return Promise.resolve();
     img.dataset.fcZoom = 'on';
     img.addClass('is-zoomable');
 
@@ -98,6 +98,15 @@ export function makeImageZoomable(
             '--fakecard-zoom-width': `${Math.round(baseWidth * zoom)}px`,
         });
         scroller.addClass('has-zoomed-image');
+    };
+
+    let resolveReady: (() => void) | null = null;
+    const ready = new Promise<void>((resolve) => { resolveReady = resolve; });
+    let finished = false;
+    const finish = (): void => {
+        if (finished) return;
+        finished = true;
+        window.requestAnimationFrame(() => resolveReady?.());
     };
 
     img.addEventListener('wheel', (event) => {
@@ -124,14 +133,33 @@ export function makeImageZoomable(
     // been laid out once, so it is applied as soon as there is something to
     // multiply.
     if (zoom !== 1) {
-        const applySaved = (): void => {
-            if (img.getBoundingClientRect().width === 0) return;
+        const applySaved = (): boolean => {
+            if (img.getBoundingClientRect().width === 0) return false;
             apply();
+            finish();
+            return true;
         };
         if (img.complete) window.setTimeout(applySaved, 0);
-        else img.addEventListener('load', () => window.setTimeout(applySaved, 0), { once: true });
+        else {
+            img.addEventListener('load', () => window.setTimeout(applySaved, 0), { once: true });
+            img.addEventListener('error', () => finish(), { once: true });
+        }
         window.setTimeout(applySaved, 60);
+        window.setTimeout(applySaved, 260);
+    } else if (img.complete) {
+        const settle = (attempt = 0): void => {
+            if (img.getBoundingClientRect().width > 0 || attempt >= 12) {
+                finish();
+                return;
+            }
+            window.requestAnimationFrame(() => settle(attempt + 1));
+        };
+        settle();
+    } else {
+        img.addEventListener('load', () => finish(), { once: true });
+        img.addEventListener('error', () => finish(), { once: true });
     }
+    return ready;
 }
 
 /**
@@ -139,7 +167,7 @@ export function makeImageZoomable(
  * Obsidian resolves after the render promise settles (embeds load late).
  */
 export function attachImageZoom(container: HTMLElement, scroller: HTMLElement): void {
-    const wire = (img: HTMLImageElement): void => makeImageZoomable(img, scroller);
+    const wire = (img: HTMLImageElement): void => { void makeImageZoomable(img, scroller); };
     container.querySelectorAll('img').forEach((img) => wire(img));
     container.addEventListener('load', (event) => {
         const target = event.target as Node | null;

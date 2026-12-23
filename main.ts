@@ -32,6 +32,7 @@ import { CardReadOnlyModal } from './src/cardViewer';
 import { syncClozeGroup as syncClozeGroupImpl, syncMapGroup as syncMapGroupImpl } from './src/sourceSync';
 import { saveImageGroups as saveImageGroupsImpl } from './src/imageSync';
 import { CardStore } from './src/store';
+import { restoreLimitBoosts } from './src/limitBoosts';
 import { TempEditor } from './src/tempEdit';
 import type { FakeCardPage } from './src/viewNav';
 import { WHATS_NEW_VERSION, WhatsNewModal } from './src/whatsNew';
@@ -45,15 +46,18 @@ export default class FakeCardPlugin extends Plugin {
     tempEdit!: TempEditor;
     /**
      * Extra reviews allowed beyond the daily limit, keyed by deck filter (the
-     * selected deck, or 'all' for the All decks view). Memory only: it means
-     * "today", and adding to one deck never leaks extra quota to another.
+     * selected deck, or 'all' for the All decks view). Persisted for the
+     * current study day, so reloading the plugin or restarting Obsidian keeps
+     * today's extra quota; adding to one deck never leaks quota to another.
      */
     reviewLimitBoosts: Record<string, number> = {};
     /**
      * Extra new cards allowed by "add new cards", keyed by the same deck
-     * filter. Like the review boosts, memory only and scoped per deck.
+     * filter. Like the review boosts, persists for today and is scoped per deck.
      */
     newLimitBoosts: Record<string, number> = {};
+    /** Study-day key the in-memory boost maps belong to. */
+    private limitBoostsDay = '';
 
 
     /** Debounce handle for refreshing views after a settings change. */
@@ -562,6 +566,7 @@ export default class FakeCardPlugin extends Plugin {
             this.settings.pauseTimerOnBlur = DEFAULT_SETTINGS.pauseTimerOnBlur;
         }
         this.settings.dayStartHour = clampDayStartHour(this.settings.dayStartHour);
+        this.restoreDailyBoosts();
         const consolidationLimit = Number(this.settings.consolidationLimit);
         this.settings.consolidationLimit = Number.isFinite(consolidationLimit)
             ? Math.min(200, Math.max(0, Math.round(consolidationLimit)))
@@ -614,6 +619,10 @@ export default class FakeCardPlugin extends Plugin {
     }
 
     async saveSettings() {
+        // A changed rollover hour starts a different study day, so older
+        // session boosts must not carry over into it.
+        this.expireDailyBoosts();
+        this.copyDailyBoostsToSettings();
         // A changed rollover hour re-files existing logs before views reload.
         await this.reviews?.syncDayStartHour(this.settings.dayStartHour);
         await this.saveData(this.settings);
@@ -665,6 +674,10 @@ export default class FakeCardPlugin extends Plugin {
         const key = studyDayKey(new Date(), this.settings.dayStartHour);
         if (key === this.studyDaySeen) return;
         this.studyDaySeen = key;
+        if (this.expireDailyBoosts()) {
+            this.copyDailyBoostsToSettings();
+            void this.saveData(this.settings);
+        }
         this.scheduleViewRefresh();
     }
 
@@ -839,20 +852,59 @@ export default class FakeCardPlugin extends Plugin {
         }, 300);
     }
 
+    /** Restore today's boosts, dropping any saved under an earlier study day. */
+    private restoreDailyBoosts(): void {
+        const day = studyDayKey(new Date(), this.settings.dayStartHour);
+        const restored = restoreLimitBoosts(
+            day,
+            this.settings.dailyBoostDay,
+            this.settings.dailyReviewBoosts,
+            this.settings.dailyNewBoosts,
+        );
+        this.reviewLimitBoosts = restored.review;
+        this.newLimitBoosts = restored.fresh;
+        this.limitBoostsDay = day;
+        this.copyDailyBoostsToSettings();
+    }
+
+    /** True when the study day moved on and yesterday's boosts were cleared. */
+    private expireDailyBoosts(): boolean {
+        const day = studyDayKey(new Date(), this.settings.dayStartHour);
+        if (this.limitBoostsDay === day && this.settings.dailyBoostDay === day) return false;
+        this.reviewLimitBoosts = {};
+        this.newLimitBoosts = {};
+        this.limitBoostsDay = day;
+        return true;
+    }
+
+    private copyDailyBoostsToSettings(): void {
+        this.settings.dailyBoostDay = this.limitBoostsDay;
+        this.settings.dailyReviewBoosts = { ...this.reviewLimitBoosts };
+        this.settings.dailyNewBoosts = { ...this.newLimitBoosts };
+    }
+
+    private persistDailyBoosts(): void {
+        this.copyDailyBoostsToSettings();
+        void this.saveData(this.settings);
+    }
+
     /**
-     * "Add reviews": raise the review limit for one deck filter for the rest of
-     * this session. Only due cards can fill the gap, so nothing is studied
-     * early by it.
+     * "Add reviews": raise the review limit for one deck filter for today.
+     * Only due cards can fill the gap, so nothing is studied early by it.
      */
     boostReviewLimit(deck: string, count: number): void {
         const amount = Math.max(1, Math.floor(count));
+        this.expireDailyBoosts();
         this.reviewLimitBoosts[deck] = (this.reviewLimitBoosts[deck] ?? 0) + amount;
+        this.persistDailyBoosts();
     }
 
-    /** "Add new cards": one extra batch for one deck filter this session. */
+    /** "Add new cards": one extra batch for one deck filter for today. */
     boostNewLimit(deck: string, count: number): void {
         const amount = Math.max(1, Math.floor(count));
+        this.expireDailyBoosts();
         this.newLimitBoosts[deck] = (this.newLimitBoosts[deck] ?? 0) + amount;
+        this.persistDailyBoosts();
     }
 
     /** A CardStore that repaints source-note badges after every saved card. */

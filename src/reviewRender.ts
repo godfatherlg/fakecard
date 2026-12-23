@@ -143,22 +143,21 @@ export class ReviewCardRenderer {
         private component: Component,
     ) {}
 
-    render(el: HTMLElement, card: CardRecord, revealed: boolean): void {
+    render(el: HTMLElement, card: CardRecord, revealed: boolean): Promise<void> {
         if (card.type === 'image' && card.image) {
             this.mapView = null;
-            this.renderImageBody(el, card, revealed);
-            return;
+            return this.renderImageBody(el, card, revealed);
         }
         if (card.type === 'map') {
             this.renderMapBody(el, card, revealed);
-            return;
+            return Promise.resolve();
         }
         this.mapView = null;
         // Same classes the reading view uses, so headings, lists, guides and
         // spacing look like the note the card came from.
         el.addClass('markdown-rendered');
         el.addClass('show-indentation-guide');
-        void MarkdownRenderer.render(
+        return MarkdownRenderer.render(
             this.app,
             preserveLineIndent(revealed ? this.backText(card) : this.frontText(card)),
             el,
@@ -262,18 +261,18 @@ export class ReviewCardRenderer {
         el.addClass('fakecard-map-host');
     }
 
-    private renderImageBody(el: HTMLElement, card: CardRecord, revealed: boolean): void {
+    private renderImageBody(el: HTMLElement, card: CardRecord, revealed: boolean): Promise<void> {
         const wrap = buildImageFigure(this.app, card, revealed, this.plugin.settings.maskAllGroups);
-        if (!wrap) return;
+        if (!wrap) return Promise.resolve();
         el.appendChild(wrap);
         wrap.addClass('is-zoomable');
         const scroller = el.closest<HTMLElement>('.fakecard-review-body') ?? el;
         const img = wrap.querySelector('img');
-        if (!img) return;
+        if (!img) return Promise.resolve();
         // The size a card was last read at is the size it comes back at: the
         // zoom is saved on the card, so there is no separate width to set
         // anywhere - the gesture is the setting.
-        makeImageZoomable(img, scroller, wrap, card.image?.zoom ?? 1, (zoom) => {
+        return makeImageZoomable(img, scroller, wrap, card.image?.zoom ?? 1, (zoom) => {
             this.rememberZoom(card, zoom);
         });
     }

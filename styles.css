@@ -689,6 +689,31 @@
   cursor: default;
 }
 
+/* One continuous guide from a list item's first body line to its end. Obsidian's
+   native guide only covers nested ul/ol, so tab-indented continuation lines had
+   no guide and a nested list's guide looked like it started halfway down the
+   item. Ordered and unordered list items use the same rule; nested-list native
+   guides are hidden because this guide already spans them. */
+.markdown-rendered li.fakecard-fold-host.fakecard-list-guide {
+  position: relative;
+}
+
+.markdown-rendered li.fakecard-fold-host.fakecard-list-guide::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--indentation-guide-reading-indent, -0.85em);
+  top: var(--fakecard-list-guide-top, 0px);
+  bottom: 0;
+  border-inline-end: var(--indentation-guide-width, 1px) solid var(--indentation-guide-color, var(--background-modifier-border));
+  pointer-events: none;
+}
+
+.markdown-rendered li.fakecard-fold-host.fakecard-list-guide.fakecard-indent-collapsed::before,
+.markdown-rendered li.fakecard-fold-host.fakecard-list-guide > ul::before,
+.markdown-rendered li.fakecard-fold-host.fakecard-list-guide > ol::before {
+  display: none;
+}
+
 .fakecard-indent-collapsed > .fakecard-indent-block,
 .fakecard-indent-collapsed > ul,
 .fakecard-indent-collapsed > ol,

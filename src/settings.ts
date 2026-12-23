@@ -196,6 +196,14 @@ export interface FakeCardSettings {
     /** Version this plugin last ran as, so "what is new" is shown once. */
     lastSeenVersion: string;
 
+    // --- Temporary daily boosts (internal) ---------------------------------
+    /** Study-day key the two boost maps below were granted for. */
+    dailyBoostDay: string;
+    /** Extra due reviews allowed today, keyed by deck filter. */
+    dailyReviewBoosts: Record<string, number>;
+    /** Extra new cards allowed today, keyed by deck filter. */
+    dailyNewBoosts: Record<string, number>;
+
     /** Legacy switches, kept so old data still loads. Not read any more. */
     showOtherClozeGroups?: boolean;
     showOtherImageGroups?: boolean;
@@ -267,6 +275,10 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     examPlanRatio: 100,
 
     lastSeenVersion: '',
+
+    dailyBoostDay: '',
+    dailyReviewBoosts: {},
+    dailyNewBoosts: {},
 };
 
 /**
