@@ -3,6 +3,7 @@ import { setIcon } from 'obsidian';
 import type { AnswerTimeBreakdown } from './answerTime';
 import type { CardRecord } from './card';
 import { tt, ttf } from './i18n';
+import { readingBudget } from './readCard';
 import {
     assistedBudgetSeconds,
     clockStopSeconds,
@@ -42,6 +43,22 @@ export interface ClockHost {
  * say when a side appeared and what the rating should do with the score.
  */
 export class ReviewClocks {
+    /** Start or resume the quiet reading clock for the current card. */
+    ensureReadingClock(card: CardRecord): void {
+        this.readingMode = true;
+        if (this.readingCardId === card.id && this.measurement) return;
+        this.readingCardId = card.id;
+        const breakdown = readingBudget(card, this.plugin.settings);
+        this.answerBase = breakdown;
+        this.assistUsed = false;
+        this.assistSeconds = 0;
+        this.resetPause();
+        this.startedAt = this.host.cardShownAt() || Date.now();
+        this.measurement = this.plugin.settings.answerTimeHint && !this.clockHidden
+            ? { seconds: 0, ratio: 0, breakdown }
+            : null;
+    }
+
     /** The answer side's measurement, or null when nothing was measured. */
     private measurement: RecallMeasurement | null = null;
     /** When that clock started; kept so a repaint resumes instead of resetting. */
@@ -75,6 +92,9 @@ export class ReviewClocks {
     private pausedTotalMs = 0;
     /** The visible clock's tick, so pause/resume can repaint immediately. */
     private activeTick: (() => void) | null = null;
+    /** Reading cards show a quiet suggested reading time, never a score. */
+    private readingMode = false;
+    private readingCardId = '';
 
     constructor(
         private plugin: FakeCardPlugin,
@@ -86,9 +106,11 @@ export class ReviewClocks {
      * memory clock - the number belongs to the pair (this card, this answer),
      * not to the view.
      */
-    onRender(revealed: boolean): void {
+    onRender(revealed: boolean, isReading = false): void {
         this.clearHint();
-        if (!revealed) {
+        this.readingMode = isReading;
+        if (!isReading) this.readingCardId = '';
+        if (!revealed && !isReading) {
             this.measurement = null;
             this.startedAt = 0;
             this.answerBase = null;
@@ -109,6 +131,8 @@ export class ReviewClocks {
         this.assistUsed = false;
         this.assistSeconds = 0;
         this.questionCapSeconds = Number.POSITIVE_INFINITY;
+        this.readingMode = false;
+        this.readingCardId = '';
         this.resetPause();
     }
 
@@ -228,7 +252,7 @@ export class ReviewClocks {
 
     /** Seconds the answer took; only meaningful once `freezeAnswered` ran. */
     get answered(): number {
-        return this.answeredSeconds;
+        return this.readingMode ? 0 : this.answeredSeconds;
     }
 
     get hidden(): boolean {
@@ -240,6 +264,7 @@ export class ReviewClocks {
      * may be a few hundred milliseconds stale, and its reset moves this.
      */
     freezeAnswered(): void {
+        if (this.readingMode) return;
         if (this.questionStartedAt <= 0) {
             this.answeredSeconds = 0;
             return;
@@ -257,6 +282,7 @@ export class ReviewClocks {
      * different thing and is never scored.
      */
     startOnReveal(card: CardRecord): void {
+        if (this.readingMode) return;
         this.answerBase = this.recallBudget(card);
         this.assistUsed = false;
         this.assistSeconds = 0;
@@ -272,6 +298,7 @@ export class ReviewClocks {
 
     /** The budget this card is measured against, live measurement first. */
     budgetFor(card: CardRecord): AnswerTimeBreakdown {
+        if (this.readingMode) return readingBudget(card, this.plugin.settings);
         return this.measurement?.breakdown ?? this.recallBudget(card);
     }
 
@@ -287,7 +314,7 @@ export class ReviewClocks {
 
     /** Hard points the answer-side overtime has earned; 0 when not measured. */
     score(): number {
-        if (this.clockHidden || !this.measurement) return 0;
+        if (this.readingMode || this.clockHidden || !this.measurement) return 0;
         const budget = this.effectiveAnswerBudget();
         const ratio = budget > 0 ? this.measurement.seconds / budget : 0;
         return pointsForRatio(ratio, this.plugin.settings);
@@ -305,6 +332,8 @@ export class ReviewClocks {
         if (!this.plugin.settings.answerTimeHint) return;
         if (this.clockHidden) {
             this.renderRestore(host, card);
+        } else if (this.readingMode) {
+            this.renderReading(host, card);
         } else if (revealed) {
             this.renderMemorize(host, card);
         } else {
@@ -364,7 +393,10 @@ export class ReviewClocks {
         setFakecardTooltip(button, tt('Turn the clock back on'));
         button.addEventListener('click', () => {
             this.clockHidden = false;
-            if (this.host.isRevealed()) {
+            this.readingCardId = '';
+            if (this.readingMode) {
+                this.ensureReadingClock(card);
+            } else if (this.host.isRevealed()) {
                 // Measuring starts again from now: the hidden stretch is not
                 // part of the memory and must not be scored. This is a fresh
                 // measurement, so any playback from the hidden stretch is gone.
@@ -464,6 +496,45 @@ export class ReviewClocks {
             frozen = false;
             tick();
         };
+    }
+
+    /**
+     * Reading card: a quiet suggested reading time, no answering clock, no
+     * overtime threshold and no slow-review scoring.
+     */
+    private renderReading(host: HTMLElement, card: CardRecord): void {
+        const breakdown = readingBudget(card, this.plugin.settings);
+        const { chip, timeEl, reset, hide } = this.createPill(host);
+        chip.addClass('is-live');
+        chip.addClass('is-reading');
+        setFakecardTooltip(chip, ttf(
+            'Suggested reading time {budget}: {passes} passes of text length. A quiet hint only - never scored.',
+            { budget: formatClock(breakdown.seconds), passes: String(breakdown.passes) },
+        ));
+        const startAt = this.startedAt || this.host.cardShownAt() || Date.now();
+        if (this.hintTimer !== null) window.clearInterval(this.hintTimer);
+        let startedAt = startAt;
+        const tick = (): void => {
+            if (!chip.isConnected) return;
+            const elapsed = Math.floor(this.elapsedMs(startedAt) / 1000);
+            timeEl.setText(ttf('Reading {elapsed} / suggested {budget}', {
+                elapsed: formatClock(elapsed),
+                budget: formatClock(breakdown.seconds),
+            }));
+        };
+        this.activeTick = tick;
+        this.hintTimer = window.setInterval(tick, 500);
+        tick();
+        reset.addEventListener('click', (event) => {
+            event.stopPropagation();
+            startedAt = Date.now();
+            this.startedAt = startedAt;
+            tick();
+        });
+        hide.addEventListener('click', (event) => {
+            event.stopPropagation();
+            this.hideClock();
+        });
     }
 
     /** The question side: the answering clock, on the question's own row. */

@@ -5,10 +5,12 @@ import { ConfirmDialog } from './confirm';
 import { openDeckManagerModal } from './deckPrompt';
 import { deckDisplayName } from './decks';
 import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
+import { stripVirtualLinkHrefs } from './internalLinks';
 import { renderMindmap } from './mapView';
 import { parseOutline } from './outline';
 import { tt, ttf } from './i18n';
 import { openCardEditor } from './reviewEdit';
+import { openReadTransition } from './readCardFlow';
 import { matchesQuery, SearchContext } from './search';
 import { suggestFor, type Suggestion } from './searchSuggest';
 import { jumpToCardSource } from './sourceJump';
@@ -902,7 +904,9 @@ export class BrowseView extends ItemView {
                 ? tt('Image')
                 : card.type === 'map'
                     ? tt('Mind map')
-                    : tt('Q&A');
+                    : card.type === 'read'
+                        ? tt('Reading card')
+                        : tt('Q&A');
         const state = card.graduated ? ` · ${tt('graduated')}` : card.suspended ? ` · ${tt('Paused')}` : card.childOf ? ` · ${tt('child')}` : '';
         // Front only - but a card found by a word that lives in its
         // answer would look like a wrong hit, so say where it matched.
@@ -1115,10 +1119,31 @@ export class BrowseView extends ItemView {
                 ? '✎ Edit mind map'
                 : selected.type === 'image'
                     ? '✎ Edit masks'
-                    : '✎ Edit Q&A';
+                    : selected.type === 'read'
+                        ? '✎ Edit reading text'
+                        : '✎ Edit Q&A';
         editors.createEl('button', { text: tt(editLabel) }).addEventListener('click', () => {
             void openCardEditor(this.app, this.plugin, selected, () => { void this.reload(); });
         });
+        if (selected.type === 'read') {
+            editors.createEl('button', { text: tt('Promote to regular card') }).addEventListener('click', () => {
+                openReadTransition({
+                    plugin: this.plugin,
+                    mode: 'promote',
+                    card: selected,
+                    onSaved: () => { void this.reload(); },
+                });
+            });
+        } else if (!selected.childOf) {
+            editors.createEl('button', { text: tt('Downgrade to reading card') }).addEventListener('click', () => {
+                openReadTransition({
+                    plugin: this.plugin,
+                    mode: 'downgrade',
+                    card: selected,
+                    onSaved: () => { void this.reload(); },
+                });
+            });
+        }
         editors.createEl('button', {
             text: `✎ ${tt('Edit recall path and differentiation notes')}`,
         }).addEventListener('click', () => {
@@ -1139,6 +1164,11 @@ export class BrowseView extends ItemView {
      * masked, so printing it twice says nothing - they get a switch instead.
      */
     private renderCardPreview(el: HTMLElement, card: CardRecord): void {
+        if (card.type === 'read') {
+            const view = el.createDiv({ cls: 'fakecard-card-view' });
+            this.renderPreview(view, card, false);
+            return;
+        }
         if (card.type === 'qa') {
             const front = el.createDiv({ cls: 'fakecard-card-view' });
             this.renderPreview(front, card, false);
@@ -1172,6 +1202,7 @@ export class BrowseView extends ItemView {
                 card.source.path,
                 this,
             ).then(() => {
+                stripVirtualLinkHrefs(content);
                 attachImageZoom(content, content);
             });
         }, (details) => {
@@ -1216,6 +1247,7 @@ export class BrowseView extends ItemView {
         ).then(() => {
             // Pictures a cloze or Q&A card embeds zoom the same way, right
             // here in the preview - no dialog to open first.
+            stripVirtualLinkHrefs(el);
             attachImageZoom(el, el);
         });
     }

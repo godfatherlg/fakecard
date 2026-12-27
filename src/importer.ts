@@ -375,7 +375,9 @@ export async function importCardJson(plugin: FakeCardPlugin, jsonText: string): 
                 ? 'map'
                 : raw.type === 'image'
                     ? 'image'
-                    : 'qa';
+                    : raw.type === 'read'
+                        ? 'read'
+                        : 'qa';
         const hints = importSourceHints(raw);
         const sourceText = hints.text;
         const provisionalPath = resolveImportedNotePath(plugin, hints.path)
@@ -413,6 +415,12 @@ export async function importCardJson(plugin: FakeCardPlugin, jsonText: string): 
             for (const card of cards) {
                 if (await plugin.store.save(card)) count++;
             }
+        } else if (type === 'read') {
+            const front = asText(raw.front ?? raw.text).trim();
+            if (!front) continue;
+            const card = plugin.createReadingCard(front, provisionalPath);
+            await attachSource([card], hints);
+            if (await plugin.store.save(card)) count++;
         } else {
             const front = asText(raw.front ?? raw.question).trim();
             const back = asText(raw.back ?? raw.answer).trim();

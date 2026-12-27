@@ -1,7 +1,7 @@
 import { App, Component, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownRenderer, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TAbstractFile, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
 import type { CardImage, CardRecord, ImageGroup } from './src/card';
 import { clozeGroups, highlightToCloze, renderCloze, renderClozeHtml, selectionToClozeText } from './src/cloze';
-import { bindInternalLinks } from './src/internalLinks';
+import { bindInternalLinks, stripVirtualLinkHrefs } from './src/internalLinks';
 import { MapPanelModal } from './src/mapPanel';
 import { outlineGroups, parseOutline } from './src/outline';
 import { splitQa } from './src/qaDoc';
@@ -37,6 +37,7 @@ import { TempEditor } from './src/tempEdit';
 import type { FakeCardPage } from './src/viewNav';
 import { WHATS_NEW_VERSION, WhatsNewModal } from './src/whatsNew';
 import { clampDayStartHour, msUntilNextStudyDay, studyDayKey } from './src/studyDay';
+import { openReadTransition } from './src/readCardFlow';
 
 export default class FakeCardPlugin extends Plugin {
     settings: FakeCardSettings;
@@ -211,6 +212,20 @@ export default class FakeCardPlugin extends Plugin {
             name: tt('New grouped cloze card from selection'),
             callback: () => {
                 this.newClozeCardFromSelection('groups');
+            },
+        });
+        this.addCommand({
+            id: 'new-reading-from-selection',
+            name: tt('New reading card from selection'),
+            callback: () => {
+                this.openReadingCardFromSelection();
+            },
+        });
+        this.addCommand({
+            id: 'generate-reading-from-note',
+            name: tt('Generate a reading card from this note'),
+            callback: () => {
+                void this.generateReadingFromNote();
             },
         });
 
@@ -443,6 +458,12 @@ export default class FakeCardPlugin extends Plugin {
                         this.mapTextFromSelection(selection),
                     ).open();
                 }));
+            menu.addItem((item) => item
+                .setTitle(tt('fakecard: new reading card from selection'))
+                .setIcon('book-open')
+                .onClick(() => {
+                    this.openReadingCardFromSelection(selection, file.path);
+                }));
         }));
 
         // Alt+click an image in the editor to mask it. The native right-click
@@ -492,6 +513,12 @@ export default class FakeCardPlugin extends Plugin {
                 .setIcon('git-fork')
                 .onClick(() => {
                     void this.generateMapFromFile(file);
+                }));
+            menu.addItem((item) => item
+                .setTitle(tt('fakecard: new reading card from file'))
+                .setIcon('book-open')
+                .onClick(() => {
+                    void this.newReadingCardFromFile(file);
                 }));
         }));
 
@@ -1190,6 +1217,44 @@ export default class FakeCardPlugin extends Plugin {
         else this.openIndependentClozeFromSelection(selection, view.file.path);
     }
 
+    /** Command: reading card from the active note's selected text. */
+    openReadingCardFromSelection(selection?: string, sourcePath?: string): void {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        const raw = selection ?? view?.editor?.getSelection();
+        const text = typeof raw === 'string' ? raw : '';
+        if (!text.trim()) {
+            new Notice(tt('Select some lines first.'));
+            return;
+        }
+        const path = sourcePath ?? view?.file?.path ?? '';
+        openReadTransition({
+            plugin: this,
+            mode: 'create',
+            initialText: text,
+            sourcePath: path,
+        });
+    }
+
+    /** Command / file menu: reading card from a whole note. */
+    async newReadingCardFromFile(file: TFile): Promise<void> {
+        const markdown = await this.app.vault.read(file);
+        openReadTransition({
+            plugin: this,
+            mode: 'create',
+            initialText: markdown,
+            sourcePath: file.path,
+        });
+    }
+
+    async generateReadingFromNote(): Promise<void> {
+        const file = this.app.workspace.getActiveFile();
+        if (!file) {
+            new Notice(tt('Open a note first.'));
+            return;
+        }
+        await this.newReadingCardFromFile(file);
+    }
+
     openQaCardFromSelection(selection: string, sourcePath: string): void {
         const { front, back } = splitHeadingSelection(selection);
         this.openTextCardDraft('qa', sourcePath, front, back, '');
@@ -1702,6 +1767,21 @@ export default class FakeCardPlugin extends Plugin {
         };
     }
 
+    createReadingCard(front: string, sourcePath: string, deck = this.settings.defaultDeck || 'default'): CardRecord {
+        const now = new Date().toISOString();
+        return {
+            id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            type: 'read',
+            deck,
+            front,
+            back: '',
+            source: { path: sourcePath, snapshot: front.slice(0, 80) },
+            tags: [],
+            created: now,
+            updated: now,
+        };
+    }
+
     /**
      * One card PER mask group, the way Anki does it: each group gets its own
      * id, its own FSRS state and its own due date. A group that is easier than
@@ -1931,6 +2011,16 @@ class CardTypeModal extends Modal {
             this.close();
             void this.plugin.newImageCard();
         });
+
+        row(tt('Create a reading card'), tt('Read on schedule without answering or flipping; mark key points with ==highlights==.'), () => {
+            this.close();
+            openReadTransition({
+                plugin: this.plugin,
+                mode: 'create',
+                initialText: this.selectionText,
+                sourcePath: this.sourcePath,
+            });
+        });
     }
 
     onClose(): void {
@@ -2028,6 +2118,7 @@ class CardPreviewModal extends Modal {
         if (!component) return;
         void MarkdownRenderer.render(this.app, text, content, this.sourcePath, component)
             .then(() => {
+                stripVirtualLinkHrefs(content);
                 bindInternalLinks(this.app, content, this.sourcePath);
             });
     }

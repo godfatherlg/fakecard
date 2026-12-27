@@ -544,6 +544,12 @@ export function findSourceSnapshot(content: string, card: CardRecord): string | 
         return normalizedLine.length >= 8 && normalized().includes(normalizedLine);
     };
 
+    if (card.type === 'read') {
+        for (const line of (card.front ?? '').split('\n')) {
+            if (matches(line)) return line;
+        }
+    }
+
     if (card.type === 'cloze' && card.clozeText) {
         for (const line of clozeToHighlight(card.clozeText).split('\n')) {
             if (matches(line)) return line;

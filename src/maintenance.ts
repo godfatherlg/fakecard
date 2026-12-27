@@ -115,7 +115,7 @@ export async function exportCardsCsv(plugin: FakeCardPlugin): Promise<void> {
     const rows: string[][] = [['Front', 'Back', 'Text', 'Deck', 'Tags', 'Type', 'Due', 'Interval', 'Reviews', 'Lapses', 'Source']];
     for (const card of cards) {
         rows.push([
-            card.type === 'qa' ? card.front : '',
+            card.type === 'qa' || card.type === 'read' ? card.front : '',
             card.type === 'qa' ? card.back : '',
             card.type === 'cloze' ? (card.clozeText ?? '') : card.type === 'map' ? (card.mapText ?? '') : '',
             card.deck ?? 'default',

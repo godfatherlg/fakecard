@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.114';
+export const WHATS_NEW_VERSION = '1.0.115';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,20 +25,20 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'List folding only toggles from each item\'s first line, and both ordered and unordered list items now draw a continuous indentation guide along their body (hidden while collapsed).',
-        zh: '列表折叠只在列表项首行触发，点击下方缩进内容不再误折叠；有序和无序列表项都会在首行之后绘制连续缩进线（折叠时隐藏）。',
+        en: 'New reading card (mother card): read the full text on FSRS schedule with no answer side or flip. "Not yet" (Hard), "Finished reading" (Good) and "Very familiar" (Easy) feed a reading score; reach 3 points to promote back to a regular card.',
+        zh: '新增阅读卡（母卡）：打开直接看全文、不翻面不作答，按 FSRS 间隔定期阅读；「不熟 / 读完了 / 很熟」累计阅读积分，满 3 分即可升格为一般卡。',
     },
     {
-        en: 'Daily boosts from "Add new cards" and "Add reviews" are saved for the current study day, so they survive a plugin reload or Obsidian restart and expire at the next study-day rollover.',
-        zh: '完成页「加新卡」「加复习」的额度会按学习日保存，重载插件或重启 Obsidian 后当天仍然有效，并在下一个学习日刷新时自动清空。',
+        en: 'Regular cards (father cards) can be downgraded to reading cards and promoted back losslessly: highlights ⇄ cloze holes, original type and groups restored, FSRS reset for each standard.',
+        zh: '一般卡（父卡）与阅读卡可无损升降级：高亮 ↔ 挖空互转，还原原类型与分组，升降级都重置 FSRS 按新标准重新开始。',
     },
     {
-        en: 'Revealing a long multi-group cloze card now scrolls to the asked group\'s answer and keeps it centred or in view instead of jumping back to the top.',
-        zh: '长的多组挖空卡点击显示答案后，会自动定位当前组答案到视野中央或保持可见，不再跳回卡片顶部。',
+        en: 'Mind-map child cards added; all four child types are available for every parent type. Creation entries now cover selection/file menus, commands and JSON import.',
+        zh: '子卡菜单补齐「思维导图子卡」，四种子卡对四种父卡全开放；新建阅读卡入口覆盖选中/文件菜单、命令与 JSON 导入。',
     },
     {
-        en: 'Revealing an image occlusion card now brings the asked mask group into view after the image and saved zoom are ready, without moving when the whole picture is already visible.',
-        zh: '图片蒙版卡点击显示答案后，会在图片和已保存缩放就绪后定位当前组蒙版到视野中央或保持可见；整图已可见时不滚动。',
+        en: 'FakeLink virtual links in rendered cards now copy as plain text instead of long app:// links; real internal and external links keep their link format.',
+        zh: '复习卡片等处的 fakelink 虚拟链接复制时只留显示文字，不再带出长长的 app:// 链接；真实内部/外部链接仍按链接复制。',
     },
 ];
 

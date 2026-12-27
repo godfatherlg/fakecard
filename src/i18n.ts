@@ -30,6 +30,16 @@ const EN = {
     'creation.hardStreak.desc': 'Hard adds 1 point, Again adds the score below; once the current failing run reaches this score, review offers to build a simpler card from it. A Good or Easy ends the run.',
     'creation.againScore.name': 'Score an Again adds',
     'creation.againScore.desc': 'Points an Again rating adds to the failing score (Hard always adds 1). 0 keeps Again in the run without adding points.',
+    'creation.readingScore.name': 'Reading score to promote',
+    'creation.readingScore.desc': 'Reading cards earn 1 point for "Finished reading" and 1.5 for "Very familiar"; "Not yet" resets the streak. At this score, review offers a button to promote the reading card back to a regular card.',
+    'reading.type.qa': 'Q&A',
+    'reading.type.cloze': 'Cloze',
+    'reading.type.image': 'Image',
+    'reading.type.map': 'Mind map',
+    'reading.target.cloze': 'Cloze card (from highlights)',
+    'reading.target.qa': 'Q&A card',
+    'reading.target.map': 'Mind-map card',
+    'reading.target.image': 'Image occlusion card',
 
     'review.heading': 'Review screen',
     'pace.heading': 'Daily pace',
@@ -226,6 +236,16 @@ const ZH: Record<UiTextKey, string> = {
     'creation.hardStreak.desc': 'Hard 记 1 分，Again 记下面设置的分数；最近这一轮失败累计达到此分数时，复习时会给出一张更简单卡片的建卡入口。任意 Good 或 Easy 都会结束这一轮。',
     'creation.againScore.name': 'Again 记几分',
     'creation.againScore.desc': 'Again 在失败分里折算的分数（Hard 固定记 1 分）。设为 0 时 Again 仍算在失败连续中，但不加分。',
+    'creation.readingScore.name': '阅读卡升格积分',
+    'creation.readingScore.desc': '阅读卡「读完了」记 1 分、「很熟」记 1.5 分，「不熟」清零连续记录。积分达标后，复习界面会出现升格为一般卡的按钮。',
+    'reading.type.qa': '问答',
+    'reading.type.cloze': '填空',
+    'reading.type.image': '图片',
+    'reading.type.map': '导图',
+    'reading.target.cloze': '填空卡（高亮转挖空）',
+    'reading.target.qa': '问答卡',
+    'reading.target.map': '思维导图卡',
+    'reading.target.image': '图片挖空卡',
 
     'review.heading': '复习界面',
     'pace.heading': '每日节奏',
@@ -580,6 +600,7 @@ const UI_ZH: Record<string, string> = {
     'Q&A child card': '问答子卡',
     'Cloze child card': '填空子卡',
     'Image occlusion child card': '图片挖空子卡',
+    'Mind map child card': '思维导图子卡',
     'Child card created - parent paused.': '子卡已创建 - 原卡已暂停。',
     'Nothing to undo.': '没有可撤销的操作。',
     'Rating undone.': '已撤销评分。',
@@ -1145,6 +1166,47 @@ const UI_ZH: Record<string, string> = {
         '请先把图片复制到剪贴板，或在笔记中右键点击图片。',
     'fakecard: missing "data" parameter.': 'fakecard：缺少 "data" 参数。',
     'fakecard: the data is not valid card JSON.': 'fakecard：数据不是有效的卡片 JSON。',
+
+    // Reading card (mother card) workflow.
+    'Downgrade to reading card': '降级为阅读卡',
+    'Promote to regular card': '升格为一般卡',
+    'Create a reading card': '新建阅读卡',
+    'New reading card from selection': '从选中文本新建阅读卡',
+    'Generate a reading card from this note': '从当前笔记生成阅读卡',
+    'fakecard: new reading card from selection': 'fakecard：从选中文本新建阅读卡',
+    'fakecard: new reading card from file': 'fakecard：从文件新建阅读卡',
+    'Reading text': '阅读正文',
+    'Reading card': '阅读卡',
+    '✎ Edit reading text': '✎ 编辑阅读正文',
+    'Read on schedule without answering or flipping; mark key points with ==highlights==.':
+        '按 FSRS 间隔定时阅读，无需作答或翻面；用 ==高亮== 标出重点。',
+    'Highlights replace cloze holes and the answer side disappears. FSRS scheduling and review history stay intact.':
+        '挖空会变成高亮、答案面消失；FSRS 排程与复习历史完整保留。',
+    'Highlights become cloze holes. Choose the type to promote to, edit the text, then save.':
+        '高亮会变成挖空。选择要升格成的卡片类型，编辑文本后保存。',
+    'Write or paste text and mark the key points with ==highlights==. Read it on schedule without answering or flipping.':
+        '写入或粘贴文本，用 ==高亮== 标出重点。按 FSRS 间隔定时阅读，无需作答或翻面。',
+    'The picture becomes a plain image reading card; its masks stay on the card and can be restored when promoted.':
+        '图片会变成纯图片阅读卡；蒙版仍留在卡片上，升格时可还原。',
+    'Group cards': '分组卡片',
+    'Merge all group cards into one reading card': '连同同组其余卡一起降级为一张阅读卡',
+    'Downgrade only this card': '只降级当前这张',
+    'Restore original type ({type})': '还原为原类型（{type}）',
+    'Promoted to a {type} card.': '已升格为{type}卡。',
+    'Downgraded to a reading card.': '已降级为阅读卡。',
+    'Reading card saved.': '阅读卡已保存。',
+    'Not yet': '不熟',
+    'Finished reading': '读完了',
+    'Very familiar': '很熟',
+    'Reading': '阅读',
+    'Reading {elapsed} / suggested {budget}': '阅读 {elapsed} / 建议 {budget}',
+    'Suggested reading time {budget}: {passes} passes of text length. A quiet hint only - never scored.':
+        '建议阅读时长 {budget}：按字数推算 × {passes} 遍。只做提示，不计分、不罚分。',
+    'Reading score {score} / {target}': '阅读积分 {score} / {target}',
+    'Promote this reading card to a regular card once the reading score reaches {target}.':
+        '阅读积分达到 {target} 后，可把这张阅读卡升格为一般卡；读完了记 1 分，很熟记 1.5 分，不熟清零。',
+    'Downgrade this card to a reading card (mother card)': '降级为阅读卡（母卡）',
+    'Promote this reading card to a regular card': '升格为一般卡（父卡）',
 };
 
 /** Translate a UI label written in English in the source. */

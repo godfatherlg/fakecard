@@ -89,7 +89,11 @@ export function cardForClipboard(card: CardRecord, mode: CopyMode): string {
         answer,
         '',
         `【${tt('Card type')}】`,
-        card.type === 'qa' ? tt('Q&A') : tt('Cloze'),
+        card.type === 'read'
+            ? tt('Reading card')
+            : card.type === 'qa'
+                ? tt('Q&A')
+                : tt('Cloze'),
         '',
         `【${tt('Deck')}】`,
         deckDisplayName(card.deck ?? 'default'),

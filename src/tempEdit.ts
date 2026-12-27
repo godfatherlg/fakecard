@@ -293,7 +293,9 @@ export class TempEditor {
                             ? tt('Mind map')
                             : session.field === 'qa'
                                 ? tt('Q&A')
-                                : session.field === 'front' ? tt('Question') : tt('Answer'),
+                                : session.field === 'front'
+                                    ? (session.card.type === 'read' ? tt('Reading text') : tt('Question'))
+                                    : tt('Answer'),
         });
 
         this.addMetaTools(bar, session);

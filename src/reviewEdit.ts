@@ -5,6 +5,7 @@ import { ClozePanelModal } from './clozePanel';
 import { ImagePanelModal } from './imagePanel';
 import { MapPanelModal } from './mapPanel';
 import { QaPanelModal } from './qaPanel';
+import { ReadTransitionModal } from './readCardFlow';
 import type FakeCardPlugin from '../main';
 
 /**
@@ -29,6 +30,10 @@ export async function openCardEditor(
         onClosed?.();
     };
 
+    if (card.type === 'read') {
+        await plugin.tempEdit.open(card, 'front', undefined, undefined, finish);
+        return;
+    }
     if (card.type === 'qa' || card.type === 'cloze') {
         const field = card.type === 'cloze' ? 'clozeText' : 'qa';
         await plugin.tempEdit.open(card, field, undefined, () => {
@@ -131,6 +136,16 @@ export async function openCardPanel(
             undefined,
             refresh,
         ), onClosed);
+        return;
+    }
+    if (card.type === 'read') {
+        openPanel(new ReadTransitionModal({
+            app,
+            plugin,
+            mode: 'promote',
+            card,
+            onSaved: refresh,
+        }), onClosed);
         return;
     }
     openPanel(new QaPanelModal(

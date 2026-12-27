@@ -4,7 +4,7 @@ import type { CardRecord } from './card';
 import { clozeGroups, renderClozeHtml } from './cloze';
 import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
 import { attachIndentFolds } from './indentFolds';
-import { bindInternalLinks } from './internalLinks';
+import { bindInternalLinks, stripVirtualLinkHrefs } from './internalLinks';
 import { renderMindmap, type MapViewState } from './mapView';
 import { findQuestionNode, outlineGroups, parseOutline } from './outline';
 import type FakeCardPlugin from '../main';
@@ -165,6 +165,7 @@ export class ReviewCardRenderer {
             this.component,
         ).then(() => {
             decorateObsidianLists(el);
+            stripVirtualLinkHrefs(el);
             bindInternalLinks(this.app, el, card.source.path);
             attachIndentFolds(el, { key: `${card.id}:${revealed ? 'back' : 'front'}` });
             // A cloze or Q&A card can carry pictures too; they zoom the same
@@ -193,6 +194,7 @@ export class ReviewCardRenderer {
             this.component,
         ).then(() => {
             decorateObsidianLists(el);
+            stripVirtualLinkHrefs(el);
             bindInternalLinks(this.app, el, card.source.path);
             attachIndentFolds(el, { key: foldKey });
         });

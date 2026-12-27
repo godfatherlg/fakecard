@@ -1,7 +1,8 @@
 import type { Card as FsrsCard } from 'ts-fsrs';
 import type { MapViewState } from './mapView';
+import type { ReadingSnapshot } from './readCard';
 
-export type CardType = 'qa' | 'cloze' | 'image' | 'map';
+export type CardType = 'qa' | 'cloze' | 'image' | 'map' | 'read';
 
 /** Where a card came from. The note is only a reference - card content is a
  *  copy and never writes back unless the user opts in. */
@@ -126,6 +127,12 @@ export interface CardRecord {
     mapView?: MapViewState;
     /** Image + mask groups for type 'image'. */
     image?: CardImage;
+    /**
+     * Type-specific snapshot saved when a regular card is downgraded to a
+     * reading card ('read'), so promotion can restore its original shape.
+     * For a picture downgrade the `image` field stays on the card as well.
+     */
+    readOrigin?: ReadingSnapshot;
     source: CardSource;
     tags: string[];
     created: string;

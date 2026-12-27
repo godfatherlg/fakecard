@@ -1,35 +1,41 @@
-# 1.0.114
+# 1.0.115
 
 ## 中文
 
-本次更新改进列表折叠、每日额度持久化以及多组挖空/图片蒙版的答案定位：
+本次更新新增「阅读卡（母卡）」以及一般卡（父卡）⇄ 阅读卡的无损升降级，同时补齐导图子卡、新建入口与虚拟链接复制清洗：
 
-- **列表折叠**：只有列表项首行会触发折叠，点击下方缩进内容、续行空白或嵌套内容不会再误折叠到外层标题；
-- **列表缩进线**：有序和无序列表项都会在首行之后绘制连续缩进线，覆盖普通续行与嵌套列表；折叠时缩进线隐藏，展开后恢复，并移除重叠的原生嵌套列表缩进线；
-- **每日额度保存**：完成页「加新卡」「加复习」的临时额度按学习日保存，重载插件或重启 Obsidian 后当天仍然有效；进入下一个学习日或修改每日刷新时间后自动清空，提示文案相应改为「今天」；
-- **挖空答案定位**：长的多组挖空卡点击显示答案后，会自动定位当前组答案到视野中央或保持可见（同一组有多处时选正面视野中最近的一处），不再跳回卡片顶部；
-- **图片蒙版答案定位**：图片蒙版卡点击显示答案后，等图片加载和保存的缩放就绪，会把当前组蒙版定位到视野中央或保持可见（支持水平和垂直滚动）；整图已可见时不滚动。
+- **阅读卡（母卡）**：新增 `read` 类型，打开直接看全文、无答案面、不翻面，按 FSRS 间隔定期阅读；底部三档「不熟（Hard）/ 读完了（Good）/ 很熟（Easy）」，读完了记 1 分、很熟记 1.5 分、不熟清零积分，累计满 3 分（可在设置中调整）后升格按钮常亮提示；
+- **阅读计时胶囊**：只显示「已读 / 建议阅读时长」（按字数 × 设置的复述遍数推算），不计分、不罚分、不触发超时警告；阅读卡不参与建子卡失败分与慢答罚分；
+- **降级为阅读卡**：问答、填空、导图、图片四类一般卡都能在复习界面或浏览预览降级；挖空/答案转 `==高亮==`，图片卡转为纯图片阅读卡（蒙版保留在卡上）；多组填空卡默认连同同组其余卡合并为一张阅读卡（先写备份）；升降级两个方向都重置 FSRS，换标准即重新开始，不留旧排程；
+- **升格为一般卡**：默认还原成降级前的原类型（含 c1/c2 分组、`::提示`、同组兄弟卡及各自内容），也可选「按高亮生成填空卡」等类型；高亮未改动则无损还原，改过则按新高亮重编组；转换后打开编辑面板，保存才生效；
+- **导图子卡**：子卡菜单补齐「思维导图子卡」，四种子卡（问答/填空/图片/导图）对四种父卡全开放，导图大纲预填后由你编辑并生成新导图卡；
+- **入口铺齐**：选中文本右键、文件右键、命令面板（从选中文本/从整篇笔记）、`obsidian://fakecard` 与剪贴板 JSON 导入均支持阅读卡；新增「编辑阅读正文」标题；
+- **图标与关联功能**：升格用 `graduation-cap`、降级用 `book-open`、查看来源保持 `arrow-up-right`；补齐 CSV 导出、评分复制类型文案、来源定位、浏览预览升降级按钮；阅读卡隐藏路径点/鉴别点入口；
+- **虚拟链接复制清洗**：复习卡片、答案侧笔记、浏览预览和卡片预览里的 fakelink 虚拟链接不再把 `href` 序列化进剪贴板，复制后只留显示文字；真实内部/外部链接保持链接格式，点击虚拟链接仍可正常打开笔记。
 
 **请测试**
 
-1. 在长列表卡片或复习页点击列表项首行应正常折叠/展开，点击下方缩进内容不应再折叠；确认无序和有序列表的缩进线从首行之后连续显示。
-2. 完成复习后点「加新卡」或「加复习」，重载插件或重启 Obsidian，确认当天的额外额度仍然生效；改变每日刷新时间后旧额度应清空。
-3. 在长文本多组挖空卡中滚动到某一组挖空后点击显示答案，确认视图定位到该组答案并居中或保持可见。
-4. 在放大或较高的图片蒙版卡中滚动到某个蒙版后点击显示答案，确认当前组蒙版居中或仍在视野内；未放大整图可见时不应无谓跳动。
+1. 新建阅读卡或从一般卡降级为阅读卡，确认打开直接看全文、三档评分与建议阅读时长胶囊正常；「不熟」会清零积分，连续读完/很熟满 3 分后出现常亮升格按钮。
+2. 将阅读卡升格回一般卡，确认默认还原原类型、分组与提示保留，FSRS 重新开始；也可选「按高亮生成填空卡」继续编辑。
+3. 从导图父卡建「思维导图子卡」，确认大纲预填、保存后生成新导图卡并暂停父卡。
+4. 在复习界面选中文本复制，确认 fakelink 虚拟链接只复制文字，真实链接仍为链接，点击虚拟链接照常跳转。
 
 ## English
 
-This update improves list folding, daily allowance persistence, and answer positioning for multi-group cloze and image occlusion cards:
+This update adds the **Reading card (mother card)** and lossless promotion/downgrade between regular cards (father cards) and reading cards, alongside mind-map child cards, complete creation entry points, and virtual-link copy cleanup:
 
-- **List folding**: only a list item's first line toggles its fold. Clicking indented content, blank area beside continuation lines, or nested content below no longer collapses the outer item;
-- **List indentation guides**: ordered and unordered list items now draw one continuous guide from the first line of their body through nested lists. The guide hides while collapsed and returns when expanded; overlapping native nested-list guides are removed;
-- **Daily allowance persistence**: temporary boosts from "Add new cards" and "Add reviews" on the finish page are saved for the current study day. They survive a plugin reload or Obsidian restart and expire at the next study-day rollover or when the daily rollover hour changes; wording now says "today";
-- **Cloze answer positioning**: revealing a long multi-group cloze card now brings the asked group's answer into the centre of the view or keeps it visible (when a group occurs several times, it picks the occurrence closest to the front view), instead of jumping back to the top of the card;
-- **Image occlusion answer positioning**: revealing an image occlusion card waits for the image and saved zoom to be ready, then brings the asked mask group into the centre of the view or keeps it visible with both horizontal and vertical scrolling; nothing scrolls when the whole picture is already visible.
+- **Reading card (mother card)**: a new `read` type that shows the full text immediately with no answer side or flip, scheduled by FSRS. Three reading statuses — "Not yet" (Hard), "Finished reading" (Good, 1 point), "Very familiar" (Easy, 1.5 points) — with Hard clearing the accumulated score; once the score reaches 3 (configurable), the promote button stays visible;
+- **Reading timer capsule**: shows "elapsed / suggested reading time" (estimated from text length × configured passes) as a quiet hint only — never scored, never penalised, no overtime warnings. Reading cards are excluded from slow-answer scoring and child-card failure scores;
+- **Downgrade to reading card**: Q&A, cloze, mind-map and image occlusion cards can all be downgraded from review or Browse. Holes and answers become `==highlights==`; image cards become plain image reading cards with masks kept on the record; multi-group cloze cards merge their sibling group cards into one reading card (backed up first). Both downgrade and promotion reset FSRS so each standard starts fresh;
+- **Promote to regular card**: defaults to restoring the original type (including c1/c2 groups, `::hint`, and sibling group cards), or choose "Cloze card (from highlights)" and other types. Unchanged highlights restore losslessly; edited highlights are regrouped from the new text. Conversion opens an editor and only takes effect on save;
+- **Mind-map child card**: the child-card menu now offers all four child types for every parent type; choosing a mind-map child seeds the full outline in the map panel and creates a new map card linked to the parent;
+- **Complete creation entries**: selected-text and file context menus, commands (from selection / from whole note), and `obsidian://fakecard` / clipboard JSON import all support reading cards; the scratch editor title shows "Reading text";
+- **Icons and related features**: `graduation-cap` for promotion, `book-open` for downgrade, `arrow-up-right` kept for source navigation; CSV export, grading-copy type labels, source locating and Browse promote/downgrade buttons all updated; reading cards hide the answer-side study-notes button;
+- **Virtual-link copy cleanup**: FakeLink virtual links in review cards, answer-side notes, Browse previews and card previews no longer serialise their `href` into the clipboard — copying yields just the displayed text. Real internal and external links keep their link format, and clicking a virtual link still opens its note.
 
 **Please test**
 
-1. In a long list card or in review, clicking a list item's first line should fold/expand normally, and clicking indented content below should not collapse it; unordered and ordered lists should show continuous indentation guides from the first body line onward.
-2. After finishing a review, click "Add new cards" or "Add reviews", reload the plugin or restart Obsidian, and confirm the extra allowance for today is still active; changing the daily rollover hour should clear the old allowance.
-3. In a long multi-group cloze card, scroll to one cloze group and click Show answer; confirm the view lands on that group's answer and keeps it centred or visible.
-4. In a zoomed or tall image occlusion card, scroll to a mask and click Show answer; confirm the asked mask group is centred or still visible, and that nothing scrolls when the unzoomed picture already fits.
+1. Create a reading card or downgrade a regular card to one; confirm the full text shows immediately with the three statuses and suggested reading time. "Not yet" clears the score; after enough "Finished reading" / "Very familiar" ratings (3 points), the promote button stays visible.
+2. Promote a reading card back to a regular card; confirm the original type, groups and hints are restored while FSRS starts fresh. Also try "Cloze card (from highlights)" and edit before saving.
+3. Build a mind-map child card from a mind-map parent; confirm the outline is prefilled, saving creates a new map card and pauses the parent.
+4. Select and copy text in review; confirm FakeLink virtual links copy as plain text, real links stay as links, and clicking a virtual link still navigates.

@@ -14,6 +14,7 @@ import {
     type ClozeRevealFocus,
 } from './revealFocus';
 import { applyLearningStep, parseSteps } from './learningSteps';
+import { openReadTransition, ReadCardFlow } from './readCardFlow';
 import type { Card as FsrsCard, Grade } from 'ts-fsrs';
 import type { CardRecord } from './card';
 
@@ -136,6 +137,9 @@ export class ReviewView extends ItemView {
     private audioRecorder: AudioRecorderHandle | null = null;
     /** Players on the answer side; they report actual listening time. */
     private audioStrip: AudioStripHandle | null = null;
+    /** Cached reading score for the current reading card's promote button. */
+    private readingScoreCache: { cardId: string; score: number } | null = null;
+    private readonly readFlow: ReadCardFlow;
 
     constructor(leaf: WorkspaceLeaf, private plugin: FakeCardPlugin) {
         super(leaf);
@@ -161,6 +165,7 @@ export class ReviewView extends ItemView {
             },
         });
         this.hover = new HoverPreview(this.app);
+        this.readFlow = new ReadCardFlow(plugin);
     }
 
     getViewType(): string {
@@ -359,6 +364,26 @@ export class ReviewView extends ItemView {
         });
     }
 
+    private loadReadingScore(card: CardRecord): void {
+        if (card.type !== 'read') return;
+        if (this.readingScoreCache?.cardId === card.id) return;
+        this.readingScoreCache = { cardId: card.id, score: 0 };
+        void this.readFlow.score(card.id).then((score) => {
+            if (this.cards[this.index]?.id !== card.id) return;
+            this.readingScoreCache = { cardId: card.id, score };
+            const label = this.contentEl.querySelector<HTMLElement>('.fakecard-reading-score');
+            if (label) {
+                label.setText(ttf('Reading score {score} / {target}', {
+                    score: String(score),
+                    target: String(this.plugin.settings.readPromoteScore),
+                }));
+            }
+            const promote = this.contentEl.querySelector<HTMLElement>('.fakecard-reading-promote');
+            promote?.toggleClass('is-ready', score >= this.plugin.settings.readPromoteScore);
+            promote?.toggleClass('is-hidden', score < this.plugin.settings.readPromoteScore);
+        }).catch(() => undefined);
+    }
+
     private render(): void {
         const container = this.contentEl;
         this.cancelPendingDefer();
@@ -371,7 +396,11 @@ export class ReviewView extends ItemView {
         this.audioRecorder = null;
         // A card that is not revealed yet has no memory clock: the number
         // belongs to the pair (this card, this answer), not to the view.
-        this.clocks.onRender(this.revealed);
+        // Reading cards always show their full text and use the quiet reading
+        // clock from the moment they appear.
+        const current = this.cards[this.index];
+        const isReading = current?.type === 'read';
+        this.clocks.onRender(this.revealed || isReading, isReading);
         this.donePage.cancelFlash();
         // The body element is rebuilt below; any tracked link is now detached.
         this.hover.reset();
@@ -410,6 +439,10 @@ export class ReviewView extends ItemView {
 
         const card = this.cards[this.index];
         this.loadMixedCount(card);
+        if (isReading) {
+            this.clocks.ensureReadingClock(card);
+            this.loadReadingScore(card);
+        }
 
         // Toolbar: deck and progress on the left, small icon actions on the
         // right. Anything that is not about answering the card is an icon with
@@ -567,7 +600,28 @@ export class ReviewView extends ItemView {
                 });
             });
         }
-        if (this.revealed) {
+        if (card.type === 'read') {
+            iconButton('graduation-cap', tt('Promote this reading card to a regular card'), () => {
+                openReadTransition({
+                    plugin: this.plugin,
+                    mode: 'promote',
+                    card,
+                    onSaved: () => { void this.reload(); },
+                });
+            });
+        } else if (!card.childOf && !this.consolidation) {
+            iconButton('book-open', tt('Downgrade this card to a reading card (mother card)'), () => {
+                this.clocks.beginEditing();
+                openReadTransition({
+                    plugin: this.plugin,
+                    mode: 'downgrade',
+                    card,
+                    onSaved: () => { void this.reload(); },
+                    onClose: () => { this.clocks.endEditing(); },
+                });
+            });
+        }
+        if (this.revealed && card.type !== 'read') {
             iconButton('notebook-pen', tt('Edit recall path and differentiation notes'), () => {
                 this.clocks.beginEditing();
                 void this.plugin.tempEdit.open(
@@ -677,6 +731,52 @@ export class ReviewView extends ItemView {
         // A map brings its own scrolling: the body must not scroll under it.
         if (card.type === 'map') body.addClass('is-map');
         this.hover.attach(body, card);
+
+        if (card.type === 'read') {
+            // Reading card (mother card): the whole text is on screen from the
+            // start, highlights included; there is no answer side or flip.
+            const readEl = body.createDiv({ cls: 'fakecard-review-front fakecard-review-reading' });
+            void this.cardRenderer.render(readEl, card, false);
+            const footer = container.createDiv({ cls: 'fakecard-review-footer fakecard-reading-footer' });
+            const score = this.readingScoreCache?.cardId === card.id ? this.readingScoreCache.score : 0;
+            const target = this.plugin.settings.readPromoteScore;
+            const progress = footer.createSpan({ cls: 'fakecard-reading-score' });
+            progress.setText(ttf('Reading score {score} / {target}', {
+                score: String(score),
+                target: String(target),
+            }));
+            setFakecardTooltip(progress, ttf(
+                'Promote this reading card to a regular card once the reading score reaches {target}.',
+                { target: String(target) },
+            ));
+            const ratings = footer.createDiv({ cls: 'fakecard-review-ratings' });
+            const keys = this.ratingKeys();
+            const options: Array<[Rating, string, string, string]> = [
+                [Rating.Hard, tt('Not yet'), 'fakecard-hard', keys.hard],
+                [Rating.Good, tt('Finished reading'), 'fakecard-good', keys.good],
+                [Rating.Easy, tt('Very familiar'), 'fakecard-easy', keys.easy],
+            ];
+            for (const [rating, label, cls, key] of options) {
+                const button = ratings.createEl('button', { cls: `fakecard-rate ${cls}` });
+                button.createSpan({ cls: 'fakecard-rate-label', text: label });
+                const hint = keyLabel(key);
+                if (hint) button.createSpan({ cls: 'fakecard-rate-key', text: tt(hint) });
+                button.addEventListener('click', () => { void this.rate(rating); });
+            }
+            const ready = score >= target;
+            footer.createEl('button', {
+                cls: `fakecard-reading-promote${ready ? ' is-ready' : ' is-hidden'}`,
+                text: tt('Promote to regular card'),
+            }).addEventListener('click', () => {
+                openReadTransition({
+                    plugin: this.plugin,
+                    mode: 'promote',
+                    card,
+                    onSaved: () => { void this.reload(); },
+                });
+            });
+            return;
+        }
 
         if (!this.revealed) {
             // Front. Q&A and cloze fronts share the same left-aligned text
@@ -848,6 +948,7 @@ export class ReviewView extends ItemView {
         this.mixedMarked = false;
         this.mixedCount = null;
         this.mixedCountCardId = '';
+        this.readingScoreCache = null;
         this.cardShownAt = Date.now();
     }
 
@@ -1019,6 +1120,7 @@ export class ReviewView extends ItemView {
             return;
         }
         const checkChildOffer = rating <= Rating.Hard
+            && card.type !== 'read'
             && !card.childOf
             && !this.consolidation
             && !this.ahead
@@ -1093,7 +1195,7 @@ export class ReviewView extends ItemView {
         // is usually distraction, not a missing memory, and must not keep the
         // failing run alive. One step past the budget is worth
         // `answerTimeSlowPoints` Hard points (0.5 by default).
-        const slowPoints = rating <= Rating.Hard ? this.clocks.score() : 0;
+        const slowPoints = card.type === 'read' ? 0 : (rating <= Rating.Hard ? this.clocks.score() : 0);
         await this.plugin.reviews.append({
             cardId: card.id,
             deck: card.deck,
@@ -1300,6 +1402,28 @@ export class ReviewView extends ItemView {
         }
 
         if (!this.revealed) {
+            // Reading cards have no answer side: Space confirms "Finished
+            // reading" and the three status keys rate directly.
+            if (this.cards[this.index]?.type === 'read') {
+                if (isRevealKey) {
+                    event.preventDefault();
+                    void this.rate(Rating.Good);
+                    return;
+                }
+                const readKeys = this.ratingKeys();
+                const bindings: Array<[Rating, string]> = [
+                    [Rating.Hard, readKeys.hard],
+                    [Rating.Good, readKeys.good],
+                    [Rating.Easy, readKeys.easy],
+                ];
+                for (const [rating, key] of bindings) {
+                    if (!matchesKey(event, key)) continue;
+                    event.preventDefault();
+                    void this.rate(rating);
+                    return;
+                }
+                return;
+            }
             // Space reveals the answer first; the rating keys stay quiet until
             // the answer is on screen.
             if (isRevealKey) {
@@ -1338,6 +1462,7 @@ export class ReviewView extends ItemView {
             if (handled) return;
         }
         if (this.cards.length === 0 || this.index >= this.cards.length || this.revealed || this.loading) return;
+        if (this.cards[this.index]?.type === 'read') return;
         if (activeDocument.querySelector('.modal-container')) return;
         const target = event.target as HTMLElement | null;
         if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;

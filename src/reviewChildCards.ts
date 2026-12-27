@@ -6,6 +6,7 @@ import { ChildCardPromptModal } from './childPrompt';
 import { childFailingScore, effectiveChildScoreReset, isGraduatable } from './childStreak';
 import { clozeGroups } from './cloze';
 import { ImagePanelModal } from './imagePanel';
+import { MapPanelModal } from './mapPanel';
 import { joinQa, splitQa } from './qaDoc';
 import { MAX_SLOW_STEPS_PER_REVIEW, slowPointsPerStep } from './reviewClock';
 import { tt, ttf } from './i18n';
@@ -238,7 +239,7 @@ export class ReviewChildCards {
                 if (!panelOpened) finish(false);
             }, 50);
         });
-        const choose = (type: 'qa' | 'cloze' | 'image') => (): void => {
+        const choose = (type: 'qa' | 'cloze' | 'image' | 'map') => (): void => {
             panelOpened = true;
             this.openPanel(parent, type, finish);
         };
@@ -256,6 +257,10 @@ export class ReviewChildCards {
             .setTitle(tt('Image occlusion child card'))
             .setIcon('image')
             .onClick(choose('image')));
+        menu.addItem((item) => item
+            .setTitle(tt('Mind map child card'))
+            .setIcon('git-fork')
+            .onClick(choose('map')));
         if (resetButton) {
             menu.addSeparator();
             menu.addItem((item) => item
@@ -299,7 +304,7 @@ export class ReviewChildCards {
      */
     private openPanel(
         parent: CardRecord,
-        type: 'qa' | 'cloze' | 'image',
+        type: 'qa' | 'cloze' | 'image' | 'map',
         onFinished?: (created: boolean) => void,
     ): void {
         let saved = false;
@@ -330,6 +335,34 @@ export class ReviewChildCards {
             ), () => {
                 // ImagePanelModal closes just before onSaved runs; give the
                 // save callback one tick to mark this close as a save.
+                window.setTimeout(() => {
+                    if (!saved) finish(false);
+                }, 0);
+            });
+            return;
+        }
+
+        if (type === 'map') {
+            // A map parent seeds its whole outline; other parent types seed
+            // their readable text. The user edits the outline and saves to
+            // create a new map linked through childOf.
+            const seed = parent.type === 'map' && parent.mapText
+                ? parent.mapText
+                : joinQa(parent.front, parent.back);
+            this.openBusyModal(new MapPanelModal(
+                this.app,
+                this.plugin,
+                parent.source.path,
+                undefined,
+                seed,
+                () => {
+                    saved = true;
+                    void this.attach(parent).then((created) => finish(created));
+                },
+                parent.deck,
+                [...(parent.tags ?? [])],
+                parent.id,
+            ), () => {
                 window.setTimeout(() => {
                     if (!saved) finish(false);
                 }, 0);

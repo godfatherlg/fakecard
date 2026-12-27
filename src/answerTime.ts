@@ -297,6 +297,7 @@ export function imageAnswerCharacters(
 
 /** The text the user has to read back: the back side, or the hidden holes. */
 function answerText(card: CardRecord): string {
+    if (card.type === 'read') return card.front ?? '';
     // A map card is a cloze card wearing a tree: its holes are the same
     // `{{cN::...}}` markers, so it is measured the same way - the words this
     // card hides, not the outline around them.

@@ -40,6 +40,8 @@ export class MapPanelModal extends Modal {
         private onSaved?: () => void,
         private initialDeck?: string,
         private initialTags?: string[],
+        /** When set, the new map cards are child stand-ins of this card. */
+        private childOf?: string,
     ) {
         super(app);
         this.text = (card?.mapText ?? initialText) || '';
@@ -608,6 +610,7 @@ export class MapPanelModal extends Modal {
             for (const card of cards) {
                 card.mapGroupId = groupId;
                 card.tags = tags;
+                if (this.childOf) card.childOf = this.childOf;
                 if (await this.plugin.store.save(card)) saved++;
             }
             if (saved === 0) return;

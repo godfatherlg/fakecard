@@ -124,7 +124,7 @@ export class CardReadOnlyModal extends Modal {
             });
         }
         footer.createDiv({ cls: 'fakecard-card-viewer-spacer' });
-        if (!this.revealed) {
+        if (!this.revealed && card.type !== 'read') {
             footer.createEl('button', {
                 cls: 'fakecard-card-viewer-show',
                 text: tt('Show answer'),
