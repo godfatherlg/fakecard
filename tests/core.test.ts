@@ -15,7 +15,7 @@ import {
     wrapSelection,
 } from '../src/cloze';
 import { findQuestionNode, outlineGroups, parseOutline, splitNodeText } from '../src/outline';
-import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, selectionToGroupedClozeText } from '../src/rules';
+import { extractClozeLists, extractClozeScopeDrafts, extractClozeScopeRanges, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, extractMarkedHeadings, markedHeadingRanges, selectionToGroupedClozeText } from '../src/rules';
 import { preserveLineIndent } from '../src/reviewRender';
 import { answerTimeBreakdown, imageAnswerCharacters, imageGroupCharacters } from '../src/answerTime';
 import { childFailingScore, childScore, effectiveChildScoreReset, hardStreakScore, hasHardStreak } from '../src/childStreak';
@@ -488,6 +488,22 @@ describe('cloze', () => {
             '## 麻黄汤 *\n组成：==麻黄==、==桂枝==\n### 用法\n水煎服',
             '## 桂枝汤 *\n组成：==桂枝==',
         ]);
+    });
+
+    it('keeps highlights inside marked-heading Q&A sections out of cloze extraction', () => {
+        const note = [
+            '## 麻黄汤 *',
+            '组成：==麻黄==、==桂枝==',
+            '### 用法',
+            '水煎服',
+            '## 其他',
+            '- 适用：==外感风寒==',
+        ].join('\n');
+        const ranges = markedHeadingRanges(note, '*');
+        expect(ranges).toEqual([{ from: 0, to: 3 }]);
+        expect(extractMarkedHeadings(note, '*').map((d) => d.front)).toEqual(['麻黄汤']);
+        expect(extractClozeLists(note, undefined, 'items', ranges).map((d) => d.clozeText))
+            .toEqual(['- 适用：{{c1::外感风寒}}']);
     });
 });
 

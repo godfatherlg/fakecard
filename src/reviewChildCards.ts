@@ -348,7 +348,9 @@ export class ReviewChildCards {
             // create a new map linked through childOf.
             const seed = parent.type === 'map' && parent.mapText
                 ? parent.mapText
-                : joinQa(parent.front, parent.back);
+                : parent.type === 'read'
+                    ? parent.front
+                    : joinQa(parent.front, parent.back);
             this.openBusyModal(new MapPanelModal(
                 this.app,
                 this.plugin,
@@ -385,8 +387,12 @@ export class ReviewChildCards {
             childOf: parent.id,
         };
         const seed = type === 'cloze'
-            ? (parent.type === 'cloze' && parent.clozeText ? parent.clozeText : parent.back)
-            : joinQa(parent.front, parent.back);
+            ? (parent.type === 'cloze' && parent.clozeText
+                ? parent.clozeText
+                : parent.type === 'read' ? parent.front : parent.back)
+            : parent.type === 'read'
+                ? parent.front
+                : joinQa(parent.front, parent.back);
         const draft = type === 'cloze'
             ? { ...base, clozeText: seed, front: '', back: seed } as CardRecord
             : base;

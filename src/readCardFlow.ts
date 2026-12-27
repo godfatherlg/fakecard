@@ -24,7 +24,11 @@ import {
     type ReadOrigin,
     type ReadOriginType,
 } from './readCard';
-import { autoSizeTextarea, bindAutoSize } from './ui';
+import { renderAudioEditor, type AudioEditorHandle } from './audio';
+import { openDeckManagerModal } from './deckPrompt';
+import { deckDisplayName } from './decks';
+import { renderCardStudyTools } from './studyNotesEditor';
+import { autoSizeTextarea, bindAutoSize, parseTags } from './ui';
 
 export type PromoteTarget = ReadOriginType;
 
@@ -274,6 +278,9 @@ export class ReadTransitionModal extends Modal {
     private textarea!: HTMLTextAreaElement;
     private targetSelect: HTMLSelectElement | null = null;
     private groupSelect: HTMLSelectElement | null = null;
+    private deckEl!: HTMLSelectElement;
+    private tagsEl!: HTMLInputElement;
+    private audio?: AudioEditorHandle;
     private readonly mode: ReadTransitionMode;
     private readonly card?: CardRecord;
     private readonly onSaved?: (card: CardRecord | null) => void;
@@ -287,6 +294,7 @@ export class ReadTransitionModal extends Modal {
     }
 
     onClose(): void {
+        this.audio?.dispose();
         this.opts.onClose?.();
     }
 
@@ -305,7 +313,7 @@ export class ReadTransitionModal extends Modal {
         contentEl.createEl('p', {
             cls: 'fakecard-help',
             text: this.mode === 'downgrade'
-                ? tt('Highlights replace cloze holes and the answer side disappears. FSRS scheduling and review history stay intact.')
+                ? tt('Highlights replace cloze holes and the answer side disappears. FSRS starts fresh; deck, tags, recordings and notes stay.')
                 : this.mode === 'promote'
                     ? tt('Highlights become cloze holes. Choose the type to promote to, edit the text, then save.')
                     : tt('Write or paste text and mark the key points with ==highlights==. Read it on schedule without answering or flipping.'),
@@ -364,6 +372,32 @@ export class ReadTransitionModal extends Modal {
         this.textarea.value = this.initialText();
         bindAutoSize(this.textarea);
 
+        // Same deck / tags / audio / study-note controls as the other card panels.
+        contentEl.createEl('label', { cls: 'fakecard-field-label', text: tt('Deck') });
+        const deckRow = contentEl.createDiv({ cls: 'fakecard-deck-row' });
+        this.deckEl = deckRow.createEl('select', { cls: 'dropdown' });
+        deckRow.createEl('button', {
+            cls: 'fakecard-deck-new',
+            text: tt('Manage decks'),
+        }).addEventListener('click', () => {
+            openDeckManagerModal(this.app, this.opts.plugin, {
+                selected: this.deckEl.value,
+                onChange: (change) => this.renderDeckOptions(change.decks, change.selected),
+            });
+        });
+        void this.fillDeckOptions(card?.deck ?? this.opts.plugin.settings.defaultDeck ?? 'default');
+
+        contentEl.createEl('label', { cls: 'fakecard-field-label', text: tt('Tags') });
+        this.tagsEl = contentEl.createEl('input', { cls: 'fakecard-tags-input' });
+        this.tagsEl.type = 'text';
+        this.tagsEl.placeholder = tt('tag1, tag2');
+        this.tagsEl.value = (card?.tags ?? []).join(', ');
+
+        if (card) {
+            this.audio = renderAudioEditor(this.opts.plugin, contentEl, card);
+            renderCardStudyTools(contentEl, this.app, this.opts.plugin, card);
+        }
+
         const actions = contentEl.createDiv({ cls: 'fakecard-reading-actions' });
         actions.createEl('button', {
             cls: 'mod-cta',
@@ -394,6 +428,32 @@ export class ReadTransitionModal extends Modal {
         autoSizeTextarea(this.textarea);
     }
 
+    private async fillDeckOptions(selected: string): Promise<void> {
+        const decks = await this.opts.plugin.store.loadDecks();
+        this.renderDeckOptions(decks, selected);
+    }
+
+    private renderDeckOptions(decks: string[], selected: string): void {
+        if (!this.deckEl?.isConnected) return;
+        const names = decks.includes(selected) ? decks : [...decks, selected];
+        this.deckEl.empty();
+        for (const deck of names) {
+            const option = this.deckEl.createEl('option');
+            option.value = deck;
+            option.textContent = deckDisplayName(deck);
+        }
+        this.deckEl.value = names.includes(selected) ? selected : (names[0] ?? 'default');
+    }
+
+    /** Persist deck and tags onto the converted card after the flow saved it. */
+    private async applyMeta(id: string): Promise<void> {
+        const live = (await this.opts.plugin.store.list()).find((entry) => entry.id === id);
+        if (!live) return;
+        live.deck = this.deckEl?.value || live.deck;
+        live.tags = parseTags(this.tagsEl?.value ?? '');
+        await this.opts.plugin.store.save(live);
+    }
+
     private async save(): Promise<void> {
         const text = this.textarea.value;
         if (this.mode === 'create') {
@@ -402,6 +462,8 @@ export class ReadTransitionModal extends Modal {
                 text.trim(),
                 this.opts.sourcePath ?? '',
             );
+            card.deck = this.deckEl.value || card.deck;
+            card.tags = parseTags(this.tagsEl.value);
             if (!await this.opts.plugin.store.save(card)) return;
             new Notice(tt('Reading card saved.'));
             this.onSaved?.(card);
@@ -419,6 +481,7 @@ export class ReadTransitionModal extends Modal {
                     && entry.clozeGroupId === card.clozeGroupId);
             const ok = await this.flow.downgrade(card, text, siblings);
             if (!ok) return;
+            await this.applyMeta(card.id);
             new Notice(tt('Downgraded to a reading card.'));
             this.onSaved?.(null);
             this.close();
@@ -428,6 +491,7 @@ export class ReadTransitionModal extends Modal {
             const target = this.targetSelect?.value ?? 'restore';
             const ok = await this.flow.promote(card, target as PromoteTarget | 'restore', text);
             if (!ok) return;
+            await this.applyMeta(card.id);
             new Notice(ttf('Promoted to a {type} card.', {
                 type: t(`reading.type.${this.promotedType(target, card)}` as UiTextKey),
             }));

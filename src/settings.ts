@@ -74,6 +74,8 @@ export interface FakeCardSettings {
     childAgainScore: number;
     /** Reading score needed before a reading card offers promotion. */
     readPromoteScore: number;
+    /** Higher score at which the footer prompt offers to pause (archive) the reading card; 0 disables it. */
+    readArchiveScore: number;
 
     // --- Review ------------------------------------------------------------
     newCardsPerDay: number;
@@ -225,6 +227,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     childHardStreak: 4,
     childAgainScore: 2,
     readPromoteScore: 3,
+    readArchiveScore: 10,
 
     newCardsPerDay: 20,
     maxReviewsPerDay: 200,
@@ -293,6 +296,7 @@ const NUMBER_LIMITS: Record<string, { min: number; max?: number; decimals?: numb
     childHardStreak: { min: 2, max: 10 },
     childAgainScore: { min: 0, max: 3 },
     readPromoteScore: { min: 1, max: 10, decimals: 1 },
+    readArchiveScore: { min: 0, max: 50, decimals: 1 },
     newCardsPerDay: { min: 0 },
     maxReviewsPerDay: { min: 1 },
     dayStartHour: { min: 0, max: 23 },
@@ -487,6 +491,11 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('creation.readingScore.name'),
                     desc: t('creation.readingScore.desc'),
                     control: { type: 'number', key: 'readPromoteScore', min: 1, max: 10, step: 0.5 },
+                },
+                {
+                    name: t('creation.readArchiveScore.name'),
+                    desc: t('creation.readArchiveScore.desc'),
+                    control: { type: 'number', key: 'readArchiveScore', min: 0, max: 50, step: 0.5 },
                 },
             ],
         };

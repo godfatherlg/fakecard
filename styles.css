@@ -3853,3 +3853,12 @@ body.theme-dark .fakecard-image-mask-label {
 .fakecard-reading-promote.is-hidden {
   display: none;
 }
+
+.fakecard-reading-promote.is-archive {
+  border-color: color-mix(in srgb, var(--color-yellow) 55%, transparent);
+  background: color-mix(in srgb, var(--color-yellow) 18%, var(--background-primary));
+}
+
+.fakecard-reading-promote.is-archive:hover {
+  background: color-mix(in srgb, var(--color-yellow) 28%, var(--background-primary));
+}

@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.115';
+export const WHATS_NEW_VERSION = '1.0.116';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,20 +25,20 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'New reading card (mother card): read the full text on FSRS schedule with no answer side or flip. "Not yet" (Hard), "Finished reading" (Good) and "Very familiar" (Easy) feed a reading score; reach 3 points to promote back to a regular card.',
-        zh: '新增阅读卡（母卡）：打开直接看全文、不翻面不作答，按 FSRS 间隔定期阅读；「不熟 / 读完了 / 很熟」累计阅读积分，满 3 分即可升格为一般卡。',
+        en: 'Batch generation now respects marked headings: marked sections only produce Q&A cards (highlights kept as highlights), while highlights under unmarked headings become cloze cards.',
+        zh: '批量建卡按标记标题分优先级：带标记标题的段落只做问答卡、高亮原样保留；未标记标题下的高亮才生成 cloze 卡。',
     },
     {
-        en: 'Regular cards (father cards) can be downgraded to reading cards and promoted back losslessly: highlights ⇄ cloze holes, original type and groups restored, FSRS reset for each standard.',
-        zh: '一般卡（父卡）与阅读卡可无损升降级：高亮 ↔ 挖空互转，还原原类型与分组，升降级都重置 FSRS 按新标准重新开始。',
+        en: 'Reading cards are generated at regular-card granularity (heading form / cloze form) and then downgraded, instead of turning a whole note into one card. Deck and tags can be chosen in the dialogs.',
+        zh: '阅读卡按普通卡粒度先生成「标题形式 / 挖空形式」再降级，不再整篇变一张；新建与预览弹窗都能选牌组和标签。',
     },
     {
-        en: 'Mind-map child cards added; all four child types are available for every parent type. Creation entries now cover selection/file menus, commands and JSON import.',
-        zh: '子卡菜单补齐「思维导图子卡」，四种子卡对四种父卡全开放；新建阅读卡入口覆盖选中/文件菜单、命令与 JSON 导入。',
+        en: 'Two-tier reading destination: the red promote prompt stays at 3 points; at 10 points the footer button turns yellow and offers to pause the card as finished reading (recoverable from Browse).',
+        zh: '阅读卡两档归宿：3 分档红色升格按钮常亮；10 分档变黄提示「读熟了，收起来（暂停）」，可在浏览视图恢复。',
     },
     {
-        en: 'FakeLink virtual links in rendered cards now copy as plain text instead of long app:// links; real internal and external links keep their link format.',
-        zh: '复习卡片等处的 fakelink 虚拟链接复制时只留显示文字，不再带出长长的 app:// 链接；真实内部/外部链接仍按链接复制。',
+        en: 'Reading cards now have full feature parity: deck, tags, audio recording/playback, recall-path and differentiation notes, and child-card creation with prefilled seeds.',
+        zh: '阅读卡功能与普通卡齐平：牌组、标签、音频录音与播放、路径点/鉴别点笔记、建子卡自动提示与预填全部补齐。',
     },
 ];
 

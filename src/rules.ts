@@ -464,6 +464,30 @@ export function extractMarkedHeadingScopes(markdown: string, markerSymbol: strin
 }
 
 /**
+ * Line ranges owned by marked-heading Q&A sections: the heading plus its body
+ * up to the next heading of the same or higher level. Used to keep highlights
+ * inside those sections from also becoming cloze cards.
+ */
+export function markedHeadingRanges(markdown: string, markerSymbol: string): LineRange[] {
+    const lines = markdown.split('\n');
+    const marker = markerSymbol && markerSymbol.length > 0 ? markerSymbol : '*';
+    const ranges: LineRange[] = [];
+    for (let i = 0; i < lines.length; i++) {
+        const match = HEADING_RE.exec(lines[i]);
+        if (!match || !match[2].includes(marker)) continue;
+        const level = match[1].length;
+        let end = i;
+        for (let j = i + 1; j < lines.length; j++) {
+            const next = HEADING_RE.exec(lines[j]);
+            if (next && next[1].length <= level) break;
+            end = j;
+        }
+        ranges.push({ from: i, to: end });
+    }
+    return ranges;
+}
+
+/**
  * Cloze drafts from highlighted list items and paragraphs.
  *
  * Each first-level list item with at least one ==highlight== becomes its own
@@ -484,12 +508,16 @@ export function extractClozeLists(
     markdown: string,
     range?: LineRange,
     mode: ClozeSplitMode = 'items',
+    excludeRanges: readonly LineRange[] = [],
 ): CardDraft[] {
     const lines = markdown.split('\n');
     const from = Math.max(0, range?.from ?? 0);
     const to = Math.min(lines.length - 1, range?.to ?? lines.length - 1);
     const drafts: CardDraft[] = [];
     const consumed = new Set<number>();
+    const excluded = (line: number): boolean => excludeRanges.some(
+        (entry) => line >= entry.from && line <= entry.to,
+    );
 
     const makeDraft = (block: string[], blockStart: number, originLabel: string): CardDraft | null => {
         const sourceText = block.join('\n');
@@ -540,7 +568,7 @@ export function extractClozeLists(
             i++;
             continue;
         }
-        if (inFence || !LIST_RE.test(line)) {
+        if (inFence || excluded(i) || !LIST_RE.test(line)) {
             i++;
             continue;
         }
@@ -551,6 +579,7 @@ export function extractClozeLists(
         consumed.add(i);
         i++;
         while (i <= to) {
+            if (excluded(i)) break;
             const next = lines[i];
             if (mode === 'groups' && LIST_RE.test(next)) {
                 // Grouped mode keeps the whole contiguous list in one text;
@@ -617,7 +646,7 @@ export function extractClozeLists(
             i++;
             continue;
         }
-        if (inFence || consumed.has(i) || line.trim() === '' || LIST_RE.test(line) || HEADING_RE.test(line)) {
+        if (inFence || excluded(i) || consumed.has(i) || line.trim() === '' || LIST_RE.test(line) || HEADING_RE.test(line)) {
             i++;
             continue;
         }
@@ -626,7 +655,7 @@ export function extractClozeLists(
         const block: string[] = [];
         while (i <= to) {
             const next = lines[i];
-            if (consumed.has(i) || next.trim() === '' || LIST_RE.test(next) || HEADING_RE.test(next)) break;
+            if (consumed.has(i) || excluded(i) || next.trim() === '' || LIST_RE.test(next) || HEADING_RE.test(next)) break;
             if (/^\s*(```|~~~)/.test(next)) break;
             block.push(next);
             i++;

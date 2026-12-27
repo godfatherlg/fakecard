@@ -373,15 +373,69 @@ export class ReviewView extends ItemView {
             this.readingScoreCache = { cardId: card.id, score };
             const label = this.contentEl.querySelector<HTMLElement>('.fakecard-reading-score');
             if (label) {
-                label.setText(ttf('Reading score {score} / {target}', {
-                    score: String(score),
-                    target: String(this.plugin.settings.readPromoteScore),
-                }));
+                const archive = this.readingArchiveTarget();
+                label.setText(archive > 0
+                    ? ttf('Reading score {score} / {target} (pause at {archive})', {
+                        score: String(score),
+                        target: String(this.plugin.settings.readPromoteScore),
+                        archive: String(archive),
+                    })
+                    : ttf('Reading score {score} / {target}', {
+                        score: String(score),
+                        target: String(this.plugin.settings.readPromoteScore),
+                    }));
             }
-            const promote = this.contentEl.querySelector<HTMLElement>('.fakecard-reading-promote');
-            promote?.toggleClass('is-ready', score >= this.plugin.settings.readPromoteScore);
-            promote?.toggleClass('is-hidden', score < this.plugin.settings.readPromoteScore);
+            this.updateReadingFooterButton(score);
         }).catch(() => undefined);
+    }
+
+    private readingArchiveTarget(): number {
+        return Math.max(0, this.plugin.settings.readArchiveScore ?? 0);
+    }
+
+    /** Keep the footer prompt in sync when the score arrives asynchronously. */
+    private updateReadingFooterButton(score: number): void {
+        const button = this.contentEl.querySelector<HTMLElement>('.fakecard-reading-promote');
+        if (!button) return;
+        const target = this.plugin.settings.readPromoteScore;
+        const archive = this.readingArchiveTarget();
+        const finished = archive > 0 && score >= archive;
+        button.toggleClass('is-hidden', score < target);
+        button.toggleClass('is-ready', score >= target);
+        button.toggleClass('is-archive', finished);
+        button.setText(finished
+            ? tt('Finished reading, archive this card?')
+            : tt('Promote to regular card'));
+    }
+
+    /**
+     * The footer button is first painted before the reading score arrives and
+     * then updated in place, so the click decides from the current score.
+     */
+    private handleReadingFooterAction(card: CardRecord): void {
+        const score = this.readingScoreCache?.cardId === card.id ? this.readingScoreCache.score : 0;
+        const archive = this.readingArchiveTarget();
+        if (archive > 0 && score >= archive) {
+            void this.archiveReadingCard(card);
+            return;
+        }
+        openReadTransition({
+            plugin: this.plugin,
+            mode: 'promote',
+            card,
+            onSaved: () => { void this.reload(); },
+        });
+    }
+
+    /** Reading card has been read often enough: pause it in the library. */
+    private async archiveReadingCard(card: CardRecord): Promise<void> {
+        const live = (await this.plugin.store.list()).find((entry) => entry.id === card.id);
+        if (!live) return;
+        live.suspended = true;
+        live.updated = new Date().toISOString();
+        if (!await this.plugin.store.save(live)) return;
+        new Notice(tt('Reading card archived (paused).'));
+        void this.reload();
     }
 
     private render(): void {
@@ -621,7 +675,7 @@ export class ReviewView extends ItemView {
                 });
             });
         }
-        if (this.revealed && card.type !== 'read') {
+        if (this.revealed || card.type === 'read') {
             iconButton('notebook-pen', tt('Edit recall path and differentiation notes'), () => {
                 this.clocks.beginEditing();
                 void this.plugin.tempEdit.open(
@@ -717,7 +771,7 @@ export class ReviewView extends ItemView {
         // Recordings are explanations, so they belong to the answer side only:
         // the question side stays free of audio and of the hint it would give.
         // They never play by themselves.
-        if (this.revealed) {
+        if (this.revealed || card.type === 'read') {
             this.audioStrip = renderAudioStrip(this.plugin, container, card, {
                 onPlaybackChange: (playing, elapsedMs) => {
                     this.onAudioPlaybackChange(playing, elapsedMs);
@@ -737,14 +791,31 @@ export class ReviewView extends ItemView {
             // start, highlights included; there is no answer side or flip.
             const readEl = body.createDiv({ cls: 'fakecard-review-front fakecard-review-reading' });
             void this.cardRenderer.render(readEl, card, false);
+            this.renderStudyNotes(body, card);
+            if (this.plugin.settings.audioEnabled) {
+                const recordHost = container.createDiv({ cls: 'fakecard-review-record' });
+                this.audioRecorder = renderAudioRecorderButton(this.plugin, recordHost, card, {
+                    compact: true,
+                    onChange: () => this.refreshCurrentCard(),
+                    onStart: () => this.clocks.beginRecording(),
+                    onStop: () => this.clocks.endRecording(),
+                });
+            }
             const footer = container.createDiv({ cls: 'fakecard-review-footer fakecard-reading-footer' });
             const score = this.readingScoreCache?.cardId === card.id ? this.readingScoreCache.score : 0;
             const target = this.plugin.settings.readPromoteScore;
+            const archiveTarget = this.readingArchiveTarget();
             const progress = footer.createSpan({ cls: 'fakecard-reading-score' });
-            progress.setText(ttf('Reading score {score} / {target}', {
-                score: String(score),
-                target: String(target),
-            }));
+            progress.setText(archiveTarget > 0
+                ? ttf('Reading score {score} / {target} (pause at {archive})', {
+                    score: String(score),
+                    target: String(target),
+                    archive: String(archiveTarget),
+                })
+                : ttf('Reading score {score} / {target}', {
+                    score: String(score),
+                    target: String(target),
+                }));
             setFakecardTooltip(progress, ttf(
                 'Promote this reading card to a regular card once the reading score reaches {target}.',
                 { target: String(target) },
@@ -764,17 +835,14 @@ export class ReviewView extends ItemView {
                 button.addEventListener('click', () => { void this.rate(rating); });
             }
             const ready = score >= target;
+            const archive = this.readingArchiveTarget();
+            const finished = archive > 0 && score >= archive;
             footer.createEl('button', {
-                cls: `fakecard-reading-promote${ready ? ' is-ready' : ' is-hidden'}`,
-                text: tt('Promote to regular card'),
-            }).addEventListener('click', () => {
-                openReadTransition({
-                    plugin: this.plugin,
-                    mode: 'promote',
-                    card,
-                    onSaved: () => { void this.reload(); },
-                });
-            });
+                cls: `fakecard-reading-promote${ready ? ' is-ready' : ' is-hidden'}${finished ? ' is-archive' : ''}`,
+                text: finished
+                    ? tt('Finished reading, archive this card?')
+                    : tt('Promote to regular card'),
+            }).addEventListener('click', () => this.handleReadingFooterAction(card));
             return;
         }
 
@@ -1120,7 +1188,6 @@ export class ReviewView extends ItemView {
             return;
         }
         const checkChildOffer = rating <= Rating.Hard
-            && card.type !== 'read'
             && !card.childOf
             && !this.consolidation
             && !this.ahead

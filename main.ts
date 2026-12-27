@@ -25,7 +25,7 @@ import { ReviewView, REVIEW_VIEW_TYPE } from './src/reviewView';
 import { BrowseView, BROWSE_VIEW_TYPE } from './src/browseView';
 import { StatsView, STATS_VIEW_TYPE } from './src/statsView';
 import { ReviewStore } from './src/reviews';
-import { CardDraft, ClozeSplitMode, extractClozeLists, extractClozeScopeDrafts, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, extractMarkedHeadings, LineRange, selectionToGroupedClozeText, splitHeadingSelection } from './src/rules';
+import { CardDraft, ClozeSplitMode, extractClozeLists, extractClozeScopeDrafts, extractClozeScopes, extractIndependentClozeDrafts, extractMarkedHeadingScopes, extractMarkedHeadings, LineRange, markedHeadingRanges, selectionToGroupedClozeText, splitHeadingSelection } from './src/rules';
 import { DEFAULT_SETTINGS, FakeCardSettings, FakeCardSettingTab } from './src/settings';
 import { findSourceTargets } from './src/sourceLocate';
 import { CardReadOnlyModal } from './src/cardViewer';
@@ -37,7 +37,11 @@ import { TempEditor } from './src/tempEdit';
 import type { FakeCardPage } from './src/viewNav';
 import { WHATS_NEW_VERSION, WhatsNewModal } from './src/whatsNew';
 import { clampDayStartHour, msUntilNextStudyDay, studyDayKey } from './src/studyDay';
-import { openReadTransition } from './src/readCardFlow';
+import { deckDisplayName } from './src/decks';
+import { openDeckManagerModal } from './src/deckPrompt';
+import { openReadTransition, ReadCardFlow } from './src/readCardFlow';
+import { clozeToHighlights } from './src/readCard';
+import { parseTags } from './src/ui';
 
 export default class FakeCardPlugin extends Plugin {
     settings: FakeCardSettings;
@@ -1062,7 +1066,12 @@ export default class FakeCardPlugin extends Plugin {
             drafts.push(...extractMarkedHeadings(markdown, this.settings.markerSymbol, range));
         }
         if (kind === 'cloze' || kind === 'both') {
-            drafts.push(...extractClozeLists(markdown, range, clozeMode));
+            // In mixed generation, highlights inside marked-heading Q&A
+            // sections belong to the Q&A card only and must not become cloze.
+            const excluded = kind === 'both'
+                ? markedHeadingRanges(markdown, this.settings.markerSymbol)
+                : [];
+            drafts.push(...extractClozeLists(markdown, range, clozeMode, excluded));
         }
 
         if (drafts.length === 0) {
@@ -1217,7 +1226,29 @@ export default class FakeCardPlugin extends Plugin {
         else this.openIndependentClozeFromSelection(selection, view.file.path);
     }
 
-    /** Command: reading card from the active note's selected text. */
+    /**
+     * Reading cards follow the same granularity as regular cards: generate
+     * Q&A from marked headings and cloze from unmarked highlights, preview the
+     * drafts, then downgrade the created cards into reading cards.
+     */
+    private generateReadingDrafts(markdown: string, path: string, range?: LineRange): void {
+        const drafts: CardDraft[] = [
+            ...extractMarkedHeadings(markdown, this.settings.markerSymbol, range),
+            ...extractClozeLists(
+                markdown,
+                range,
+                'items',
+                markedHeadingRanges(markdown, this.settings.markerSymbol),
+            ),
+        ];
+        if (drafts.length === 0) {
+            new Notice(tt('No marked heading or ==highlight== found.'));
+            return;
+        }
+        new CardPreviewModal(this.app, drafts, path, this, undefined, undefined, true).open();
+    }
+
+    /** Command / selection menu: reading cards from the selected text. */
     openReadingCardFromSelection(selection?: string, sourcePath?: string): void {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         const raw = selection ?? view?.editor?.getSelection();
@@ -1227,23 +1258,13 @@ export default class FakeCardPlugin extends Plugin {
             return;
         }
         const path = sourcePath ?? view?.file?.path ?? '';
-        openReadTransition({
-            plugin: this,
-            mode: 'create',
-            initialText: text,
-            sourcePath: path,
-        });
+        this.generateReadingDrafts(text, path);
     }
 
-    /** Command / file menu: reading card from a whole note. */
+    /** Command / file menu: reading cards from a whole note. */
     async newReadingCardFromFile(file: TFile): Promise<void> {
         const markdown = await this.app.vault.read(file);
-        openReadTransition({
-            plugin: this,
-            mode: 'create',
-            initialText: markdown,
-            sourcePath: file.path,
-        });
+        this.generateReadingDrafts(markdown, file.path);
     }
 
     async generateReadingFromNote(): Promise<void> {
@@ -2014,12 +2035,15 @@ class CardTypeModal extends Modal {
 
         row(tt('Create a reading card'), tt('Read on schedule without answering or flipping; mark key points with ==highlights==.'), () => {
             this.close();
-            openReadTransition({
-                plugin: this.plugin,
-                mode: 'create',
-                initialText: this.selectionText,
-                sourcePath: this.sourcePath,
-            });
+            if (this.selectionText.trim()) {
+                this.plugin.openReadingCardFromSelection(this.selectionText, this.sourcePath);
+            } else {
+                openReadTransition({
+                    plugin: this.plugin,
+                    mode: 'create',
+                    sourcePath: this.sourcePath,
+                });
+            }
         });
     }
 
@@ -2030,6 +2054,8 @@ class CardTypeModal extends Modal {
 
 class CardPreviewModal extends Modal {
     private renderComponent: Component | null = null;
+    private deckEl!: HTMLSelectElement;
+    private tagsEl!: HTMLInputElement;
 
     constructor(
         app: App,
@@ -2038,6 +2064,7 @@ class CardPreviewModal extends Modal {
         private plugin: FakeCardPlugin,
         private deck?: string,
         private tags?: string[],
+        private asReading = false,
     ) {
         super(app);
     }
@@ -2066,31 +2093,93 @@ class CardPreviewModal extends Modal {
             const body = row.createDiv({ cls: 'fakecard-preview-body fakecard-rendered-preview-body' });
             body.createDiv({
                 cls: 'fakecard-preview-type',
-                text: draft.type === 'qa' ? tt('Q&A') : tt('Cloze'),
+                text: this.asReading
+                    ? (draft.type === 'qa'
+                        ? tt('Reading card (heading form)')
+                        : tt('Reading card (cloze form)'))
+                    : (draft.type === 'qa' ? tt('Q&A') : tt('Cloze')),
             });
             const preview = body.createDiv({ cls: 'fakecard-preview-card' });
             this.renderPreviewSide(preview, draft, false);
             this.renderPreviewSide(preview, draft, true);
         });
 
+        contentEl.createEl('label', { cls: 'fakecard-field-label', text: tt('Deck') });
+        const deckRow = contentEl.createDiv({ cls: 'fakecard-deck-row' });
+        this.deckEl = deckRow.createEl('select', { cls: 'dropdown' });
+        deckRow.createEl('button', {
+            cls: 'fakecard-deck-new',
+            text: tt('Manage decks'),
+        }).addEventListener('click', () => {
+            openDeckManagerModal(this.app, this.plugin, {
+                selected: this.deckEl.value,
+                onChange: (change) => this.renderDeckOptions(change.decks, change.selected),
+            });
+        });
+        void this.fillDeckOptions(this.deck ?? this.plugin.settings.defaultDeck ?? 'default');
+
+        contentEl.createEl('label', { cls: 'fakecard-field-label', text: tt('Tags') });
+        this.tagsEl = contentEl.createEl('input', { cls: 'fakecard-tags-input' });
+        this.tagsEl.type = 'text';
+        this.tagsEl.placeholder = tt('tag1, tag2');
+        this.tagsEl.value = (this.tags ?? []).join(', ');
+
         new Setting(contentEl).addButton((button) => button
             .setButtonText(tt('Create cards'))
             .setCta()
             .onClick(async () => {
                 let created = 0;
+                const flow = this.asReading ? new ReadCardFlow(this.plugin) : null;
+                const deck = this.deckEl.value || this.deck;
+                const tags = parseTags(this.tagsEl.value);
                 for (const index of selected) {
                     const draft = this.drafts[index];
                     const cards = this.plugin.createCards(draft, this.sourcePath);
                     for (const card of cards) {
-                        if (this.deck) card.deck = this.deck;
-                        if (this.tags) card.tags = [...this.tags];
+                        if (deck) card.deck = deck;
+                        card.tags = tags.length > 0 ? [...tags] : [...(this.tags ?? [])];
                         await this.plugin.store.save(card);
                     }
-                    created += cards.length;
+                    if (flow) {
+                        // A marked-heading Q&A section keeps its own highlights;
+                        // a cloze draft turns its holes back into highlights.
+                        const readingText = draft.type === 'qa'
+                            ? draft.back
+                            : clozeToHighlights(draft.clozeText ?? draft.sourceText ?? '');
+                        const byGroup = new Map<string, CardRecord[]>();
+                        for (const card of cards) {
+                            const key = card.clozeGroupId ?? card.id;
+                            if (!byGroup.has(key)) byGroup.set(key, []);
+                            byGroup.get(key)!.push(card);
+                        }
+                        for (const group of byGroup.values()) {
+                            const [first, ...siblings] = group;
+                            if (await flow.downgrade(first, readingText, siblings)) created++;
+                        }
+                    } else {
+                        created += cards.length;
+                    }
                 }
                 new Notice(ttf('Created {count} card(s).', { count: created }));
                 this.close();
             }));
+    }
+
+    private async fillDeckOptions(selected: string): Promise<void> {
+        const decks = await this.plugin.store.loadDecks();
+        this.renderDeckOptions(decks, selected);
+    }
+
+    private renderDeckOptions(decks: string[], selected: string): void {
+        if (!this.deckEl?.isConnected) return;
+        const names = decks.includes(selected) ? decks : [...decks, selected];
+        this.deckEl.empty();
+        for (const deck of names) {
+            const option = this.deckEl.createEl('option');
+            option.value = deck;
+            option.textContent = deckDisplayName(deck);
+        }
+        this.deckEl.value = names.includes(selected) ? selected : (names[0] ?? 'default');
     }
 
     /** One side of a draft preview, rendered the same way as the review view. */
