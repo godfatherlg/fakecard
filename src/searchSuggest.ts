@@ -40,6 +40,8 @@ const KEYS: ReadonlyArray<{ key: string; hint: string }> = [
     { key: 'id:', hint: 'Card ID' },
     { key: 'front:', hint: 'Question' },
     { key: 'back:', hint: 'Answer' },
+    { key: 'path:', hint: 'recall path' },
+    { key: 'diff:', hint: 'differentiation note' },
     { key: 'prop:', hint: 'due, interval, difficulty …' },
     { key: 'added:', hint: 'created in the last N days' },
     { key: 'rated:', hint: 'reviewed in the last N days' },
@@ -63,6 +65,7 @@ const TYPE_VALUES: ReadonlyArray<{ value: string; hint: string }> = [
     { value: 'cloze', hint: 'cloze' },
     { value: 'image', hint: 'image occlusion' },
     { value: 'map', hint: 'mind map' },
+    { value: 'read', hint: 'reading card' },
 ];
 
 /** `prop:` takes a comparison, then a number. */

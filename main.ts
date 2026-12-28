@@ -9,6 +9,7 @@ import type { ExamPlanConfig } from './src/examPlan';
 import { buildExamPlan as buildExamPlanImpl, legacyExamPlan } from './src/examPlan';
 import { tt, ttf } from './src/i18n';
 import { ImagePanelModal } from './src/imagePanel';
+import { attachImageZoom } from './src/imageFigure';
 import {
     importApkgFile as importApkgFileImpl,
     importCardJson as importCardJsonImpl,
@@ -2209,6 +2210,7 @@ class CardPreviewModal extends Modal {
             .then(() => {
                 stripVirtualLinkHrefs(content);
                 bindInternalLinks(this.app, content, this.sourcePath);
+                attachImageZoom(content, content);
             });
     }
 

@@ -1,4 +1,4 @@
-import { App, ItemView, Modal, Notice, WorkspaceLeaf, setIcon } from 'obsidian';
+import { App, ItemView, Menu, Modal, Notice, Setting, WorkspaceLeaf, setIcon } from 'obsidian';
 import { createEmptyCard, fsrs, Rating, State } from 'ts-fsrs';
 import {
     renderAudioRecorderButton,
@@ -57,10 +57,6 @@ function isSpaceOrEnter(event: KeyboardEvent): boolean {
         || event.key === 'Enter';
 }
 
-/** Hold this long on the defer button to send the card straight to the end. */
-const DEFER_LONG_PRESS_MS = 550;
-/** Quiet time after the last short tap before the stack of moves commits. */
-const DEFER_TAP_COMMIT_MS = 750;
 
 /**
  * Dedicated review view (not a modal).
@@ -77,8 +73,6 @@ export class ReviewView extends ItemView {
     private index = 0;
     private revealed = false;
     private loading = true;
-    /** Short presses waiting for the user to pause before the card moves. */
-    private pendingDefer: { cardId: string; steps: number; timer: number | null } | null = null;
     /**
      * The current Space/Enter keydown was already handled. Its keyup must not
      * run the reveal fallback again: Space can be the Good rating key, and the
@@ -440,7 +434,6 @@ export class ReviewView extends ItemView {
 
     private render(): void {
         const container = this.contentEl;
-        this.cancelPendingDefer();
         // The old answer is about to be replaced; settle audio and release a
         // microphone that belonged to it instead of leaving either running
         // behind the next card.
@@ -694,59 +687,32 @@ export class ReviewView extends ItemView {
             const deferButton = actions.createEl('button', {
                 cls: 'fakecard-review-icon fakecard-review-defer',
             });
-            setFakecardTooltip(
-                deferButton,
-                tt('Defer this card: tap to move it back one more card (pause to confirm); hold to move it to the end of today\'s queue (schedule unchanged)'),
-            );
+            setFakecardTooltip(deferButton, tt('Defer this card or reorder today\'s queue'));
             setIcon(deferButton, 'arrow-down');
-            const deferCount = actions.createSpan({
-                cls: 'fakecard-review-defer-count is-hidden',
-            });
-            let holdTimer: number | null = null;
-            let suppressClick = false;
-            const clearHold = (): void => {
-                if (holdTimer !== null) {
-                    window.clearTimeout(holdTimer);
-                    holdTimer = null;
+            deferButton.addEventListener('click', (event) => {
+                if (this.blockWhileRecording()) return;
+                const fallback = Math.max(1, Math.min(50, Math.round(this.plugin.settings.deferSteps || 1)));
+                const counts = [...new Set([1, 2, 3, 5, 10, fallback])].sort((a, b) => a - b);
+                const menu = new Menu();
+                for (const count of counts) {
+                    menu.addItem((item) => item
+                        .setTitle(ttf('Move back {count}', { count }))
+                        .setChecked(count === fallback)
+                        .onClick(() => this.moveCurrentCardBack(count)));
                 }
-                deferButton.removeClass('is-pressing');
-            };
-            deferButton.addEventListener('pointerdown', (event: PointerEvent) => {
-                if (event.pointerType === 'mouse' && event.button !== 0) return;
-                // Hold the pending commit while the button is held so a long
-                // press can override taps that have not been confirmed yet.
-                this.pausePendingDeferCommit();
-                clearHold();
-                suppressClick = false;
-                deferButton.addClass('is-pressing');
-                holdTimer = window.setTimeout(() => {
-                    holdTimer = null;
-                    suppressClick = true;
-                    deferButton.removeClass('is-pressing');
-                    if (!deferButton.isConnected) return;
-                    this.cancelPendingDefer();
-                    this.moveCurrentCardToEnd();
-                }, DEFER_LONG_PRESS_MS);
-            });
-            deferButton.addEventListener('pointerup', () => clearHold());
-            deferButton.addEventListener('pointercancel', () => {
-                clearHold();
-                suppressClick = false;
-                this.resumePendingDeferCommit();
-            });
-            deferButton.addEventListener('pointerleave', () => {
-                if (holdTimer !== null) {
-                    clearHold();
-                    this.resumePendingDeferCommit();
-                }
-            });
-            deferButton.addEventListener('contextmenu', (event) => event.preventDefault());
-            deferButton.addEventListener('click', () => {
-                if (suppressClick) {
-                    suppressClick = false;
-                    return;
-                }
-                this.addDeferTap(deferButton, deferCount);
+                menu.addItem((item) => item
+                    .setTitle(tt('Custom count…'))
+                    .onClick(() => new DeferCountModal(this.app, fallback, (count) => {
+                        this.moveCurrentCardBack(count);
+                    }).open()));
+                menu.addSeparator();
+                menu.addItem((item) => item
+                    .setTitle(tt('Move to the end of today\'s queue'))
+                    .onClick(() => this.moveCurrentCardToEnd()));
+                menu.addItem((item) => item
+                    .setTitle(tt('Reverse the remaining order'))
+                    .onClick(() => this.reverseRemainingQueue()));
+                menu.showAtMouseEvent(event);
             });
         }
         iconButton('log-out', this.consolidation
@@ -1010,6 +976,7 @@ export class ReviewView extends ItemView {
 
     /** Start the card at `this.index` from its question side. */
     private resetCardState(): void {
+        this.cardRenderer.flushPendingZooms();
         this.revealed = false;
         this.pendingClozeFocus = null;
         this.pendingImageFocus = null;
@@ -1030,83 +997,31 @@ export class ReviewView extends ItemView {
         this.render();
     }
 
-    /**
-     * Short press: count one more place back for the current card without
-     * changing the screen yet. The card stays on screen (with a "Move back N"
-     * hint) until the user pauses, so repeated taps move the same card A to
-     * behind B, then behind C, and so on. After the quiet window it commits:
-     * no save, rating or review log is written.
-     */
-    private addDeferTap(button: HTMLElement, countLabel: HTMLElement): void {
+    /** Move the current card N places back in today's queue, without rating it. */
+    moveCurrentCardBack(steps: number): void {
         if (this.blockWhileRecording()) return;
-        const current = this.cards[this.index];
-        if (!current) return;
-        const maxSteps = this.cards.length - 1 - this.index;
-        if (maxSteps <= 0) {
+        if (!this.cards[this.index]) return;
+        if (!moveQueueItemBack(this.cards, this.index, steps)) {
             new Notice(tt('This card is already last in today\'s queue.'));
-            return;
-        }
-        const previous = this.pendingDefer?.cardId === current.id ? this.pendingDefer.steps : 0;
-        const steps = Math.min(maxSteps, previous + 1);
-        if (this.pendingDefer && this.pendingDefer.cardId !== current.id) {
-            this.cancelPendingDefer();
-        }
-        if (!this.pendingDefer) {
-            this.pendingDefer = { cardId: current.id, steps, timer: null };
-        } else {
-            this.pendingDefer.steps = steps;
-        }
-        this.schedulePendingDeferCommit();
-        button.addClass('is-pending');
-        countLabel.setText(ttf('Move back {count}', { count: steps }));
-        countLabel.removeClass('is-hidden');
-    }
-
-    private schedulePendingDeferCommit(): void {
-        if (!this.pendingDefer) return;
-        if (this.pendingDefer.timer !== null) {
-            window.clearTimeout(this.pendingDefer.timer);
-        }
-        this.pendingDefer.timer = window.setTimeout(() => {
-            this.commitPendingDefer();
-        }, DEFER_TAP_COMMIT_MS);
-    }
-
-    private pausePendingDeferCommit(): void {
-        if (!this.pendingDefer || this.pendingDefer.timer === null) return;
-        window.clearTimeout(this.pendingDefer.timer);
-        this.pendingDefer.timer = null;
-    }
-
-    private resumePendingDeferCommit(): void {
-        if (!this.pendingDefer || this.pendingDefer.timer !== null) return;
-        this.schedulePendingDeferCommit();
-    }
-
-    private cancelPendingDefer(): void {
-        if (!this.pendingDefer) return;
-        if (this.pendingDefer.timer !== null) {
-            window.clearTimeout(this.pendingDefer.timer);
-        }
-        this.pendingDefer = null;
-    }
-
-    private commitPendingDefer(): void {
-        const pending = this.pendingDefer;
-        if (!pending) return;
-        this.cancelPendingDefer();
-        if (this.blockWhileRecording()) return;
-        const current = this.cards[this.index];
-        if (!current || current.id !== pending.cardId) {
-            this.render();
-            return;
-        }
-        if (!moveQueueItemBack(this.cards, this.index, pending.steps)) {
-            this.render();
             return;
         }
         this.resetCardState();
         this.render();
+    }
+
+    /** Reverse the upcoming cards in today's queue; choosing again restores. */
+    reverseRemainingQueue(): void {
+        if (this.blockWhileRecording()) return;
+        const upcoming = this.cards.slice(this.index + 1);
+        if (upcoming.length < 2) {
+            new Notice(tt('Not enough cards left to reverse.'));
+            return;
+        }
+        upcoming.reverse();
+        this.cards.splice(this.index + 1, upcoming.length, ...upcoming);
+        this.resetCardState();
+        this.render();
+        new Notice(tt('Reversed the remaining order. Choose again to restore.'));
     }
 
     /**
@@ -1117,7 +1032,6 @@ export class ReviewView extends ItemView {
      * scheduled order.
      */
     moveCurrentCardToEnd(): void {
-        this.cancelPendingDefer();
         if (this.blockWhileRecording()) return;
         const current = this.cards[this.index];
         if (!current) return;
@@ -1747,7 +1661,6 @@ export class ReviewView extends ItemView {
     }
 
     async onClose(): Promise<void> {
-        this.cancelPendingDefer();
         this.audioStrip?.dispose();
         this.audioStrip = null;
         this.audioRecorder?.dispose();
@@ -1796,3 +1709,39 @@ class ExitReviewModal extends Modal {
 }
 
 
+/** Pick an arbitrary number of places to defer the current card. */
+class DeferCountModal extends Modal {
+    constructor(
+        app: App,
+        private fallback: number,
+        private onSubmit: (count: number) => void,
+    ) {
+        super(app);
+    }
+
+    onOpen(): void {
+        const { contentEl } = this;
+        contentEl.empty();
+        contentEl.createEl('h2', { text: tt('Move back how many cards?') });
+        const input = new Setting(contentEl)
+            .setName(tt('Cards'))
+            .addText((text) => {
+                text.setPlaceholder('1-50');
+                text.setValue(String(this.fallback));
+                text.inputEl.type = 'number';
+                text.inputEl.min = '1';
+                text.inputEl.max = '50';
+            });
+        const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
+        buttons.createEl('button', { text: tt('Cancel') }).addEventListener('click', () => this.close());
+        buttons.createEl('button', {
+            cls: 'mod-cta',
+            text: tt('Move back'),
+        }).addEventListener('click', () => {
+            const parsed = Number(input.controlEl.querySelector('input')?.value);
+            const count = Math.max(1, Math.min(50, Math.round(parsed || this.fallback)));
+            this.close();
+            this.onSubmit(count);
+        });
+    }
+}

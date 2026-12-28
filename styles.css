@@ -552,32 +552,6 @@
   touch-action: manipulation;
 }
 
-.fakecard-review-defer.is-pressing {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  transform: scale(0.9);
-}
-
-.fakecard-review-defer.is-pending {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.fakecard-review-defer-count {
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
-  color: var(--text-muted);
-  font-size: 0.78em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.fakecard-review-defer-count.is-hidden {
-  display: none;
-}
-
 .fakecard-review-icon:hover {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
@@ -1482,9 +1456,27 @@ button.fakecard-review-show:hover {
   max-width: none;
 }
 
+/* Beat `.fakecard-review-body .markdown-rendered img` (width: auto) so the
+   computed --fakecard-zoom-width actually steps the picture one notch at a
+   time instead of only lifting max-height and jumping to natural size. */
+.fakecard-review-body .markdown-rendered img.fakecard-zoom-image,
 .fakecard-zoom-image {
   max-width: none;
+  max-height: none;
   width: var(--fakecard-zoom-width);
+}
+
+/* Obsidian's `.workspace-leaf-content img:not([width]) { max-width: 100% }`
+   is more specific than `.fakecard-zoom-image`. Without this, an occlusion
+   picture cannot grow wider than its box while its height cap is lifted, so
+   its percentage-based masks drift off the picture. */
+.fakecard-review-body .fakecard-image-wrap.is-zoomed,
+.fakecard-review-body .fakecard-image-wrap.is-zoomed .fakecard-image,
+.fakecard-card-view .fakecard-image-wrap.is-zoomed,
+.fakecard-card-view .fakecard-image-wrap.is-zoomed .fakecard-image,
+.fakecard-image-lightbox .fakecard-image-wrap.is-zoomed,
+.fakecard-image-lightbox .fakecard-image-wrap.is-zoomed .fakecard-image {
+  max-width: none;
 }
 
 .fakecard-review-body.has-zoomed-image,

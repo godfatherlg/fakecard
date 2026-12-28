@@ -9,10 +9,10 @@ import { deckDisplayName } from './decks';
  *
  *   deck:方剂            deck contains the value
  *   tag:麻黄             tag equals the value
- *   type:qa|cloze|image
+ *   type:qa|cloze|image|map|read
  *   id:c_123_abc         exact card ID
  *   is:new|learning|review|relearning|due|child|paused|graduated|orphan
- *   front:text / back:text
+ *   front:text / back:text / path:text / diff:text
  *   added:7              created in the last N days
  *   rated:N              reviewed in the last N days (1 = today)
  *   prop:due<7           due within 7 days
@@ -131,6 +131,8 @@ function matchesToken(card: CardRecord, token: Token, ctx: SearchContext): boole
         card.back,
         card.clozeText ?? '',
         card.mapText ?? '',
+        card.pathPoint ?? '',
+        card.differentiationPoint ?? '',
         (card.tags ?? []).join(' '),
         card.source.path,
     ].join(' ').toLowerCase();
@@ -151,6 +153,10 @@ function matchesToken(card: CardRecord, token: Token, ctx: SearchContext): boole
             return card.front.toLowerCase().includes(value);
         case 'back':
             return card.back.toLowerCase().includes(value);
+        case 'path':
+            return (card.pathPoint ?? '').toLowerCase().includes(value);
+        case 'diff':
+            return (card.differentiationPoint ?? '').toLowerCase().includes(value);
         case 'is':
             return matchesIs(card, value, ctx);
         case 'added': {

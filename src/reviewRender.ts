@@ -2,7 +2,7 @@ import { App, Component, MarkdownRenderer } from 'obsidian';
 
 import type { CardRecord } from './card';
 import { clozeGroups, renderClozeHtml } from './cloze';
-import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFigure';
+import { attachImageZoom, buildImageFigure, makeImageZoomable, type ImageZoomOptions } from './imageFigure';
 import { attachIndentFolds } from './indentFolds';
 import { bindInternalLinks, stripVirtualLinkHrefs } from './internalLinks';
 import { renderMindmap, type MapViewState } from './mapView';
@@ -131,6 +131,8 @@ export function decorateObsidianLists(root: HTMLElement): void {
 export class ReviewCardRenderer {
     private pendingZoom: { cardId: string; zoom: number } | null = null;
     private zoomTimer: number | null = null;
+    private pendingImageZoom: { cardId: string; key: string; zoom: number } | null = null;
+    private imageZoomTimer: number | null = null;
     /** Last pan/zoom of the map card on screen, kept across reveal repaints. */
     private mapView: { cardId: string; view: MapViewState } | null = null;
     /** User-adjusted map layout waiting to be written to the card file. */
@@ -169,8 +171,12 @@ export class ReviewCardRenderer {
             bindInternalLinks(this.app, el, card.source.path);
             attachIndentFolds(el, { key: `${card.id}:${revealed ? 'back' : 'front'}` });
             // A cloze or Q&A card can carry pictures too; they zoom the same
-            // way an occlusion picture does.
-            attachImageZoom(el, el.closest<HTMLElement>('.fakecard-review-body') ?? el);
+            // way an occlusion picture does and remember their size.
+            attachImageZoom(
+                el,
+                el.closest<HTMLElement>('.fakecard-review-body') ?? el,
+                this.imageZoomOptions(card),
+            );
         });
     }
 
@@ -197,20 +203,32 @@ export class ReviewCardRenderer {
             stripVirtualLinkHrefs(el);
             bindInternalLinks(this.app, el, card.source.path);
             attachIndentFolds(el, { key: foldKey });
+            // Pictures inside recall-path / differentiation notes zoom the same
+            // way as pictures in the card body, including the saved zoom.
+            attachImageZoom(
+                el,
+                el.closest<HTMLElement>('.fakecard-review-body') ?? el,
+                this.imageZoomOptions(card),
+            );
         });
     }
 
-    /** Stop the pending image zoom write; a pending map layout is flushed. */
+    /** Flush pending writes; a card can be closed before the debounce fires. */
     close(): void {
         this.mapView = null;
         if (this.zoomTimer !== null) {
             window.clearTimeout(this.zoomTimer);
             this.zoomTimer = null;
         }
+        if (this.imageZoomTimer !== null) {
+            window.clearTimeout(this.imageZoomTimer);
+            this.imageZoomTimer = null;
+        }
         if (this.mapViewTimer !== null) {
             window.clearTimeout(this.mapViewTimer);
             this.mapViewTimer = null;
         }
+        this.flushPendingZooms();
         const pending = this.pendingMapView;
         this.pendingMapView = null;
         if (pending) void this.persistMapView(pending);
@@ -279,6 +297,14 @@ export class ReviewCardRenderer {
         });
     }
 
+    /** Restore and save Ctrl+wheel zoom for embedded Markdown pictures. */
+    private imageZoomOptions(card: CardRecord): ImageZoomOptions {
+        return {
+            initialZooms: card.imageZooms,
+            onZoom: (key, zoom) => this.rememberImageZoom(card.id, key, zoom),
+        };
+    }
+
     /**
      * Persist the zoom after the gesture settles.
      *
@@ -291,19 +317,50 @@ export class ReviewCardRenderer {
         if (this.zoomTimer !== null) window.clearTimeout(this.zoomTimer);
         this.zoomTimer = window.setTimeout(() => {
             this.zoomTimer = null;
-            const pending = this.pendingZoom;
-            this.pendingZoom = null;
-            if (!pending) return;
-            void (async () => {
-                const live = (await this.plugin.store.list()).find((entry) => entry.id === pending.cardId);
-                if (!live?.image) return;
-                // 1 is the default: store nothing rather than a no-op number.
-                if (Math.abs(pending.zoom - 1) < 0.01) delete live.image.zoom;
-                else live.image.zoom = Math.round(pending.zoom * 100) / 100;
-                live.updated = new Date().toISOString();
-                await this.plugin.store.save(live);
-            })();
+            this.flushPendingZooms();
         }, 500);
+    }
+
+    /** Same debounce for pictures embedded in the card body or study notes. */
+    private rememberImageZoom(cardId: string, key: string, zoom: number): void {
+        this.pendingImageZoom = { cardId, key, zoom };
+        if (this.imageZoomTimer !== null) window.clearTimeout(this.imageZoomTimer);
+        this.imageZoomTimer = window.setTimeout(() => {
+            this.imageZoomTimer = null;
+            this.flushPendingZooms();
+        }, 500);
+    }
+
+    /** Persist any zoom gesture still inside its debounce window. */
+    flushPendingZooms(): void {
+        const occlusion = this.pendingZoom;
+        const embedded = this.pendingImageZoom;
+        this.pendingZoom = null;
+        this.pendingImageZoom = null;
+        if (occlusion) void this.persistOcclusionZoom(occlusion);
+        if (embedded) void this.persistEmbeddedZoom(embedded);
+    }
+
+    private async persistOcclusionZoom(pending: { cardId: string; zoom: number }): Promise<void> {
+        const live = (await this.plugin.store.list()).find((entry) => entry.id === pending.cardId);
+        if (!live?.image) return;
+        // 1 is the default: store nothing rather than a no-op number.
+        if (Math.abs(pending.zoom - 1) < 0.01) delete live.image.zoom;
+        else live.image.zoom = Math.round(pending.zoom * 100) / 100;
+        live.updated = new Date().toISOString();
+        await this.plugin.store.save(live);
+    }
+
+    private async persistEmbeddedZoom(pending: { cardId: string; key: string; zoom: number }): Promise<void> {
+        const live = (await this.plugin.store.list()).find((entry) => entry.id === pending.cardId);
+        if (!live) return;
+        const zooms = { ...(live.imageZooms ?? {}) };
+        if (Math.abs(pending.zoom - 1) < 0.01) delete zooms[pending.key];
+        else zooms[pending.key] = Math.round(pending.zoom * 100) / 100;
+        if (Object.keys(zooms).length === 0) delete live.imageZooms;
+        else live.imageZooms = zooms;
+        live.updated = new Date().toISOString();
+        await this.plugin.store.save(live);
     }
 
     /**

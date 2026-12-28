@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.116';
+export const WHATS_NEW_VERSION = '1.0.117';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,20 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Batch generation now respects marked headings: marked sections only produce Q&A cards (highlights kept as highlights), while highlights under unmarked headings become cloze cards.',
-        zh: '批量建卡按标记标题分优先级：带标记标题的段落只做问答卡、高亮原样保留；未标记标题下的高亮才生成 cloze 卡。',
+        en: 'Browse search now offers "Type: reading card" (type:read), matches recall-path and differentiation notes, shows where a hit came from, and adds path: / diff: operators.',
+        zh: '浏览搜索补齐「类型：阅读卡 type:read」，可搜路径点与鉴别点并标明命中来源，新增 path: / diff: 运算符。',
     },
     {
-        en: 'Reading cards are generated at regular-card granularity (heading form / cloze form) and then downgraded, instead of turning a whole note into one card. Deck and tags can be chosen in the dialogs.',
-        zh: '阅读卡按普通卡粒度先生成「标题形式 / 挖空形式」再降级，不再整篇变一张；新建与预览弹窗都能选牌组和标签。',
+        en: 'Ctrl+wheel zoom now works on every picture (question, answer, reading card, recall path, differentiation note and previews), steps gradually, remembers its level, and keeps image-occlusion masks aligned.',
+        zh: '所有图片都能 Ctrl+滚轮逐格缩放并记住倍率（问题面、答案面、阅读卡、路径点、鉴别点与预览），图片遮挡卡的蒙版也会同步放大。',
     },
     {
-        en: 'Two-tier reading destination: the red promote prompt stays at 3 points; at 10 points the footer button turns yellow and offers to pause the card as finished reading (recoverable from Browse).',
-        zh: '阅读卡两档归宿：3 分档红色升格按钮常亮；10 分档变黄提示「读熟了，收起来（暂停）」，可在浏览视图恢复。',
-    },
-    {
-        en: 'Reading cards now have full feature parity: deck, tags, audio recording/playback, recall-path and differentiation notes, and child-card creation with prefilled seeds.',
-        zh: '阅读卡功能与普通卡齐平：牌组、标签、音频录音与播放、路径点/鉴别点笔记、建子卡自动提示与预填全部补齐。',
+        en: 'The Defer button opens a menu: move back 1/2/3/5/10 cards or a custom count (default configurable, 1 by default), move to the end of today\'s queue, or reverse the remaining order.',
+        zh: '「延后」按钮改为菜单：可选后移 1/2/3/5/10 张或自定义张数（默认 1 张可改）、移到今天队尾、颠倒今天剩余顺序。',
     },
 ];
 

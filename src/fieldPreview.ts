@@ -1,4 +1,5 @@
 import { App, Component, MarkdownRenderer } from 'obsidian';
+import { attachImageZoom } from './imageFigure';
 import { tt } from './i18n';
 
 /**
@@ -97,6 +98,7 @@ export class FieldPreview {
             return;
         }
         this.el.addClass('is-visible');
+        attachImageZoom(this.body, this.body);
     }
 
     /**

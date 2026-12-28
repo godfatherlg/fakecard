@@ -162,12 +162,47 @@ export function makeImageZoomable(
     return ready;
 }
 
+/** Stable identity for a markdown picture, shared across renders and sessions. */
+export function imageZoomKey(img: HTMLImageElement): string {
+    const holder = img.parentElement?.instanceOf(HTMLElement)
+        && img.parentElement.hasClass('internal-embed')
+        ? img.parentElement
+        : null;
+    const raw = holder?.getAttribute('src')
+        || img.getAttribute('alt')
+        || img.getAttribute('data-src')
+        || img.getAttribute('src')
+        || '';
+    return raw.replace(/^app:\/\/[^/]+\//, '').toLowerCase();
+}
+
+export interface ImageZoomOptions {
+    /** Saved zoom per image key; only used to restore, never written here. */
+    initialZooms?: Record<string, number>;
+    /** Called after a gesture settles, with the image key and new zoom. */
+    onZoom?: (key: string, zoom: number) => void;
+}
+
 /**
  * Make every picture inside rendered markdown zoomable, including the ones
  * Obsidian resolves after the render promise settles (embeds load late).
  */
-export function attachImageZoom(container: HTMLElement, scroller: HTMLElement): void {
-    const wire = (img: HTMLImageElement): void => { void makeImageZoomable(img, scroller); };
+export function attachImageZoom(
+    container: HTMLElement,
+    scroller: HTMLElement,
+    options: ImageZoomOptions = {},
+): void {
+    const wire = (img: HTMLImageElement): void => {
+        const key = imageZoomKey(img);
+        const initial = options.initialZooms?.[key] ?? 1;
+        void makeImageZoomable(
+            img,
+            scroller,
+            undefined,
+            initial,
+            options.onZoom ? (zoom) => options.onZoom!(key, zoom) : undefined,
+        );
+    };
     container.querySelectorAll('img').forEach((img) => wire(img));
     container.addEventListener('load', (event) => {
         const target = event.target as Node | null;

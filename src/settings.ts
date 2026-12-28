@@ -90,6 +90,8 @@ export interface FakeCardSettings {
     consolidationLimit: number;
     /** Which not-yet-due cards come first in a batch. */
     aheadOrder: 'hardest' | 'earliest';
+    /** How many places back the review "Defer" menu moves a card. */
+    deferSteps: number;
     /**
      * Hold new cards while due cards already exceed the daily limit: a backlog
      * means the day is full, and new cards only add tomorrow's work.
@@ -236,6 +238,7 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     aheadBatch: 10,
     consolidationLimit: 20,
     aheadOrder: 'hardest',
+    deferSteps: 1,
     pauseNewWhenBacklogged: true,
     scaleEarlyReviews: true,
     showCardBadge: true,
@@ -297,6 +300,7 @@ const NUMBER_LIMITS: Record<string, { min: number; max?: number; decimals?: numb
     childAgainScore: { min: 0, max: 3 },
     readPromoteScore: { min: 1, max: 10, decimals: 1 },
     readArchiveScore: { min: 0, max: 50, decimals: 1 },
+    deferSteps: { min: 1, max: 50 },
     newCardsPerDay: { min: 0 },
     maxReviewsPerDay: { min: 1 },
     dayStartHour: { min: 0, max: 23 },
@@ -585,6 +589,11 @@ export class FakeCardSettingTab extends PluginSettingTab {
                         },
                         defaultValue: 'hardest',
                     },
+                },
+                {
+                    name: t('review.deferSteps.name'),
+                    desc: t('review.deferSteps.desc'),
+                    control: { type: 'number', key: 'deferSteps', min: 1, max: 50, step: 1 },
                 },
                 {
                     name: t('review.scaleEarly.name'),

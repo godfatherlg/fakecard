@@ -127,6 +127,8 @@ export interface CardRecord {
     mapView?: MapViewState;
     /** Image + mask groups for type 'image'. */
     image?: CardImage;
+    /** Saved Ctrl+wheel zoom for embedded markdown pictures, by image identity. */
+    imageZooms?: Record<string, number>;
     /**
      * Type-specific snapshot saved when a regular card is downgraded to a
      * reading card ('read'), so promotion can restore its original shape.

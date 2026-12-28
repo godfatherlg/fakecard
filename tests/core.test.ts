@@ -24,6 +24,7 @@ import { formatClock, pointsForRatio, slowStopRatio } from '../src/reviewClock';
 import { UndoStack } from '../src/reviewUndo';
 import { dayStreak, lastDays } from '../src/reviews';
 import { matchesQuery, type SearchContext } from '../src/search';
+import { suggestFor } from '../src/searchSuggest';
 import {
     clampDayStartHour,
     DEFAULT_DAY_START_HOUR,
@@ -823,6 +824,34 @@ describe('search', () => {
     it('matches numeric properties', () => {
         expect(matchesQuery(due, 'prop:due<7 prop:ivl>=2', context())).toBe(true);
         expect(matchesQuery(due, 'prop:reps>10', context())).toBe(false);
+    });
+
+    it('matches recall path and differentiation notes in free text and dedicated operators', () => {
+        const noted = card({
+            pathPoint: '先确认逆时针方向',
+            differentiationPoint: '与旋前肌损伤区分',
+        });
+        expect(matchesQuery(noted, '逆时针', context())).toBe(true);
+        expect(matchesQuery(noted, '旋前肌', context())).toBe(true);
+        expect(matchesQuery(noted, 'path:逆时针', context())).toBe(true);
+        expect(matchesQuery(noted, 'diff:旋前肌', context())).toBe(true);
+        expect(matchesQuery(noted, 'path:旋前肌', context())).toBe(false);
+        expect(matchesQuery(noted, 'diff:逆时针', context())).toBe(false);
+        expect(matchesQuery(noted, 'front:逆时针', context())).toBe(false);
+        expect(matchesQuery(noted, 'back:逆时针', context())).toBe(false);
+        expect(suggestFor('pa', 'pa'.length, { decks: [], tags: [] })?.items.map((i) => i.insert))
+            .toContain('path:');
+        expect(suggestFor('di', 'di'.length, { decks: [], tags: [] })?.items.map((i) => i.insert))
+            .toContain('diff:');
+    });
+
+    it('matches and suggests reading-card type', () => {
+        const reading = card({ type: 'read' });
+        expect(matchesQuery(reading, 'type:read', context())).toBe(true);
+        expect(matchesQuery(due, 'type:read', context())).toBe(false);
+        expect(matchesQuery(reading, '-type:read', context())).toBe(false);
+        const result = suggestFor('type:r', 'type:r'.length, { decks: [], tags: [] });
+        expect(result?.items.map((item) => item.insert)).toEqual(['type:read']);
     });
 
     it('matches buried cards separately from due ones', () => {

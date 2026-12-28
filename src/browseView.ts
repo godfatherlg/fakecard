@@ -8,7 +8,7 @@ import { attachImageZoom, buildImageFigure, makeImageZoomable } from './imageFig
 import { stripVirtualLinkHrefs } from './internalLinks';
 import { renderMindmap } from './mapView';
 import { parseOutline } from './outline';
-import { tt, ttf } from './i18n';
+import { isChinese, tt, ttf } from './i18n';
 import { openCardEditor } from './reviewEdit';
 import { openReadTransition } from './readCardFlow';
 import { matchesQuery, SearchContext } from './search';
@@ -458,6 +458,8 @@ export class BrowseView extends ItemView {
 
         add(tt('Question only') + '  front:', 'front:');
         add(tt('Answer only') + '  back:', 'back:');
+        add(tt('In recall path') + '  path:', 'path:');
+        add(tt('In differentiation note') + '  diff:', 'diff:');
 
         menu.addSeparator();
         add(tt('New cards') + '  is:new', 'is:new');
@@ -474,6 +476,7 @@ export class BrowseView extends ItemView {
         add(tt('Type: cloze') + '  type:cloze', 'type:cloze');
         add(tt('Type: image') + '  type:image', 'type:image');
         add(tt('Type: mind map') + '  type:map', 'type:map');
+        add(tt('Type: reading card') + '  type:read', 'type:read');
 
         menu.addSeparator();
         for (const deck of this.decks) add(`${tt('Deck')}: ${deckDisplayName(deck)}`, `deck:${deckDisplayName(deck)}`);
@@ -562,7 +565,7 @@ export class BrowseView extends ItemView {
 
         const search = searchWrap.createEl('input', { cls: 'fakecard-browse-search' });
         search.type = 'search';
-        search.placeholder = tt('Search… (deck:deckname tag:tag is:due is:child -tag:x prop:due<7, or paste a card ID)');
+        search.placeholder = tt('Search… (deck:deckname tag:tag type:read is:due is:child -tag:x prop:due<7, or paste a card ID)');
         search.value = this.query;
         search.addEventListener('input', () => {
             this.query = search.value;
@@ -1203,7 +1206,7 @@ export class BrowseView extends ItemView {
                 this,
             ).then(() => {
                 stripVirtualLinkHrefs(content);
-                attachImageZoom(content, content);
+                attachImageZoom(content, content, { initialZooms: card.imageZooms });
             });
         }, (details) => {
             details.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -1248,7 +1251,7 @@ export class BrowseView extends ItemView {
             // Pictures a cloze or Q&A card embeds zoom the same way, right
             // here in the preview - no dialog to open first.
             stripVirtualLinkHrefs(el);
-            attachImageZoom(el, el);
+            attachImageZoom(el, el, { initialZooms: card.imageZooms });
         });
     }
 
@@ -1282,7 +1285,8 @@ export class BrowseView extends ItemView {
      * What a search term hit, when it was not the front.
      *
      * The list prints the front only; a card matched through a word in its
-     * answer (or in a hidden cloze hole) would otherwise look like a bug.
+     * answer, recall path or differentiation note would otherwise look like a
+     * bug. Say which field matched, with a short excerpt.
      */
     private matchHint(card: CardRecord): string | null {
         const terms = this.query
@@ -1293,15 +1297,29 @@ export class BrowseView extends ItemView {
         if (terms.length === 0) return null;
 
         const front = card.front.toLowerCase();
-        const rest = `${card.back}\n${card.clozeText ?? ''}`;
-        const lowered = rest.toLowerCase();
-        const hit = terms.find((term) => !front.includes(term) && lowered.includes(term));
-        if (!hit) return null;
+        const answer = `${card.back}\n${card.clozeText ?? ''}\n${card.mapText ?? ''}`;
+        const fields = [
+            { label: tt('Recall path'), text: card.pathPoint ?? '' },
+            { label: tt('Differentiation point'), text: card.differentiationPoint ?? '' },
+            { label: tt('Answer'), text: answer },
+        ].map((field) => ({ ...field, lowered: field.text.toLowerCase() }));
+        const hits = fields.filter(
+            (field) => field.text.trim() !== ''
+                && terms.some((term) => !front.includes(term) && field.lowered.includes(term)),
+        );
+        if (hits.length === 0) return null;
 
-        const at = lowered.indexOf(hit);
+        const first = hits[0];
+        const hit = terms.find((term) => !front.includes(term) && first.lowered.includes(term))!;
+        const at = first.lowered.indexOf(hit);
         const from = Math.max(0, at - 24);
-        const excerpt = rest.slice(from, at + hit.length + 32).replace(/\s+/g, ' ').trim();
-        return ttf('matched in the answer: {text}', { text: from > 0 ? `…${excerpt}` : excerpt });
+        const excerpt = first.text.slice(from, at + hit.length + 32).replace(/\s+/g, ' ').trim();
+        const snippet = from > 0 ? `…${excerpt}` : excerpt;
+        if (hits.length === 1 && first.label === tt('Answer')) {
+            return ttf('matched in the answer: {text}', { text: snippet });
+        }
+        const labels = hits.map((field) => field.label).join(isChinese() ? '、' : ', ');
+        return ttf('matched in {fields}: {text}', { fields: labels, text: snippet });
     }
 
     /**
