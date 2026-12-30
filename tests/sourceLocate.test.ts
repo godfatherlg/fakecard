@@ -234,6 +234,28 @@ describe('imported source snapshots', () => {
         expect(findSourceSnapshot(content, qa)).toBe('二、原始材料中的关键句子出现在这里');
     });
 
+    it('prefers the distinctive block start over an earlier generic short line', () => {
+        const snapshot = [
+            '- 111.杨老师经常担心的问题是学生们需要的吗',
+            '    答案:==D==',
+            '    解析:四字表明尚未达最高阶段',
+        ].join('\n');
+        const cloze = card({
+            type: 'cloze',
+            clozeText: snapshot.replace(/==/g, ''),
+            source: { path: '题库.md', snapshot },
+        });
+        const lines = [
+            '- 77.黄老师经常带学生到学校的荷花池观察荷叶和荷花',
+            '    答案:D',
+            '    解析:新课改强调教师是课程的建设者和开发者',
+            '- 111.杨老师经常担心的问题是学生们需要的吗',
+            '    答案:D',
+            '    解析:四字表明尚未达最高阶段',
+        ];
+        expect(findSourceLineMatch(lines, cloze)).toEqual({ index: 3, score: 1 });
+    });
+
     it('returns nothing when neither the card nor the source excerpt is in the note', () => {
         const qa = card({ type: 'qa', front: '问题', back: '完全无关的答案' });
         expect(findSourceSnapshot('# 其他笔记\n\n另一段内容', qa)).toBeUndefined();

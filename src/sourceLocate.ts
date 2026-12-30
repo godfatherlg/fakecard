@@ -58,12 +58,12 @@ export function normalizeSourceLine(line: string): string {
     return normalizeSourceText(text);
 }
 
-interface BigramProfile {
+export interface BigramProfile {
     counts: Map<string, number>;
     total: number;
 }
 
-function bigramProfile(value: string): BigramProfile {
+export function bigramProfile(value: string): BigramProfile {
     const counts = new Map<string, number>();
     if (value.length === 0) return { counts, total: 0 };
     if (value.length === 1) {
@@ -77,7 +77,7 @@ function bigramProfile(value: string): BigramProfile {
     return { counts, total: value.length - 1 };
 }
 
-function diceProfiles(a: BigramProfile, b: BigramProfile): number {
+export function diceProfiles(a: BigramProfile, b: BigramProfile): number {
     if (a.total === 0 || b.total === 0) return 0;
     let overlap = 0;
     // Walk the smaller map; each occurrence is used at most once.
@@ -259,26 +259,71 @@ export interface SourceLineMatch {
     score: number;
 }
 
+/** How well the lines after `index` continue with the following anchors. */
+function scoreFollowingLines(
+    lines: readonly string[],
+    index: number,
+    following: readonly string[],
+): number {
+    let total = 0;
+    let count = 0;
+    for (let offset = 0; offset < following.length; offset++) {
+        const at = index + 1 + offset;
+        if (at >= lines.length) break;
+        const normalized = normalizeSourceLine(lines[at]);
+        if (!normalized) continue;
+        total += scoreNormalizedMatch(normalized, following[offset]);
+        count++;
+    }
+    return count > 0 ? total / count : 0;
+}
+
 function findBestLine(
     lines: readonly string[],
     candidates: readonly string[],
     accept?: (line: string) => boolean,
 ): SourceLineMatch | null {
     if (candidates.length === 0) return null;
-    let best: SourceLineMatch | null = null;
-    for (let index = 0; index < lines.length; index++) {
-        const line = lines[index];
-        if (accept && !accept(line)) continue;
-        const normalized = normalizeSourceLine(line);
-        if (!normalized) continue;
-        let score = 0;
-        for (const candidate of candidates) {
-            score = Math.max(score, scoreNormalizedMatch(normalized, candidate));
-            if (score >= 0.999) break;
+    // Distinctive anchors first: a short line like "答案:D" repeats dozens of
+    // times in a question bank and must not outrank the unique question line
+    // that starts the card's block just because it appears earlier in the file.
+    const ordered = [...candidates].sort((a, b) => b.length - a.length);
+    let fallback: SourceLineMatch | null = null;
+
+    for (let c = 0; c < ordered.length; c++) {
+        const candidate = ordered[c];
+        const following = ordered.slice(c + 1, c + 5);
+        let best: SourceLineMatch | null = null;
+        const exact: SourceLineMatch[] = [];
+        for (let index = 0; index < lines.length; index++) {
+            const line = lines[index];
+            if (accept && !accept(line)) continue;
+            const normalized = normalizeSourceLine(line);
+            if (!normalized) continue;
+            const score = scoreNormalizedMatch(normalized, candidate);
+            if (score < SOURCE_MATCH_THRESHOLD) continue;
+            if (score > (best?.score ?? 0)) best = { index, score };
+            if (score >= 0.999) exact.push({ index, score });
         }
-        if (score > (best?.score ?? 0)) best = { index, score };
+        if (!best) continue;
+        if (!fallback || best.score > fallback.score) fallback = best;
+        if (best.score < 0.95) continue;
+
+        // When a strong anchor has several exact occurrences, prefer the one
+        // whose following lines continue with the rest of the snapshot.
+        const pool = exact.length > 0 ? exact : [best];
+        let chosen = pool[0];
+        let bestCoherence = -1;
+        for (const match of pool) {
+            const coherence = scoreFollowingLines(lines, match.index, following);
+            if (coherence > bestCoherence) {
+                bestCoherence = coherence;
+                chosen = match;
+            }
+        }
+        return chosen;
     }
-    return best && best.score >= SOURCE_MATCH_THRESHOLD ? best : null;
+    return fallback;
 }
 
 /**

@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.117';
+export const WHATS_NEW_VERSION = '1.0.118';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Browse search now offers "Type: reading card" (type:read), matches recall-path and differentiation notes, shows where a hit came from, and adds path: / diff: operators.',
-        zh: '浏览搜索补齐「类型：阅读卡 type:read」，可搜路径点与鉴别点并标明命中来源，新增 path: / diff: 运算符。',
+        en: 'The Defer menu is now "Move back one card" (tap repeatedly, commits after 1.2s of quiet), "Move to the end of today\'s queue", and "Restore deferred cards" (pulls the parked tail back in order).',
+        zh: '「延后」菜单精简为三项：「后移一张」（可连点、停 1.2 秒生效）、「移到今天队尾」、「拉回延后卡」（按放入顺序收回）。',
     },
     {
-        en: 'Ctrl+wheel zoom now works on every picture (question, answer, reading card, recall path, differentiation note and previews), steps gradually, remembers its level, and keeps image-occlusion masks aligned.',
-        zh: '所有图片都能 Ctrl+滚轮逐格缩放并记住倍率（问题面、答案面、阅读卡、路径点、鉴别点与预览），图片遮挡卡的蒙版也会同步放大。',
+        en: 'Fixed "Open the note this card came from" in long notes: the most distinctive anchor line now wins over repeated short lines like "答案:D", landing on the card\'s own block.',
+        zh: '修复长笔记中「打开这张卡片的来源笔记」跳错行的问题：优先匹配最独特的题干行，不再被重复的短「答案:D」抢先命中。',
     },
     {
-        en: 'The Defer button opens a menu: move back 1/2/3/5/10 cards or a custom count (default configurable, 1 by default), move to the end of today\'s queue, or reverse the remaining order.',
-        zh: '「延后」按钮改为菜单：可选后移 1/2/3/5/10 张或自定义张数（默认 1 张可改）、移到今天队尾、颠倒今天剩余顺序。',
+        en: 'New "Similar cards" button in review and Browse: grey with no matches, clickable above the configurable threshold (default 70%), red at 90%+. Q&A scores question 0.75 / answer 0.25; cloze and mind-map cards compare whole text equally.',
+        zh: '复习与浏览预览新增常驻「相似卡片」按钮：无相似置灰、达到阈值（默认 70%）可点、90% 以上变红；问答卡按题目 0.75 / 答案 0.25 计分，cloze 与导图卡全文等权比对。',
     },
 ];
 

@@ -18,6 +18,7 @@ import { preserveLineIndent } from './reviewRender';
 import { renderStudyNotes } from './studyNotesView';
 import { nextStudyDayStart, studyDayStart } from './studyDay';
 import { parseTags, setFakecardTooltip } from './ui';
+import { mountSimilarButton } from './similarCardsButton';
 import { renderViewNav } from './viewNav';
 import type { SavedSearch } from './settings';
 import type FakeCardPlugin from '../main';
@@ -1011,6 +1012,7 @@ export class BrowseView extends ItemView {
         }
 
         const actions = previewEl.createDiv({ cls: 'fakecard-browse-actions' });
+        void mountSimilarButton(actions, this.plugin, selected, 'fakecard-browse-similar', tt('Similar cards'));
         actions.createEl('button', { text: tt('↗ Source') }).addEventListener('click', () => {
             void jumpToCardSource(this.app, selected);
         });

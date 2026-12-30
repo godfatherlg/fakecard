@@ -831,6 +831,89 @@
   background: var(--color-red);
 }
 
+/* Similar-cards button: always present, grey when nothing reaches the
+   configured threshold, red at 90%+ (same visual language as the child button). */
+.fakecard-review-icon:disabled,
+.fakecard-browse-similar:disabled {
+  color: var(--text-faint);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fakecard-review-icon:disabled:hover,
+.fakecard-browse-similar:disabled:hover {
+  background: none;
+  color: var(--text-faint);
+}
+
+.fakecard-browse-similar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fakecard-browse-similar svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fakecard-browse-similar.is-armed {
+  color: var(--text-error);
+  background: color-mix(in srgb, var(--color-red) 16%, transparent);
+}
+
+.fakecard-browse-similar.is-armed:hover {
+  color: var(--text-on-accent);
+  background: var(--color-red);
+}
+
+.fakecard-similar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.fakecard-similar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.fakecard-similar-score {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fakecard-similar-row.is-high .fakecard-similar-score {
+  color: var(--text-error);
+}
+
+.fakecard-similar-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.fakecard-similar-type {
+  font-size: 0.78em;
+  color: var(--text-faint);
+  text-transform: uppercase;
+}
+
+.fakecard-similar-front {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Confirmation shown before a child card is built below the threshold. */
 .fakecard-child-prompt-score {
   font-weight: 600;

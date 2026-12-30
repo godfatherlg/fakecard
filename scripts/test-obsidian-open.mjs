@@ -8,6 +8,8 @@
  *
  * Usage: node scripts/test-obsidian-open.mjs <port> <vault-path>
  */
+import { PLACE_ON_SECONDARY_JS, cacheSecondaryDisplay } from './secondary-display.mjs';
+
 const port = process.argv[2] ?? '9222';
 const vaultPath = process.argv[3] ?? 'F:\\OBtest\\test';
 
@@ -76,25 +78,13 @@ async function readState() {
     }
 }
 
-async function maximizeWindow() {
+async function placeOnSecondary() {
     const page = await getPage();
     const { ws, evaluate } = await connect(page);
     try {
-        return await evaluate(`(() => {
-            const win = require('electron').remote.getCurrentWindow();
-            win.maximize();
-            return win.isMaximized();
-        })()`);
-    } finally {
-        ws.close();
-    }
-}
-
-async function isMaximized() {
-    const page = await getPage();
-    const { ws, evaluate } = await connect(page);
-    try {
-        return await evaluate(`require('electron').remote.getCurrentWindow().isMaximized()`);
+        const result = await evaluate(PLACE_ON_SECONDARY_JS);
+        cacheSecondaryDisplay(result);
+        return result?.onSecondary === true;
     } finally {
         ws.close();
     }
@@ -137,7 +127,7 @@ async function openVault() {
 
 let opened = false;
 let trusted = false;
-let maximized = false;
+let onSecondary = false;
 let finalState = null;
 
 for (let attempt = 0; attempt < 35; attempt++) {
@@ -146,16 +136,15 @@ for (let attempt = 0; attempt < 35; attempt++) {
         state = await readState();
     } catch {
         // The renderer can be replaced while a vault is opening; reconnect.
-        await sleep(1000);
+        try { onSecondary = await placeOnSecondary(); } catch { }
+        await sleep(250);
         continue;
     }
 
-    if (!maximized) {
-        try {
-            maximized = await maximizeWindow();
-        } catch {
-            // The window is still appearing; retry next round.
-        }
+    try {
+        onSecondary = await placeOnSecondary();
+    } catch {
+        // The window is still appearing; retry next round.
     }
 
     if (state.fake) {
@@ -183,7 +172,7 @@ for (let attempt = 0; attempt < 35; attempt++) {
         continue;
     }
 
-    await sleep(1000);
+    await sleep(250);
 }
 
 if (!finalState) {
@@ -191,25 +180,16 @@ if (!finalState) {
 }
 
 // Obsidian restores its saved window bounds shortly after the workspace is
-// ready, which can undo a maximize requested too early. Wait for that restore,
-// then maximize and verify once more.
-await sleep(1200);
-maximized = false;
-for (let attempt = 0; attempt < 3; attempt++) {
+// ready, which can undo a move requested too early. Wait for that restore,
+// then place on the secondary monitor and verify once more.
+await sleep(1500);
+for (let attempt = 0; attempt < 4; attempt++) {
     try {
-        await maximizeWindow();
+        onSecondary = await placeOnSecondary();
     } catch {
         // The window may still be settling; retry.
     }
-    await sleep(600);
-    try {
-        if (await isMaximized()) {
-            maximized = true;
-            break;
-        }
-    } catch {
-        // Retry.
-    }
+    await sleep(800);
 }
 
 console.log(JSON.stringify({
@@ -217,5 +197,5 @@ console.log(JSON.stringify({
     version: finalState.version,
     opened,
     trusted,
-    maximized,
+    onSecondary,
 }, null, 2));
