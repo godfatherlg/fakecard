@@ -1,11 +1,18 @@
 import type { CardRecord } from './card';
 import { bigramProfile, diceProfiles, normalizeSourceText, type BigramProfile } from './sourceLocate';
 
-/** Similarity at or above this level turns the button red. */
-export const SIMILAR_CARD_RED_THRESHOLD = 90;
-/** For Q&A vs Q&A: question similarity counts three times as much as answer. */
-const FRONT_WEIGHT = 0.75;
-const BACK_WEIGHT = 0.25;
+/** Default red threshold, overridable in settings. */
+export const SIMILAR_CARD_RED_DEFAULT = 90;
+/** Default question share when weighted Q&A matching is enabled (75 / 25). */
+export const SIMILAR_CARD_FRONT_DEFAULT = 75;
+const DEFAULT_FRONT_SHARE = 0.75;
+
+export interface SimilarityOptions {
+    /** Score Q&A vs Q&A as A * frontShare + B * (1 - frontShare). */
+    weightedQa: boolean;
+    /** Question share, 0-1; answer+notes get the remaining share. */
+    frontShare: number;
+}
 
 export interface SimilarCardHit {
     card: CardRecord;
@@ -29,6 +36,20 @@ export function cardWholeText(card: CardRecord): string {
     }
 }
 
+/** Answer plus study notes, used as the lower-weighted side of Q&A vs Q&A. */
+function cardAnswerAndNotes(card: CardRecord): string {
+    return [card.back, card.pathPoint, card.differentiationPoint]
+        .filter((part): part is string => Boolean(part?.trim()))
+        .join('\n');
+}
+
+/** Whole card plus answer and study notes, used for all non-QA-pair matches. */
+function cardContentWithNotes(card: CardRecord): string {
+    return [cardWholeText(card), card.back, card.pathPoint, card.differentiationPoint]
+        .filter((part): part is string => Boolean(part?.trim()))
+        .join('\n');
+}
+
 const profileCache = new Map<string, BigramProfile>();
 const PROFILE_CACHE_LIMIT = 4000;
 
@@ -50,13 +71,18 @@ function sameGroup(a: CardRecord, b: CardRecord): boolean {
 /**
  * Content similarity between two cards, as a percentage.
  *
- * Q&A vs Q&A scores the question and answer separately and combines them as
- * `A * 0.75 + B * 0.25`, so cards sharing one question ("one question, several
- * answers") are flagged even when the answers differ. Every other combination
- * (including cloze and mind-map cards, which are both outline text) uses one
- * equal-weight Dice coefficient over whole-card text.
+ * By default every pair compares whole-card text (including answer, recall
+ * paths and differentiation notes) with one equal-weight Dice coefficient.
+ * When `options.weightedQa` is enabled, Q&A vs Q&A instead scores the question
+ * (A) and answer plus study notes (B) separately and combines them as
+ * `A * frontShare + B * (1 - frontShare)`, so "one question, several answers"
+ * cards are flagged even when the answers differ.
  */
-export function cardSimilarity(a: CardRecord, b: CardRecord): number {
+export function cardSimilarity(
+    a: CardRecord,
+    b: CardRecord,
+    options: SimilarityOptions = { weightedQa: false, frontShare: DEFAULT_FRONT_SHARE },
+): number {
     if (a.id === b.id || sameGroup(a, b)) return 0;
 
     if (a.type === 'image' || b.type === 'image') {
@@ -65,13 +91,14 @@ export function cardSimilarity(a: CardRecord, b: CardRecord): number {
         return pa && pa === pb ? 100 : 0;
     }
 
-    if (a.type === 'qa' && b.type === 'qa') {
+    if (options.weightedQa && a.type === 'qa' && b.type === 'qa') {
+        const share = Math.max(0, Math.min(1, options.frontShare));
         const front = diceProfiles(profileFor(a.front), profileFor(b.front));
-        const back = diceProfiles(profileFor(a.back), profileFor(b.back));
-        return Math.round((FRONT_WEIGHT * front + BACK_WEIGHT * back) * 1000) / 10;
+        const back = diceProfiles(profileFor(cardAnswerAndNotes(a)), profileFor(cardAnswerAndNotes(b)));
+        return Math.round((share * front + (1 - share) * back) * 1000) / 10;
     }
 
-    return Math.round(diceProfiles(profileFor(cardWholeText(a)), profileFor(cardWholeText(b))) * 1000) / 10;
+    return Math.round(diceProfiles(profileFor(cardContentWithNotes(a)), profileFor(cardContentWithNotes(b))) * 1000) / 10;
 }
 
 /** Other cards at or above `thresholdPercent`, sorted by similarity descending. */
@@ -80,12 +107,13 @@ export function findSimilarCards(
     cards: readonly CardRecord[],
     thresholdPercent: number,
     limit = 20,
+    options: SimilarityOptions = { weightedQa: false, frontShare: DEFAULT_FRONT_SHARE },
 ): SimilarCardHit[] {
     if (thresholdPercent > 100) return [];
     const hits: SimilarCardHit[] = [];
     for (const card of cards) {
         if (!card?.id || card.id === target.id) continue;
-        const score = cardSimilarity(target, card);
+        const score = cardSimilarity(target, card, options);
         if (score >= thresholdPercent) hits.push({ card, score });
     }
     hits.sort((a, b) => b.score - a.score || a.card.id.localeCompare(b.card.id));

@@ -92,6 +92,12 @@ export interface FakeCardSettings {
     aheadOrder: 'hardest' | 'earliest';
     /** Minimum content similarity (%) to offer the similar-cards button. */
     similarCardThreshold: number;
+    /** Similarity (%) at or above which the similar-cards button turns red. */
+    similarCardRedThreshold: number;
+    /** Score Q&A vs Q&A as A * frontWeight + B * (100 - frontWeight). */
+    similarCardWeightedQa: boolean;
+    /** Question weight (%) when weighted Q&A matching is enabled. */
+    similarCardFrontWeight: number;
     /**
      * Hold new cards while due cards already exceed the daily limit: a backlog
      * means the day is full, and new cards only add tomorrow's work.
@@ -239,6 +245,9 @@ export const DEFAULT_SETTINGS: FakeCardSettings = {
     consolidationLimit: 20,
     aheadOrder: 'hardest',
     similarCardThreshold: 70,
+    similarCardRedThreshold: 90,
+    similarCardWeightedQa: false,
+    similarCardFrontWeight: 75,
     pauseNewWhenBacklogged: true,
     scaleEarlyReviews: true,
     showCardBadge: true,
@@ -301,6 +310,8 @@ const NUMBER_LIMITS: Record<string, { min: number; max?: number; decimals?: numb
     readPromoteScore: { min: 1, max: 10, decimals: 1 },
     readArchiveScore: { min: 0, max: 50, decimals: 1 },
     similarCardThreshold: { min: 0, max: 100 },
+    similarCardRedThreshold: { min: 0, max: 100 },
+    similarCardFrontWeight: { min: 0, max: 100 },
     newCardsPerDay: { min: 0 },
     maxReviewsPerDay: { min: 1 },
     dayStartHour: { min: 0, max: 23 },
@@ -594,6 +605,22 @@ export class FakeCardSettingTab extends PluginSettingTab {
                     name: t('review.similarThreshold.name'),
                     desc: t('review.similarThreshold.desc'),
                     control: { type: 'number', key: 'similarCardThreshold', min: 0, max: 100, step: 1 },
+                },
+                {
+                    name: t('review.similarRedThreshold.name'),
+                    desc: t('review.similarRedThreshold.desc'),
+                    control: { type: 'number', key: 'similarCardRedThreshold', min: 0, max: 100, step: 1 },
+                },
+                {
+                    name: t('review.similarWeightedQa.name'),
+                    desc: t('review.similarWeightedQa.desc'),
+                    control: { type: 'toggle', key: 'similarCardWeightedQa' },
+                },
+                {
+                    name: t('review.similarFrontWeight.name'),
+                    desc: t('review.similarFrontWeight.desc'),
+                    visible: () => Boolean(this.plugin.settings.similarCardWeightedQa),
+                    control: { type: 'number', key: 'similarCardFrontWeight', min: 0, max: 100, step: 1 },
                 },
                 {
                     name: t('review.scaleEarly.name'),

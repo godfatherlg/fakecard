@@ -1,6 +1,7 @@
 ﻿import { App, Component, MarkdownRenderer } from 'obsidian';
 
 import { renderInlineMd } from './inlineMd';
+import { bindInternalLinks } from './internalLinks';
 import type { OutlineNode } from './outline';
 import { splitNodeText } from './outline';
 
@@ -435,6 +436,11 @@ export async function renderMindmap(
     // are skipped outright - their spans already hold what was rendered for the
     // same line. The cache is bounded because the panel is not.
     if (options.app && options.sourcePath) {
+        // The canvas has no `.markdown-rendered` class, so Obsidian's own link
+        // click handler does not reach rendered node links; bind the same
+        // delegated handler the card body and study notes use. Hover preview
+        // already works through Obsidian's global hover-linkifier.
+        bindInternalLinks(options.app, host, options.sourcePath);
         const component = new Component();
         await Promise.all(pendingMarkdown.map(async (entry) => {
             const spans = entry.el.querySelectorAll<HTMLElement>('[data-raw]');

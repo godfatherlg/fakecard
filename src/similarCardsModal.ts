@@ -2,7 +2,7 @@ import { App, Modal } from 'obsidian';
 
 import type FakeCardPlugin from '../main';
 import { tt, ttf } from './i18n';
-import { SIMILAR_CARD_RED_THRESHOLD, type SimilarCardHit } from './similarCards';
+import { SIMILAR_CARD_RED_DEFAULT, type SimilarCardHit } from './similarCards';
 
 /** List cards similar to the one on screen; clicking one opens it in Browse. */
 export class SimilarCardsModal extends Modal {
@@ -19,10 +19,11 @@ export class SimilarCardsModal extends Modal {
         contentEl.empty();
         contentEl.createEl('h2', { text: ttf('Similar cards ({count})', { count: this.hits.length }) });
         contentEl.createEl('p', { cls: 'fakecard-help', text: tt('Click a card to open it in Browse.') });
+        const redThreshold = Math.max(0, Math.min(100, this.plugin.settings.similarCardRedThreshold ?? SIMILAR_CARD_RED_DEFAULT));
         const list = contentEl.createDiv({ cls: 'fakecard-similar-list' });
         for (const hit of this.hits) {
             const row = list.createEl('button', { cls: 'fakecard-similar-row' });
-            if (hit.score >= SIMILAR_CARD_RED_THRESHOLD) row.addClass('is-high');
+            if (hit.score >= redThreshold) row.addClass('is-high');
             row.createSpan({
                 cls: 'fakecard-similar-score',
                 text: `${Math.round(hit.score)}%`,

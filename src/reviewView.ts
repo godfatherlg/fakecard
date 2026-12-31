@@ -743,6 +743,11 @@ export class ReviewView extends ItemView {
         const body = container.createDiv({ cls: 'fakecard-review-body' });
         // A map brings its own scrolling: the body must not scroll under it.
         if (card.type === 'map') body.addClass('is-map');
+        // Unless the map card also has study notes below it, which need their
+        // own vertical room when an image inside them is zoomed.
+        if (card.pathPoint?.trim() || card.differentiationPoint?.trim()) {
+            body.addClass('has-study-notes');
+        }
         this.hover.attach(body, card);
 
         if (card.type === 'read') {

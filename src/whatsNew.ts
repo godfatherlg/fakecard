@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.118';
+export const WHATS_NEW_VERSION = '1.0.119';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'The Defer menu is now "Move back one card" (tap repeatedly, commits after 1.2s of quiet), "Move to the end of today\'s queue", and "Restore deferred cards" (pulls the parked tail back in order).',
-        zh: '「延后」菜单精简为三项：「后移一张」（可连点、停 1.2 秒生效）、「移到今天队尾」、「拉回延后卡」（按放入顺序收回）。',
+        en: 'Mind-map cards with study notes now keep the map at its full question-side size on the answer side, with notes (and zoomed pictures) below the fold and scrollable; links inside map nodes are now clickable.',
+        zh: '带鉴别点/路径点的导图卡翻到答案面后，导图保持与问题面一致的大小，鉴别点排在下方按需滚动查看（放大图片也能滚到底）；导图节点里的链接现在可以点击打开了。',
     },
     {
-        en: 'Fixed "Open the note this card came from" in long notes: the most distinctive anchor line now wins over repeated short lines like "答案:D", landing on the card\'s own block.',
-        zh: '修复长笔记中「打开这张卡片的来源笔记」跳错行的问题：优先匹配最独特的题干行，不再被重复的短「答案:D」抢先命中。',
-    },
-    {
-        en: 'New "Similar cards" button in review and Browse: grey with no matches, clickable above the configurable threshold (default 70%), red at 90%+. Q&A scores question 0.75 / answer 0.25; cloze and mind-map cards compare whole text equally.',
-        zh: '复习与浏览预览新增常驻「相似卡片」按钮：无相似置灰、达到阈值（默认 70%）可点、90% 以上变红；问答卡按题目 0.75 / 答案 0.25 计分，cloze 与导图卡全文等权比对。',
+        en: 'Similar-card matching now includes answers, recall paths and differentiation notes. The red threshold is configurable (default 90%), and Q&A question weighting is an optional toggle (off by default; when on, set only the question weight, default 75 / 25).',
+        zh: '相似卡片比对纳入答案、路径点与鉴别点；变红阈值可在设置页调整（默认 90%）；新增「问答卡按权重匹配」开关（默认关闭，打开后只需设题目权重，默认 75 / 25）。',
     },
 ];
 

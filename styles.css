@@ -3074,6 +3074,24 @@ body.theme-dark .fakecard-image-mask-label {
   overflow: hidden;
 }
 
+/* A map card that also has recall-path / differentiation notes: keep the map
+   canvas exactly the same height as on the question side and put the notes
+   below the fold, so the body can scroll down to them (including zoomed
+   pictures) without the notes covering or shrinking the map on reveal. */
+.fakecard-review-body.is-map.has-study-notes {
+  overflow-y: auto;
+}
+
+.fakecard-review-body.is-map.has-study-notes > .fakecard-map-host {
+  flex: 0 0 100%;
+  min-height: 260px;
+}
+
+.fakecard-review-body.is-map.has-study-notes .fakecard-study-notes {
+  flex: 0 0 auto;
+  padding: 12px 18px 18px;
+}
+
 .fakecard-map-host {
   width: 100%;
   height: 100%;
