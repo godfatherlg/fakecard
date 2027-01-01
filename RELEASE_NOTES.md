@@ -1,41 +1,31 @@
-# 1.0.120
+# 1.0.121
 
 ## 中文
 
-本次更新为图片卡新增 OCR 文本流程，改进导图的连线与拥挤分支布局，并细化相似卡和子卡逻辑：
+本次更新重做导图的分支布局：分支很多时改用紧凑的淡色背景框，框内不再出现连线，改由淡色一一对应上下级：
 
-- **图片卡 OCR 文本页**：复习工具栏与浏览预览新增图片卡专用按钮（`scan-text` 图标）。点击后在侧边分栏以 Obsidian 原生编辑器打开该卡的 OCR 文本页，顶部工具条有：
-  - 「让 AI OCR（复制 ID 与提示词）」：复制卡片 ID 与提示词（要求把问题面遮蔽内容用 `==...==` 高亮）；
-  - 「转成 Cloze 卡」/「转成导图卡」：先把 `==...==` 高亮转成 `{{c1::...}}`，打开对应的现有编辑面板继续调整分组与挖空；点「创建卡片」才真正建卡，继承原图片卡的 FSRS 数据并暂停原卡；
-  - 「保存 OCR 文本」：写成永久文件 `fakecard/ocr/<卡片ID>.md`，不转换也一直留存，再次打开直接载入；
-- **OCR 联动**：有 OCR 的图片卡，作答/记忆时间按 OCR 高亮（挖空）区域的字数算（无高亮按 OCR 全文，无 OCR 才按蒙版面积）；相似/重复卡与浏览搜索使用 OCR 正文（命中提示「命中在 OCR」）；AI 复制面板与评分复制用 OCR 正文替代图片（高亮按 cloze 规则：问题面 `____`、参考答案原文）；JSON 导出附 `ocr` 字段、CSV 增 `OCR` 列；图片卡复习时仍按原样渲染，不做 cloze 渲染；
-- **导图连线与拥挤分支**：连线加粗提亮至 `2px --text-muted`，纵向间隔加大；直接子节点超过 6 个的分支改为「两列 + 背景框」：前一半左列、后一半右列（各列内从上到下按原序），父节点只用一条强调色连线接到背景框，下一同级分支排在框下方；背景框边框与连线同粗同色；
-- **导图节点链接可点击**：`[[笔记]]`、`[[PDF#page=…|pdf]]`、`[[视频#t=…|视频]]` 等链接现在可以点击打开（新标签，Ctrl/Cmd 分屏），悬停预览照旧；
-- **相似卡细化**：答案、路径点与鉴别点一起纳入相似度；新增「相似卡片变红阈值」（0–100，默认 90）；新增「问答卡按权重匹配」开关（默认关闭：题目/答案/笔记全文等权；打开后只设「题目权重（%）」，默认 75，答案侧自动为 100 减该值，该项仅在开关打开时显示）；暂停（不激活）的卡不再参与相似计算；
-- **问答卡挖空子卡**：从问答卡建挖空子卡时，原问题会一起带进子卡内容，避免脱离上下文。
+- **分列背景框**：直接子节点 **超过 5 条**才画背景框，≤5 条仍是普通向右生长树；背景框内**每列 3 个条目**，列内从上到下、列间从左到右按大纲顺序排列，框本身在右侧各子块的**纵向居中**，父节点到框的入口线水平接入；
+- **框内零连线 + 淡色对应**：背景框内部不再画任何连线；框里有下级的条目加一个很淡的半透明背景色（共 6 种区分明显的柔和色相：蓝、橙、绿、紫、金黄、粉，不加粗、不改动原有文字格式），它对应出去的右侧子块/子框、子框内的节点与连线沿用同一淡色，靠颜色配对而不靠密密麻麻的线；
+- **框边连线**：子块连线从**背景框的右边框上**出发、平滑接到对应子块；线的颜色取左侧来源条目的颜色，第一根线（根节点到根框）来源无淡色，保持默认黑色；连线加粗提亮为 `2px --text-muted`，节点自身边框也改为 `1px --text-muted`（比背景框细一档，清晰可见）；
+- 导图节点里的 `[[笔记]]`、`[[PDF#page=…|pdf]]`、`[[视频#t=…|视频]]` 链接仍可点击打开。
 
 **请测试**
 
-1. 打开一张图片卡，点新按钮打开 OCR 文本页：确认工具条在上方，「让 AI OCR」复制的是卡片 ID + 提示词；粘贴带 `==高亮==` 的文字后点保存，确认生成 `fakecard/ocr/<卡片ID>.md`；再点「转成 Cloze 卡」或「转成导图卡」，确认打开对应面板并预填 `{{c1::...}}`，点「创建卡片」后新卡继承 FSRS 数据且原图片卡已暂停；重载插件后 OCR 内容仍可读。
-2. 在设置页检查相似卡三项设置（变红阈值默认 90、按权重匹配默认关闭且题目权重隐藏）；确认暂停卡不触发相似提醒；从问答卡建一张挖空子卡，确认问题在内容里。
-3. 打开分支很多的导图卡：确认超过 6 个子节点的分支显示为带背景框的两列，父节点只有一条线连到框，后续同级分支在框下方，连线与框清晰。
+1. 打开一张分支很多（>5）的导图卡：确认多出来的分支收在每列 3 个的背景框里、框在子块中间，框内没有连线；
+2. 找到框里带下级的条目（如 1、2、3 或 2.1、2.2）：确认它和右侧对应的子块/子框是同一种很淡的背景色，相邻颜色能分清，文字原有的加粗/高亮没有被改动；
+3. 确认从框右边框射出的线都真正接在框边上、并按来源条目着色，而根节点到第一层框的线是默认黑色。
 
 ## English
 
-This update adds an OCR text workflow for image cards, improves mind-map connectors and crowded-branch layout, and refines similar-card and child-card behaviour:
+This update reworks mind-map branch layout: crowded branches now live in compact, softly tinted frames with no lines inside them, using colour instead of wires to pair each item with its sub-block:
 
-- **OCR text page for image cards**: a new `scan-text` button appears in the review toolbar and Browse preview for image cards. It opens the card's OCR note in a side split with Obsidian's native editor and a top toolbar:
-  - "Copy card ID and OCR prompt" copies the card ID plus a prompt asking the AI to OCR the answer-side picture and mark masked words with `==...==`;
-  - "Convert to cloze card" / "Convert to mind-map card" turn those highlights into `{{c1::...}}` and open the corresponding existing panel to adjust groups and masks; pressing "Create card" finally creates the card, inherits the image card's FSRS data and suspends the original;
-  - "Save OCR text" writes a permanent file `fakecard/ocr/<card id>.md`, kept even without conversion and reloaded on next open;
-- **OCR linkages**: when OCR text exists, answer/memory time is computed from the highlighted (cloze-hole) characters (or the full OCR text if no highlights; mask area only when there is no OCR); similar-card scoring and Browse search use the OCR body (with an "OCR" match hint); the AI copy panel and grading copy replace the picture with OCR text (highlights treated as cloze blanks in the question and plain text in the answer); JSON export adds an `ocr` field and CSV gets an `OCR` column. Review still renders the image card as before, with no cloze rendering;
-- **Mind-map connectors and crowded branches**: links are now `2px --text-muted` with wider vertical spacing; a node with more than 6 direct children gets a framed two-column group (first half left column, second half right column, both top-to-bottom in outline order), a single accent line from the parent to the frame, and the next sibling below the frame. The frame border matches the link weight and colour;
-- **Clickable links in map nodes**: `[[note]]`, `[[file.pdf#page=33|pdf]]` and `[[clip.mp4#t=2920|video]]` now open on click (new tab, Ctrl/Cmd to split) while hover preview keeps working;
-- **Similar cards**: answers, recall paths and differentiation notes are included; new "Similar card red threshold" (0-100, default 90); new "Weighted Q&A similarity" toggle (off by default: whole-card equal weight; on: set only "Question weight (%)", default 75, answer share = 100 minus it, shown only while on); paused cards are excluded;
-- **Cloze child cards from Q&A**: the parent question is now included in the seeded text so the child keeps its context.
+- **3-per-column frames**: only nodes with **more than 5 direct children** get a background frame; ≤5 children stay a normal right-growing tree. A frame holds **3 items per column** in outline order (top to bottom within a column, left to right across columns) and is centred vertically among its sub-blocks, so the entry line from the parent lands level with it;
+- **No wires inside frames, pale tone pairing**: a frame's interior contains no connector lines at all. An item inside a frame with children gets a very pale translucent background (six well-separated soft hues: blue, orange, green, purple, gold, pink; no bolding, so your own text formatting stays intact), and the sub-block / sub-frame it leads to — including its nodes and lines — uses the same tone so the pair is obvious at a glance;
+- **Links from the frame border**: sub-block links start on the frame's **right border** and curve smoothly into the matching sub-block. Line colour follows the tinted source item on the left, while the first line (root node to root frame) stays the default dark colour. Connectors are now `2px --text-muted`, and node borders `1px --text-muted` — one step lighter than the `2px` frame border;
+- Clickable links in map nodes (`[[note]]`, `[[file.pdf#page=33|pdf]]`, `[[clip.mp4#t=2920|video]]`) keep working as before.
 
 **Please test**
 
-1. Open an image card and click the new button: verify the toolbar sits at the top and "Copy card ID and OCR prompt" copies the ID plus the prompt. Paste text with `==highlights==`, click Save and confirm `fakecard/ocr/<card id>.md` exists; then click "Convert to cloze card" or "Convert to mind-map card", confirm the corresponding panel opens prefilled with `{{c1::...}}`, and that pressing "Create card" inherits FSRS data and suspends the original image card. Reload and confirm the OCR note is still there.
-2. In Settings check the three similar-card controls (red threshold 90, weighted Q&A off with question weight hidden) and confirm paused cards never raise a similar-card alert; create a cloze child from a Q&A card and confirm the question is included.
-3. Open a mind map with many branches: confirm nodes with over 6 children show a two-column framed group, one line from the parent to the frame, the next sibling below the frame, and clear connectors/frame borders.
+1. Open a mind map with many (>5) branches: check that the crowded level is collected into a frame of 3 items per column, centred among its sub-blocks, with no lines inside the frame.
+2. Find framed items that have children (e.g. 1, 2, 3 or 2.1, 2.2): confirm each item and its right-hand sub-block / sub-frame share the same very pale background, adjacent colours are easy to tell apart, and any bold or highlighted text inside nodes is untouched.
+3. Confirm links leaving the frame really start on its right border and take the source item's colour, while the root node's first line stays the default dark colour.

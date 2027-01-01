@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.120';
+export const WHATS_NEW_VERSION = '1.0.121';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,16 +25,12 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Image cards now have an OCR text page: copy the card ID and AI prompt, paste the OCR result with ==highlights==, save it as a permanent note, or convert it into a cloze / mind-map card that inherits the FSRS data and suspends the original image card.',
-        zh: '图片卡新增 OCR 文本页：复制卡片 ID 与提示词给 AI，粘贴带 ==高亮== 的结果并保存为永久文件，或一键转成继承原 FSRS 数据的 Cloze / 导图卡并暂停原图片卡。',
+        en: 'Mind-map branch layout is reworked: nodes with more than 5 direct children get a centred frame of 3 items per column, with no wires inside it. Each item with children and its right-hand sub-block share a very pale translucent tone (six distinct soft hues, no bolding), and links leave the frame border in the source item\'s colour while the root line stays dark.',
+        zh: '导图分支布局重做：直接子节点超过 5 条时生成纵向居中、每列 3 个的背景框，框内零连线；框里有下级的条目与右侧对应子块用同一种很淡的半透明色配对（6 种区分明显的柔和色，不加粗），连线从框边出发并取来源条目颜色，第一根线保持黑色。',
     },
     {
-        en: 'Mind-map links are clearer and crowded branches (>6 children) now render as a framed two-column group with a single connector from the parent; map node links are clickable.',
-        zh: '导图连线更清晰，分支超过 6 个的节点改为带背景框的两列分组、父节点只连一条线；导图节点里的链接现在也能点击打开。',
-    },
-    {
-        en: 'Similar-card settings are expanded (configurable red threshold, optional Q&A weighting, paused cards excluded), and cloze child cards from Q&A now keep the parent question.',
-        zh: '相似卡片设置更完整（变红阈值可调、问答卡权重可选、暂停卡不参与），从问答卡建挖空子卡时也会带入原问题。',
+        en: 'Node borders and connectors are clearer: links are 2px --text-muted and node boxes 1px --text-muted, one step lighter than the frame border.',
+        zh: '节点边框与连线更清晰：连线 2px --text-muted，节点框 1px --text-muted，比背景框细一档。',
     },
 ];
 

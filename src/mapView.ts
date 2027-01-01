@@ -99,10 +99,14 @@ function subtreeHasHoles(node: OutlineNode): boolean {
 
 const GAP_X = 56;
 const GAP_Y = 24;
-/** Above this many direct children, a node's branches live in a framed 2-column group. */
-const CROWDED_CHILDREN = 6;
+/** Above this many direct children, branches become a framed 3-per-column block. */
+const FRAME_THRESHOLD = 5;
+const FRAME_ITEMS_PER_COLUMN = 3;
 const FRAME_PAD = 18;
 const FRAME_COL_GAP = 36;
+const FRAME_ROW_GAP = 16;
+/** Horizontal step between a frame and the sub-blocks of its items. */
+const SUB_GAP_X = 56;
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 2;
 
@@ -515,142 +519,232 @@ export async function renderMindmap(
         }
     }
 
-    interface Placed {
-        width: number;
-        height: number;
-        apply: (ox: number, oy: number) => void;
-    }
     interface FrameRect {
         x: number;
         y: number;
         w: number;
         h: number;
+        hue?: number;
+    }
+    interface Placed {
+        width: number;
+        height: number;
+        apply: (ox: number, oy: number, hue?: number) => void;
     }
     interface FrameLink {
         x1: number;
         y1: number;
         x2: number;
         y2: number;
+        hue?: number;
     }
+    interface NodeLink {
+        parent: OutlineNode;
+        child: OutlineNode;
+        hue?: number;
+    }
+    /** Six well-separated, translucent hues to pair frame items with sub-blocks. */
+    const TONES = [210, 25, 145, 285, 48, 335];
+    const toneBg = (hue: number): string => `hsla(${hue}, 75%, 48%, 0.14)`;
+    const toneFrameBg = (hue: number): string => `hsla(${hue}, 75%, 48%, 0.07)`;
+    const toneBorder = (hue: number): string => `hsla(${hue}, 70%, 42%, 0.55)`;
+    const toneStroke = (hue: number): string => `hsla(${hue}, 70%, 42%, 0.72)`;
+
     const frames: FrameRect[] = [];
     const frameLinks: FrameLink[] = [];
-    const normalLinks: Array<{ parent: OutlineNode; child: OutlineNode }> = [];
+    const links: NodeLink[] = [];
     const sumHeight = (items: Placed[]): number =>
         items.reduce((total, item) => total + item.height, 0) + GAP_Y * Math.max(0, items.length - 1);
     const maxWidth = (items: Placed[]): number =>
         items.reduce((widest, item) => Math.max(widest, item.width), 0);
-
-    // Right-growing layout. A leaf takes one vertical slot; a parent centres
-    // on its whole subtree, so siblings keep their outline order top to bottom.
-    // A node with many direct children gets a framed two-column group instead
-    // of one very tall column, with a single line from the parent to the frame.
-    const measure = (node: OutlineNode): Placed => {
-        const box = boxes.get(node);
-        const children = node.children
+    const placeBox = (box: Box | undefined, x: number, y: number, hue?: number): void => {
+        if (!box) return;
+        box.x = x;
+        box.y = y;
+        const style: Record<string, string> = { left: `${x}px`, top: `${y}px` };
+        if (hue !== undefined) {
+            style.backgroundColor = toneBg(hue);
+            style.borderColor = toneBorder(hue);
+        }
+        box.el.setCssStyles(style);
+    };
+    const visibleChildren = (node: OutlineNode): Box[] =>
+        node.children
             .map((child) => boxes.get(child))
             .filter((entry): entry is Box => entry !== undefined);
+
+    // One level = one block. <=5 children grow as a normal right tree; >5
+    // children become a compact frame of 3 items per column. A framed item's
+    // own sub-block sits to the RIGHT of the frame and is paired with it by a
+    // pale translucent tone; NO links are ever drawn inside a frame.
+    const measureNode = (node: OutlineNode, hue?: number): Placed => {
+        const box = boxes.get(node);
+        const kids = visibleChildren(node);
         const ownW = box?.w ?? 0;
         const ownH = box?.h ?? 0;
-
-        if (children.length === 0) {
-            return {
-                width: ownW,
-                height: ownH,
-                apply: (ox, oy) => {
-                    if (!box) return;
-                    box.x = ox;
-                    box.y = oy;
-                    box.el.setCssStyles({ left: `${box.x}px`, top: `${box.y}px` });
-                },
-            };
-        }
-
-        if (children.length > CROWDED_CHILDREN) {
-            const split = Math.ceil(children.length / 2);
-            const left = children.slice(0, split).map((entry) => measure(entry.node));
-            const right = children.slice(split).map((entry) => measure(entry.node));
-            const leftH = sumHeight(left);
-            const rightH = sumHeight(right);
-            const leftW = maxWidth(left);
-            const rightW = maxWidth(right);
-            const innerH = Math.max(leftH, rightH);
-            const frameW = leftW + FRAME_COL_GAP + rightW + FRAME_PAD * 2;
-            const frameH = innerH + FRAME_PAD * 2;
-            const frameX = ownW + GAP_X;
-            const parentY = frameH / 2 - ownH / 2;
-
-            const applyColumn = (items: Placed[], colX: number, oy: number): void => {
-                let y = oy + FRAME_PAD + (innerH - sumHeight(items)) / 2;
-                for (const item of items) {
-                    item.apply(colX, y);
-                    y += item.height + GAP_Y;
-                }
-            };
-            return {
-                width: frameX + frameW,
-                height: frameH,
-                apply: (ox, oy) => {
-                    if (box) {
-                        box.x = ox;
-                        box.y = oy + parentY;
-                        box.el.setCssStyles({ left: `${box.x}px`, top: `${box.y}px` });
-                    }
-                    frames.push({ x: ox + frameX, y: oy, w: frameW, h: frameH });
-                    frameLinks.push({
-                        x1: ox + ownW,
-                        y1: oy + parentY + ownH / 2,
-                        x2: ox + frameX,
-                        y2: oy + frameH / 2,
-                    });
-                    applyColumn(left, ox + frameX + FRAME_PAD, oy);
-                    applyColumn(right, ox + frameX + FRAME_PAD + leftW + FRAME_COL_GAP, oy);
-                },
-            };
-        }
-
-        const placedChildren = children.map((entry) => measure(entry.node));
-        const stackH = sumHeight(placedChildren);
         const childX = ownW + GAP_X;
-        const totalH = Math.max(ownH, stackH);
-        const parentY = totalH / 2 - ownH / 2;
+        const block = measureChildren(kids, node, hue);
+        const totalH = Math.max(ownH, block.height);
         return {
-            width: childX + maxWidth(placedChildren),
+            width: childX + block.width,
             height: totalH,
-            apply: (ox, oy) => {
-                if (box) {
-                    box.x = ox;
-                    box.y = oy + parentY;
-                    box.el.setCssStyles({ left: `${box.x}px`, top: `${box.y}px` });
-                    for (const child of children) normalLinks.push({ parent: node, child: child.node });
-                }
-                let y = oy + (totalH - stackH) / 2;
-                for (const item of placedChildren) {
-                    item.apply(ox + childX, y);
-                    y += item.height + GAP_Y;
-                }
+            apply: (ox, oy, outerHue) => {
+                placeBox(box, ox, oy + (totalH - ownH) / 2, hue);
+                block.apply(ox + childX, oy, outerHue);
             },
         };
     };
-    const rootPlaced = measure(root);
+
+    /** Layout of `children`, connected to `owner`'s box only when outside a frame. */
+    function measureChildren(children: Box[], owner?: OutlineNode, hue?: number): Placed {
+        if (children.length === 0) return { width: 0, height: 0, apply: () => undefined };
+        if (children.length <= FRAME_THRESHOLD) {
+            const items = children.map((entry) => measureNode(entry.node, hue));
+            const stackH = sumHeight(items);
+            return {
+                width: maxWidth(items),
+                height: stackH,
+                apply: (ox, oy, outerHue) => {
+                    if (owner) for (const child of children) links.push({ parent: owner, child: child.node, hue });
+                    let y = oy;
+                    for (const item of items) {
+                        item.apply(ox, y, outerHue);
+                        y += item.height + GAP_Y;
+                    }
+                },
+            };
+        }
+
+        // Frame grid: 3 items per column, column-major outline order.
+        const colCount = Math.ceil(children.length / FRAME_ITEMS_PER_COLUMN);
+        const rowCount = Math.min(FRAME_ITEMS_PER_COLUMN, children.length);
+        const colWidths = Array.from({ length: colCount }, (_, col) =>
+            Math.max(...children.slice(col * FRAME_ITEMS_PER_COLUMN, (col + 1) * FRAME_ITEMS_PER_COLUMN)
+                .map((entry) => entry.w)));
+        const rowHeights = Array.from({ length: rowCount }, (_, row) =>
+            Math.max(...children.filter((_, i) => i % FRAME_ITEMS_PER_COLUMN === row)
+                .map((entry) => entry.h)));
+        const frameW = colWidths.reduce((sum, w) => sum + w, 0)
+            + FRAME_COL_GAP * (colCount - 1) + FRAME_PAD * 2;
+        const frameH = rowHeights.reduce((sum, h) => sum + h, 0)
+            + FRAME_ROW_GAP * (rowCount - 1) + FRAME_PAD * 2;
+
+        // A framed item with children gets its own tone and a separate block to
+        // the right of the frame; the link starts at the FRAME's edge, so the
+        // frame interior stays free of lines.
+        const subBlocks = children
+            .map((entry) => ({ child: entry, kids: visibleChildren(entry.node) }))
+            .filter((entry) => entry.kids.length > 0)
+            .map((entry, i) => ({
+                ...entry,
+                subHue: TONES[i % TONES.length],
+                block: measureChildren(entry.kids, undefined, TONES[i % TONES.length]),
+            }));
+        const subX = frameW + SUB_GAP_X;
+        const subW = maxWidth(subBlocks.map((entry) => entry.block));
+        const subH = sumHeight(subBlocks.map((entry) => entry.block));
+        const totalH = Math.max(frameH, subH);
+        return {
+            width: Math.max(frameW, subX + subW),
+            height: totalH,
+            apply: (ox, oy) => {
+                // Centre the frame on its own sub-blocks instead of pinning it
+                // to the top; the parent's entry line then lands level with it.
+                const frameY = oy + (totalH - frameH) / 2;
+                frames.push({ x: ox, y: frameY, w: frameW, h: frameH, hue });
+                if (owner) {
+                    const ownerBox = boxes.get(owner);
+                    if (ownerBox) frameLinks.push({
+                        x1: ownerBox.x + ownerBox.w,
+                        y1: ownerBox.y + ownerBox.h / 2,
+                        x2: ox,
+                        y2: frameY + frameH / 2,
+                        hue,
+                    });
+                }
+                const toned = new Map(subBlocks.map((entry) => [entry.child, entry.subHue]));
+                children.forEach((child, i) => {
+                    const col = Math.floor(i / FRAME_ITEMS_PER_COLUMN);
+                    const row = i % FRAME_ITEMS_PER_COLUMN;
+                    const colX = ox + FRAME_PAD + colWidths.slice(0, col).reduce((s, w) => s + w, 0)
+                        + FRAME_COL_GAP * col;
+                    const rowY = frameY + FRAME_PAD + rowHeights.slice(0, row).reduce((s, h) => s + h, 0)
+                        + FRAME_ROW_GAP * row;
+                    placeBox(child, colX + (colWidths[col] - child.w) / 2, rowY, toned.get(child));
+                });
+                let y = oy;
+                const gap = subBlocks.length > 1
+                    ? (totalH - subH) / (subBlocks.length - 1)
+                    : 0;
+                for (const entry of subBlocks) {
+                    const frameBefore = frames.length;
+                    if (entry.block.width > 0) entry.block.apply(ox + subX, y, entry.subHue);
+                    const subFrame = frames.length > frameBefore ? frames[frameBefore] : undefined;
+                    const firstBox = boxes.get(entry.kids[0].node);
+                    const targetX = subFrame ? subFrame.x : firstBox?.x ?? ox + subX;
+                    const targetY = subFrame
+                        ? subFrame.y + subFrame.h / 2
+                        : (firstBox?.y ?? y) + (firstBox?.h ?? 0) / 2;
+                    // Start on the frame's actual right border, clamped inside
+                    // its height, then curve to the matching sub-block.
+                    const y1 = Math.min(frameY + frameH - 12, Math.max(frameY + 12, targetY));
+                    frameLinks.push({
+                        x1: ox + frameW,
+                        y1,
+                        x2: targetX,
+                        y2: targetY,
+                        hue: entry.subHue,
+                    });
+                    y += entry.block.height + gap;
+                }
+            },
+        };
+    }
+    const rootPlaced = measureNode(root);
     rootPlaced.apply(0, 0);
 
-    // Frames sit behind the nodes and links, framing a crowded node's branches.
+    // Outward fans can reach above the root's band; bring everything into
+    // positive coordinates before drawing frames, links and the canvas size.
+    const minY = Math.min(0, ...[...boxes.values()].map((box) => box.y), ...frames.map((frame) => frame.y));
+    if (minY < 0) {
+        const shift = -minY;
+        for (const box of boxes.values()) {
+            box.y += shift;
+            box.el.setCssStyles({ left: `${box.x}px`, top: `${box.y}px` });
+        }
+        for (const frame of frames) frame.y += shift;
+        for (const link of frameLinks) { link.y1 += shift; link.y2 += shift; }
+    }
+
+    // Frames sit behind the links and nodes so lines leaving a node's own box
+    // stay visible as they cross the frame border.
     const frameLayer = canvas.createDiv({ cls: 'fakecard-map-groups' });
-    linkLayer.insertAdjacentElement('afterend', frameLayer);
+    linkLayer.before(frameLayer);
     for (const frame of frames) {
-        frameLayer.createDiv({ cls: 'fakecard-map-group' }).setCssStyles({
+        const style: Record<string, string> = {
             left: `${frame.x}px`,
             top: `${frame.y}px`,
             width: `${frame.w}px`,
             height: `${frame.h}px`,
-        });
+        };
+        if (frame.hue !== undefined) {
+            style.backgroundColor = toneFrameBg(frame.hue);
+            style.borderColor = toneBorder(frame.hue);
+        }
+        frameLayer.createDiv({ cls: 'fakecard-map-group' }).setCssStyles(style);
     }
     for (const link of frameLinks) {
         const frameLink = linkLayer.createSvg('path', { cls: 'fakecard-map-link' });
         frameLink.addClass('fakecard-map-frame-link');
-        frameLink.setAttribute('d', `M ${link.x1} ${link.y1} L ${link.x2} ${link.y2}`);
+        // Line colour follows the tinted source node/frame on the left; an
+        // untinted source (such as the root node) keeps the default dark line.
+        if (link.hue !== undefined) frameLink.setCssStyles({ stroke: toneStroke(link.hue) });
+        const mid = (link.x1 + link.x2) / 2;
+        frameLink.setAttribute('d', link.y1 === link.y2
+            ? `M ${link.x1} ${link.y1} L ${link.x2} ${link.y2}`
+            : `M ${link.x1} ${link.y1} C ${mid} ${link.y1}, ${mid} ${link.y2}, ${link.x2} ${link.y2}`);
     }
-    for (const { parent, child } of normalLinks) {
+    for (const { parent, child, hue } of links) {
         const from = boxes.get(parent);
         const target = boxes.get(child);
         if (!from || !target) continue;
@@ -660,11 +754,16 @@ export async function renderMindmap(
         const y2 = target.y + target.h / 2;
         const mid = (x1 + x2) / 2;
         const path = linkLayer.createSvg('path', { cls: 'fakecard-map-link' });
+        if (hue !== undefined) path.setCssStyles({ stroke: toneStroke(hue) });
         path.setAttribute('d', `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`);
     }
 
-    const maxX = Math.max(rootPlaced.width, ...frames.map((frame) => frame.x + frame.w));
-    const maxY = Math.max(rootPlaced.height, ...frames.map((frame) => frame.y + frame.h));
+    const maxX = Math.max(rootPlaced.width,
+        ...[...boxes.values()].map((box) => box.x + box.w),
+        ...frames.map((frame) => frame.x + frame.w));
+    const maxY = Math.max(rootPlaced.height,
+        ...[...boxes.values()].map((box) => box.y + box.h),
+        ...frames.map((frame) => frame.y + frame.h));
     linkLayer.setAttribute('width', String(maxX + 80));
     linkLayer.setAttribute('height', String(maxY + 80));
     // Now that the tree is placed, the canvas can take its real size.
