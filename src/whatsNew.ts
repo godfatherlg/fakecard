@@ -12,7 +12,7 @@ import { isChinese, t } from './i18n';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.0.119';
+export const WHATS_NEW_VERSION = '1.0.120';
 
 /**
  * English and Chinese side by side in one entry, so a translation cannot be
@@ -25,12 +25,16 @@ interface WhatsNewEntry {
 
 const WHATS_NEW: WhatsNewEntry[] = [
     {
-        en: 'Mind-map cards with study notes now keep the map at its full question-side size on the answer side, with notes (and zoomed pictures) below the fold and scrollable; links inside map nodes are now clickable.',
-        zh: '带鉴别点/路径点的导图卡翻到答案面后，导图保持与问题面一致的大小，鉴别点排在下方按需滚动查看（放大图片也能滚到底）；导图节点里的链接现在可以点击打开了。',
+        en: 'Image cards now have an OCR text page: copy the card ID and AI prompt, paste the OCR result with ==highlights==, save it as a permanent note, or convert it into a cloze / mind-map card that inherits the FSRS data and suspends the original image card.',
+        zh: '图片卡新增 OCR 文本页：复制卡片 ID 与提示词给 AI，粘贴带 ==高亮== 的结果并保存为永久文件，或一键转成继承原 FSRS 数据的 Cloze / 导图卡并暂停原图片卡。',
     },
     {
-        en: 'Similar-card matching now includes answers, recall paths and differentiation notes. The red threshold is configurable (default 90%), and Q&A question weighting is an optional toggle (off by default; when on, set only the question weight, default 75 / 25).',
-        zh: '相似卡片比对纳入答案、路径点与鉴别点；变红阈值可在设置页调整（默认 90%）；新增「问答卡按权重匹配」开关（默认关闭，打开后只需设题目权重，默认 75 / 25）。',
+        en: 'Mind-map links are clearer and crowded branches (>6 children) now render as a framed two-column group with a single connector from the parent; map node links are clickable.',
+        zh: '导图连线更清晰，分支超过 6 个的节点改为带背景框的两列分组、父节点只连一条线；导图节点里的链接现在也能点击打开。',
+    },
+    {
+        en: 'Similar-card settings are expanded (configurable red threshold, optional Q&A weighting, paused cards excluded), and cloze child cards from Q&A now keep the parent question.',
+        zh: '相似卡片设置更完整（变红阈值可调、问答卡权重可选、暂停卡不参与），从问答卡建挖空子卡时也会带入原问题。',
     },
 ];
 

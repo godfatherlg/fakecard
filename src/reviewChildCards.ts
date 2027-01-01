@@ -389,7 +389,11 @@ export class ReviewChildCards {
         const seed = type === 'cloze'
             ? (parent.type === 'cloze' && parent.clozeText
                 ? parent.clozeText
-                : parent.type === 'read' ? parent.front : parent.back)
+                : parent.type === 'read'
+                    ? parent.front
+                    : parent.type === 'qa' && parent.front.trim()
+                        ? `${parent.front.trim()}\n\n${parent.back.trim()}`
+                        : parent.back)
             : parent.type === 'read'
                 ? parent.front
                 : joinQa(parent.front, parent.back);

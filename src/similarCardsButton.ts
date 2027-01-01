@@ -29,6 +29,7 @@ export async function mountSimilarButton(
     const hits = findSimilarCards(card, await plugin.store.list(), threshold, 20, {
         weightedQa: Boolean(plugin.settings.similarCardWeightedQa),
         frontShare: frontPercent / 100,
+        ocrTexts: plugin.ocr.all(),
     });
     if (!button.isConnected) return;
     if (hits.length === 0) return;

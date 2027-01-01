@@ -1,6 +1,7 @@
 import type { CardRecord } from './card';
 import { deckDisplayName } from './decks';
 import { tt } from './i18n';
+import { ocrToCloze } from './ocr';
 
 const CLOZE_TOKEN = /\{\{c\d+::([\s\S]*?)(?:::[^}]*?)?\}\}/g;
 
@@ -11,9 +12,9 @@ export function plainClozeText(text: string): string {
     return text.replace(CLOZE_TOKEN, '$1');
 }
 
-/** Keep the question side: every cloze hole becomes a blank. */
+/** Keep the question side: every cloze hole (or `==highlight==`) becomes a blank. */
 export function maskedClozeText(text: string): string {
-    return text.replace(CLOZE_TOKEN, '____');
+    return (text.includes('{{c') ? text : ocrToCloze(text)).replace(CLOZE_TOKEN, '____');
 }
 
 /** The mind-map outline, preserving its indentation and hole markers. */
@@ -27,7 +28,10 @@ export function mapForClipboard(card: CardRecord): string {
  * The ID is not included here: the caller labels it separately so a copied
  * prompt can still be matched exactly by a local grading skill.
  */
-export function questionForClipboard(card: CardRecord): string {
+export function questionForClipboard(card: CardRecord, ocrText = ''): string {
+    if (card.type === 'image' && ocrText.trim()) {
+        return plainClozeText(ocrToCloze(ocrText));
+    }
     if (card.type === 'cloze' && card.clozeText) {
         return plainClozeText(card.clozeText);
     }
@@ -53,9 +57,30 @@ function fullHeader(card: CardRecord): string[] {
  * question and reference answer for text/map cards; an image card is handled
  * as a bitmap by `imageCardClipboardBlob` instead.
  */
-export function cardForClipboard(card: CardRecord, mode: CopyMode): string {
+export function cardForClipboard(card: CardRecord, mode: CopyMode, ocrText = ''): string {
     if (mode === 'id') return card.id;
-    if (card.type === 'image') return '';
+    if (card.type === 'image') {
+        const ocr = ocrText.trim();
+        if (!ocr) return '';
+        const cloze = ocrToCloze(ocr);
+        return [
+            ...fullHeader(card),
+            `【${tt('Question prompt')}】`,
+            maskedClozeText(cloze),
+            '',
+            `【${tt('Reference answer')}】`,
+            plainClozeText(cloze),
+            '',
+            `【${tt('Card type')}】`,
+            tt('Image occlusion'),
+            '',
+            `【${tt('Deck')}】`,
+            deckDisplayName(card.deck ?? 'default'),
+            '',
+            `【${tt('My answer')}】`,
+            tt('Paste your answer here, or attach a photo or voice transcription.'),
+        ].join('\n');
+    }
 
     if (card.type === 'map') {
         const outline = mapForClipboard(card);

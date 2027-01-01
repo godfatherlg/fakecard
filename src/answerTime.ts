@@ -1,5 +1,6 @@
 import type { CardRecord, ImageMask } from './card';
 import { parseCloze } from './cloze';
+import { ocrHighlightedText } from './ocr';
 
 /**
  * Suggested recall time, ported from the True Recall PR.
@@ -322,6 +323,7 @@ export function answerTimeBreakdown(
     card: CardRecord,
     baseSeconds = DEFAULT_ANSWER_SECONDS,
     weights: AnswerTimeWeights = {},
+    ocrText = '',
 ): AnswerTimeBreakdown {
     const base = Math.max(MIN_SECONDS, Math.round(baseSeconds));
     const secondsPerChunk = Math.max(
@@ -337,11 +339,15 @@ export function answerTimeBreakdown(
     // The base time covers a short answer; every 40 characters of answer adds
     // its own reading time on top, so the budget grows linearly with length.
     // An occlusion card has no text: its boxes are measured as an area and read
-    // as an equivalent number of characters.
+    // as an equivalent number of characters - unless it has OCR text, in which
+    // case the highlighted (cloze-hole) words are the answer to read back.
     const imageChars = weights.imageChars ?? DEFAULT_IMAGE_CHARS;
-    const characters = card.type === 'image'
-        ? imageAnswerCharacters(card, imageChars)
-        : visibleAnswerLength(answerText(card));
+    const ocr = ocrText.trim();
+    const characters = card.type === 'image' && ocr
+        ? visibleAnswerLength(ocrHighlightedText(ocr))
+        : card.type === 'image'
+            ? imageAnswerCharacters(card, imageChars)
+            : visibleAnswerLength(answerText(card));
     const lengthSeconds = (characters / CHARS_PER_CHUNK) * secondsPerChunk;
 
     const reps = card.fsrs?.reps ?? 0;

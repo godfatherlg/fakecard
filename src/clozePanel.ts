@@ -46,6 +46,8 @@ export class ClozePanelModal extends Modal {
         private onSaved?: () => void,
         /** When set, new cards become children of this card id. */
         private childOf?: string,
+        /** OCR conversion: inherit this image card's FSRS data and suspend it. */
+        private inheritFrom?: CardRecord,
     ) {
         super(app);
         // Never let a non-string slip into the textarea (a selection object
@@ -300,13 +302,13 @@ export class ClozePanelModal extends Modal {
                 onChange: (change) => this.renderDeckOptions(change.decks, change.selected),
             });
         });
-        void this.fillDeckOptions(this.card?.deck ?? this.plugin.settings.defaultDeck ?? 'default');
+        void this.fillDeckOptions(this.card?.deck ?? this.inheritFrom?.deck ?? this.plugin.settings.defaultDeck ?? 'default');
 
         contentEl.createEl('label', { cls: 'fakecard-field-label', text: tt('Tags') });
         this.tagsEl = contentEl.createEl('input', { cls: 'fakecard-tags-input' });
         this.tagsEl.type = 'text';
         this.tagsEl.placeholder = tt('tag1, tag2');
-        this.tagsEl.value = (this.card?.tags ?? []).join(', ');
+        this.tagsEl.value = (this.card?.tags ?? this.inheritFrom?.tags ?? []).join(', ');
 
         // Recording is file-level: it writes immediately, so Cancel cannot
         // lose a clip. Only an existing card has somewhere to write.
@@ -660,6 +662,7 @@ export class ClozePanelModal extends Modal {
             let saved = 0;
             for (const card of cards) {
                 card.tags = tags;
+                if (this.inheritFrom?.fsrs) card.fsrs = { ...this.inheritFrom.fsrs };
                 if (this.childOf) card.childOf = this.childOf;
                 if (await this.plugin.store.save(card)) saved++;
             }
@@ -670,9 +673,21 @@ export class ClozePanelModal extends Modal {
                     total: cards.length,
                 }));
             }
+            await this.suspendSource();
         }
         new Notice(tt('Card saved.'));
         this.close();
         this.onSaved?.();
+    }
+
+    /** Pause the image card an OCR conversion came from, keeping its review data. */
+    private async suspendSource(): Promise<void> {
+        if (!this.inheritFrom) return;
+        const all = await this.plugin.store.list();
+        const source = all.find((entry) => entry.id === this.inheritFrom?.id);
+        if (source && !source.suspended) {
+            source.suspended = true;
+            await this.plugin.store.save(source);
+        }
     }
 }

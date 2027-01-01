@@ -42,6 +42,8 @@ export class MapPanelModal extends Modal {
         private initialTags?: string[],
         /** When set, the new map cards are child stand-ins of this card. */
         private childOf?: string,
+        /** OCR conversion: inherit this image card's FSRS data and suspend it. */
+        private inheritFrom?: CardRecord,
     ) {
         super(app);
         this.text = (card?.mapText ?? initialText) || '';
@@ -610,15 +612,28 @@ export class MapPanelModal extends Modal {
             for (const card of cards) {
                 card.mapGroupId = groupId;
                 card.tags = tags;
+                if (this.inheritFrom?.fsrs) card.fsrs = { ...this.inheritFrom.fsrs };
                 if (this.childOf) card.childOf = this.childOf;
                 if (await this.plugin.store.save(card)) saved++;
             }
             if (saved === 0) return;
+            await this.suspendSource();
             new Notice(ttf('Saved {count} map card(s).', { count: saved }));
         }
         this.close();
         this.plugin.refreshStatusBar();
         this.onSaved?.();
+    }
+
+    /** Pause the image card an OCR conversion came from, keeping its review data. */
+    private async suspendSource(): Promise<void> {
+        if (!this.inheritFrom) return;
+        const all = await this.plugin.store.list();
+        const source = all.find((entry) => entry.id === this.inheritFrom?.id);
+        if (source && !source.suspended) {
+            source.suspended = true;
+            await this.plugin.store.save(source);
+        }
     }
 
     /**

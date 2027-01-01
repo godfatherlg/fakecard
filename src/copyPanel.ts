@@ -13,6 +13,8 @@ export interface CopyPanelOptions {
     copyMode: CopyMode;
     /** Image cards always copy their masked question picture. */
     maskAllGroups: boolean;
+    /** When an image card has OCR text, it replaces the picture. */
+    ocrText?: string;
     onClose?: () => void;
 }
 
@@ -67,22 +69,26 @@ export class CopyPanelModal extends Modal {
 
         if (this.card.type === 'image') {
             const preview = this.contentEl.createDiv({ cls: 'fakecard-copy-image-preview' });
-            const img = preview.createEl('img', { attr: { alt: tt('Masked picture') } });
-            try {
-                this.maskedBlob = await imageCardClipboardBlob(
-                    this.app,
-                    this.card,
-                    false,
-                    this.options.maskAllGroups,
-                );
-            } catch {
-                this.maskedBlob = null;
-            }
-            if (this.maskedBlob) {
-                this.maskedUrl = URL.createObjectURL(this.maskedBlob);
-                img.src = this.maskedUrl;
+            if (this.hasOcr) {
+                preview.createDiv({ cls: 'fakecard-copy-ocr', text: this.questionText() });
             } else {
-                preview.createSpan({ text: tt('The masked picture could not be loaded.') });
+                const img = preview.createEl('img', { attr: { alt: tt('Masked picture') } });
+                try {
+                    this.maskedBlob = await imageCardClipboardBlob(
+                        this.app,
+                        this.card,
+                        false,
+                        this.options.maskAllGroups,
+                    );
+                } catch {
+                    this.maskedBlob = null;
+                }
+                if (this.maskedBlob) {
+                    this.maskedUrl = URL.createObjectURL(this.maskedBlob);
+                    img.src = this.maskedUrl;
+                } else {
+                    preview.createSpan({ text: tt('The masked picture could not be loaded.') });
+                }
             }
         }
 
@@ -130,7 +136,14 @@ export class CopyPanelModal extends Modal {
         this.options.onClose?.();
     }
 
+    private get hasOcr(): boolean {
+        return this.card.type === 'image' && Boolean(this.options.ocrText?.trim());
+    }
+
     private questionText(): string {
+        if (this.hasOcr) {
+            return maskedClozeText(this.options.ocrText ?? '');
+        }
         if (this.card.type === 'cloze' && this.card.clozeText) {
             return maskedClozeText(this.card.clozeText);
         }
@@ -296,6 +309,16 @@ export class CopyPanelModal extends Modal {
         const text = this.composeText();
         const extras = await this.attachmentBlobs();
         const hasNotes = this.notesEl.value.trim().length > 0;
+
+        // An image card with OCR copies its text instead of the picture.
+        if (this.hasOcr) {
+            if (await copyText(text)) {
+                this.close();
+                return;
+            }
+            new Notice(tt('Could not access the clipboard.'));
+            return;
+        }
 
         // An image card with no additions is exactly "the masked picture".
         if (this.card.type === 'image' && !hasNotes && extras.length === 0 && this.maskedBlob) {

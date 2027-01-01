@@ -3129,8 +3129,27 @@ body.theme-dark .fakecard-image-mask-label {
 
 .fakecard-map-link {
   fill: none;
-  stroke: var(--background-modifier-border);
-  stroke-width: 1.5;
+  stroke: var(--text-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.fakecard-map-frame-link {
+  stroke: var(--interactive-accent);
+}
+
+.fakecard-map-groups {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.fakecard-map-group {
+  position: absolute;
+  border: 2px solid var(--text-muted);
+  border-radius: 12px;
+  background: var(--background-secondary-alt);
 }
 
 .fakecard-map-node {

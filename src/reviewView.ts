@@ -28,6 +28,7 @@ import { ReviewClocks } from './reviewClocks';
 import { ReviewDonePage } from './reviewDone';
 import { openCardEditor } from './reviewEdit';
 import { mountSimilarButton } from './similarCardsButton';
+import { openOcrPage } from './ocrPage';
 import { HoverPreview } from './reviewHover';
 import { renderRatingNudge } from './reviewNudge';
 import { CopyPanelModal } from './copyPanel';
@@ -614,10 +615,14 @@ export class ReviewView extends ItemView {
                 new CopyPanelModal(this.app, card, {
                     copyMode: this.plugin.settings.copyMode,
                     maskAllGroups: this.plugin.settings.maskAllGroups,
+                    ocrText: this.plugin.ocr.get(card.id),
                 }).open();
             },
         );
         if (card.type === 'image') {
+            iconButton('scan-text', tt('Open the OCR text page'), () => {
+                void openOcrPage(this.plugin, card);
+            });
             iconButton('maximize', tt('View the picture full screen'), () => {
                 new ImageLightboxModal(
                     this.app,

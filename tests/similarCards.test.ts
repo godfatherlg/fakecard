@@ -100,6 +100,14 @@ describe('cardSimilarity', () => {
 });
 
 describe('findSimilarCards', () => {
+    it('excludes paused cards', () => {
+        const target = card({ type: 'qa', front: '同一个问题', back: '标准答案文本' });
+        const exact = card({ type: 'qa', front: '同一个问题', back: '标准答案文本', suspended: true });
+        const active = card({ type: 'qa', front: '同一个问题', back: '甲氧基丙烷异构体光谱特征' });
+        expect(findSimilarCards(target, [exact, active], 70, 20, { weightedQa: true, frontShare: 0.75 })
+            .map((h) => h.card.id)).toEqual([active.id]);
+    });
+
     it('filters by threshold and sorts descending', () => {
         const target = card({ type: 'qa', front: '同一个问题', back: '标准答案文本' });
         const exact = card({ type: 'qa', front: '同一个问题', back: '标准答案文本' });

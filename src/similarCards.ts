@@ -1,5 +1,6 @@
 import type { CardRecord } from './card';
 import { bigramProfile, diceProfiles, normalizeSourceText, type BigramProfile } from './sourceLocate';
+import { ocrPlainText } from './ocr';
 
 /** Default red threshold, overridable in settings. */
 export const SIMILAR_CARD_RED_DEFAULT = 90;
@@ -12,6 +13,8 @@ export interface SimilarityOptions {
     weightedQa: boolean;
     /** Question share, 0-1; answer+notes get the remaining share. */
     frontShare: number;
+    /** OCR text by card id, used for image cards that have OCR. */
+    ocrTexts?: ReadonlyMap<string, string>;
 }
 
 export interface SimilarCardHit {
@@ -86,6 +89,15 @@ export function cardSimilarity(
     if (a.id === b.id || sameGroup(a, b)) return 0;
 
     if (a.type === 'image' || b.type === 'image') {
+        const ocrA = options.ocrTexts?.get(a.id)?.trim() ?? '';
+        const ocrB = options.ocrTexts?.get(b.id)?.trim() ?? '';
+        // An image card with OCR content is scored by its OCR text, like any
+        // other card; only bare image cards fall back to identical image paths.
+        if (ocrA || ocrB) {
+            const textA = ocrA ? ocrPlainText(ocrA) : cardContentWithNotes(a);
+            const textB = ocrB ? ocrPlainText(ocrB) : cardContentWithNotes(b);
+            return Math.round(diceProfiles(profileFor(textA), profileFor(textB)) * 1000) / 10;
+        }
         const pa = a.image?.path?.trim().toLowerCase() ?? '';
         const pb = b.image?.path?.trim().toLowerCase() ?? '';
         return pa && pa === pb ? 100 : 0;
@@ -112,7 +124,9 @@ export function findSimilarCards(
     if (thresholdPercent > 100) return [];
     const hits: SimilarCardHit[] = [];
     for (const card of cards) {
-        if (!card?.id || card.id === target.id) continue;
+        // Paused cards are not active in study and must not raise a similar-card
+        // alert (the parent of a child card is usually paused this way).
+        if (!card?.id || card.id === target.id || card.suspended) continue;
         const score = cardSimilarity(target, card, options);
         if (score >= thresholdPercent) hits.push({ card, score });
     }

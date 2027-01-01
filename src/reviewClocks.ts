@@ -342,7 +342,7 @@ export class ReviewClocks {
     }
 
     private recallBudget(card: CardRecord): AnswerTimeBreakdown {
-        return recallBudget(card, this.plugin.settings);
+        return recallBudget(card, this.plugin.settings, this.plugin.ocr.get(card.id));
     }
 
     private budgetTooltip(breakdown: AnswerTimeBreakdown): string {

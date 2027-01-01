@@ -85,7 +85,11 @@ export async function exportCards(plugin: FakeCardPlugin): Promise<void> {
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const path = normalizePath(`${dir}/fakecard-${stamp}.json`);
-    await plugin.app.vault.create(path, JSON.stringify(cards, null, 2));
+    const withOcr = cards.map((card) => {
+        const ocr = plugin.ocr.get(card.id);
+        return ocr ? { ...card, ocr } : card;
+    });
+    await plugin.app.vault.create(path, JSON.stringify(withOcr, null, 2));
     new Notice(ttf('Exported {count} card(s) to {path}', { count: cards.length, path }));
 }
 
@@ -112,7 +116,7 @@ export async function exportCardsCsv(plugin: FakeCardPlugin): Promise<void> {
     if (!plugin.app.vault.getAbstractFileByPath(dir)) {
         await plugin.app.vault.createFolder(dir);
     }
-    const rows: string[][] = [['Front', 'Back', 'Text', 'Deck', 'Tags', 'Type', 'Due', 'Interval', 'Reviews', 'Lapses', 'Source']];
+    const rows: string[][] = [['Front', 'Back', 'Text', 'Deck', 'Tags', 'Type', 'Due', 'Interval', 'Reviews', 'Lapses', 'Source', 'OCR']];
     for (const card of cards) {
         rows.push([
             card.type === 'qa' || card.type === 'read' ? card.front : '',
@@ -126,6 +130,7 @@ export async function exportCardsCsv(plugin: FakeCardPlugin): Promise<void> {
             String(card.reviews ?? 0),
             String(card.fsrs?.lapses ?? 0),
             card.source.path,
+            plugin.ocr.get(card.id),
         ]);
     }
     const csv = rows.map((row) => row.map(csvField).join(',')).join('\r\n');

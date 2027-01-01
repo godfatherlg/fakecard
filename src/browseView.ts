@@ -19,6 +19,8 @@ import { renderStudyNotes } from './studyNotesView';
 import { nextStudyDayStart, studyDayStart } from './studyDay';
 import { parseTags, setFakecardTooltip } from './ui';
 import { mountSimilarButton } from './similarCardsButton';
+import { openOcrPage } from './ocrPage';
+import { ocrPlainText } from './ocr';
 import { renderViewNav } from './viewNav';
 import type { SavedSearch } from './settings';
 import type FakeCardPlugin from '../main';
@@ -327,6 +329,7 @@ export class BrowseView extends ItemView {
         const context: SearchContext = {
             ratedAgo: this.ratedAgo,
             orphanIds: this.orphanIds,
+            ocrTexts: this.plugin.ocr.all(),
             now: Date.now(),
         };
         this.filtered = this.cards.filter((card) => {
@@ -1013,6 +1016,12 @@ export class BrowseView extends ItemView {
 
         const actions = previewEl.createDiv({ cls: 'fakecard-browse-actions' });
         void mountSimilarButton(actions, this.plugin, selected, 'fakecard-browse-similar', tt('Similar cards'));
+        if (selected.type === 'image') {
+            actions.createEl('button', {
+                cls: 'fakecard-browse-ocr',
+                text: tt('OCR text'),
+            }).addEventListener('click', () => { void openOcrPage(this.plugin, selected); });
+        }
         actions.createEl('button', { text: tt('↗ Source') }).addEventListener('click', () => {
             void jumpToCardSource(this.app, selected);
         });
@@ -1304,6 +1313,7 @@ export class BrowseView extends ItemView {
             { label: tt('Recall path'), text: card.pathPoint ?? '' },
             { label: tt('Differentiation point'), text: card.differentiationPoint ?? '' },
             { label: tt('Answer'), text: answer },
+            { label: tt('OCR'), text: ocrPlainText(this.plugin.ocr.get(card.id)) },
         ].map((field) => ({ ...field, lowered: field.text.toLowerCase() }));
         const hits = fields.filter(
             (field) => field.text.trim() !== ''

@@ -1,6 +1,7 @@
 import { State } from 'ts-fsrs';
 import { isBuried, type CardRecord } from './card';
 import { deckDisplayName } from './decks';
+import { ocrPlainText } from './ocr';
 
 /**
  * Anki-style search for the Browse view.
@@ -31,6 +32,8 @@ export interface SearchContext {
     ratedAgo: ReadonlyMap<string, number>;
     /** Cards whose source note is missing. */
     orphanIds: ReadonlySet<string>;
+    /** OCR text by card id, included in full-text matching. */
+    ocrTexts?: ReadonlyMap<string, string>;
     now: number;
 }
 
@@ -133,6 +136,7 @@ function matchesToken(card: CardRecord, token: Token, ctx: SearchContext): boole
         card.mapText ?? '',
         card.pathPoint ?? '',
         card.differentiationPoint ?? '',
+        ocrPlainText(ctx.ocrTexts?.get(card.id) ?? ''),
         (card.tags ?? []).join(' '),
         card.source.path,
     ].join(' ').toLowerCase();

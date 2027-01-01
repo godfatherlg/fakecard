@@ -10,7 +10,11 @@ export function formatClock(totalSeconds: number): string {
 }
 
 /** The answering/memorising budget for one card, from the current settings. */
-export function recallBudget(card: CardRecord, settings: FakeCardSettings): AnswerTimeBreakdown {
+export function recallBudget(
+    card: CardRecord,
+    settings: FakeCardSettings,
+    ocrText = '',
+): AnswerTimeBreakdown {
     return answerTimeBreakdown(card, settings.answerTimeBase, {
         secondsPerChunk: settings.answerTimeSecondsPerChunk,
         passes: settings.answerTimePasses,
@@ -18,7 +22,7 @@ export function recallBudget(card: CardRecord, settings: FakeCardSettings): Answ
         historyWeight: settings.answerTimeHistoryWeight,
         memoryWeight: settings.answerTimeMemoryWeight,
         imageChars: settings.answerTimeImageChars,
-    });
+    }, ocrText);
 }
 
 /** Playback can never shrink the answer budget below this fraction. */

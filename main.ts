@@ -35,6 +35,7 @@ import { saveImageGroups as saveImageGroupsImpl } from './src/imageSync';
 import { CardStore } from './src/store';
 import { restoreLimitBoosts } from './src/limitBoosts';
 import { TempEditor } from './src/tempEdit';
+import { OcrCache } from './src/ocr';
 import type { FakeCardPage } from './src/viewNav';
 import { WHATS_NEW_VERSION, WhatsNewModal } from './src/whatsNew';
 import { clampDayStartHour, msUntilNextStudyDay, studyDayKey } from './src/studyDay';
@@ -50,6 +51,8 @@ export default class FakeCardPlugin extends Plugin {
     reviews: ReviewStore;
     /** Card fields being edited in a real editor split, see `tempEdit.ts`. */
     tempEdit!: TempEditor;
+    /** Permanent OCR notes for image cards, see `ocr.ts`. */
+    ocr!: OcrCache;
     /**
      * Extra reviews allowed beyond the daily limit, keyed by deck filter (the
      * selected deck, or 'all' for the All decks view). Persisted for the
@@ -95,6 +98,9 @@ export default class FakeCardPlugin extends Plugin {
         this.store = this.createCardStore();
         this.reviews = new ReviewStore(this.app, this.settings.libraryFolder, this.settings.dayStartHour);
         this.tempEdit = new TempEditor(this);
+        this.ocr = new OcrCache(this);
+        await this.ocr.load();
+        this.ocr.listen();
 
         // Warm the per-note index so the reading-view badges can be injected
         // synchronously (post processors cannot await).
@@ -951,6 +957,8 @@ export default class FakeCardPlugin extends Plugin {
     rebuildStores(): void {
         this.store = this.createCardStore();
         this.reviews = new ReviewStore(this.app, this.settings.libraryFolder, this.settings.dayStartHour);
+        this.ocr = new OcrCache(this);
+        void this.ocr.load().catch(() => undefined);
         void this.reviews.rebucketDays().catch(() => undefined);
         // Warm the new library so badges and lists see it right away.
         void this.store.list().catch(() => undefined);
